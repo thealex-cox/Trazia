@@ -1,0 +1,37 @@
+{% with r=usuario_actual.rol %}
+<header class="topbar">
+  <button class="btn btn-icon d-lg-none" data-toggle-sidebar aria-label="Menú"><i class="bi bi-list"></i></button>
+  <div class="topbar-search d-none d-md-flex">
+    <i class="bi bi-search"></i>
+    <input type="search" class="form-control" placeholder="Buscar requisitos, proyectos...">
+  </div>
+  <div class="ms-auto d-flex align-items-center gap-2">
+    <span class="badge rounded-pill px-3 py-2 d-none d-sm-inline {% if r == 'Administrador' %}badge-soft-danger{% elif r == 'Revisor / Interesado' %}badge-soft-info{% else %}badge-soft-primary{% endif %}">
+      <i class="bi {% if r == 'Administrador' %}bi-shield-lock{% elif r == 'Revisor / Interesado' %}bi-eye{% else %}bi-pencil-square{% endif %} me-1"></i>{{ r }}
+    </span>
+    <button class="btn btn-icon position-relative" aria-label="Notificaciones">
+      <i class="bi bi-bell"></i><span class="dot"></span>
+    </button>
+    <div class="dropdown">
+      <button class="btn d-flex align-items-center gap-2 p-1" data-bs-toggle="dropdown">
+        <span class="avatar">{{ usuario_actual.iniciales }}</span>
+        <span class="text-start d-none d-md-block lh-sm">
+          <strong class="d-block small">{{ usuario_actual.nombre }}</strong>
+          <small class="text-muted">{{ usuario_actual.correo }}</small>
+        </span>
+        <i class="bi bi-chevron-down small text-muted"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><h6 class="dropdown-header">{{ user.username }} · {{ r }}</h6></li>
+        <li><a class="dropdown-item" href="{% url 'cuentas:perfil' %}"><i class="bi bi-person me-2"></i>Mi perfil</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li>
+          <form method="post" action="{% url 'cuentas:logout' %}">{% csrf_token %}
+            <button class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</header>
+{% endwith %}

@@ -1,0 +1,45 @@
+{% load static %}
+{% with ruta=request.resolver_match.namespace vista=request.resolver_match.url_name %}
+<aside class="sidebar" id="sidebar">
+  <a href="{% url 'core:dashboard' %}" class="sidebar-brand">
+    <img src="{% static 'img/logo.svg' %}" class="brand-logo" alt="Logo de Trazia">
+    <span>
+      <strong>{{ NOMBRE_PLATAFORMA }}</strong>
+      <small>ISO/IEC/IEEE 29148</small>
+    </span>
+  </a>
+
+  <nav class="sidebar-nav">
+    <span class="nav-section">General</span>
+    <a href="{% url 'core:dashboard' %}" class="{% if vista == 'dashboard' %}active{% endif %}"><i class="bi bi-speedometer2"></i> Panel de métricas</a>
+    <a href="{% url 'proyectos:lista' %}" class="{% if ruta == 'proyectos' and vista == 'lista' or vista == 'detalle' and ruta == 'proyectos' %}active{% endif %}"><i class="bi bi-folder2-open"></i> Proyectos</a>
+    <a href="{% url 'core:ayuda' %}" class="{% if vista == 'ayuda' %}active{% endif %}"><i class="bi bi-question-circle"></i> Ayuda: roles</a>
+
+    {% if puede.ingesta or puede.requisitos %}
+    <span class="nav-section">Proyecto actual</span>
+    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' 1 %}" class="{% if vista == 'ingesta' %}active{% endif %}"><i class="bi bi-cloud-upload"></i> Ingesta de texto</a>{% endif %}
+    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' 1 %}" class="{% if vista == 'pipeline' %}active{% endif %}"><i class="bi bi-cpu"></i> Pipeline NLP</a>{% endif %}
+    {% if puede.requisitos %}<a href="{% url 'requisitos:lista' 1 %}" class="{% if ruta == 'requisitos' and vista != 'trazabilidad' %}active{% endif %}"><i class="bi bi-list-check"></i> Requisitos</a>{% endif %}
+    {% if puede.trazabilidad %}<a href="{% url 'requisitos:trazabilidad' 1 %}" class="{% if vista == 'trazabilidad' %}active{% endif %}"><i class="bi bi-diagram-2"></i> Trazabilidad</a>{% endif %}
+    {% if puede.srs %}<a href="{% url 'documentos:srs' 1 %}" class="{% if ruta == 'documentos' %}active{% endif %}"><i class="bi bi-file-earmark-text"></i> Documento SRS</a>{% endif %}
+    {% endif %}
+
+    {% if puede.revision %}
+    <span class="nav-section">Revisión</span>
+    <a href="{% url 'revision:bandeja' %}" class="{% if ruta == 'revision' %}active{% endif %}"><i class="bi bi-clipboard-check"></i> Bandeja de revisión <span class="badge badge-soft-warning ms-auto">{{ pendientes_revision }}</span></a>
+    {% endif %}
+
+    {% if puede.usuarios or puede.catalogos %}
+    <span class="nav-section">Administración</span>
+    {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="{% if vista == 'usuarios' %}active{% endif %}"><i class="bi bi-people"></i> Usuarios y roles</a>{% endif %}
+    {% if puede.catalogos %}<a href="{% url 'catalogos:index' %}" class="{% if ruta == 'catalogos' %}active{% endif %}"><i class="bi bi-journal-bookmark"></i> Catálogos</a>{% endif %}
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}" target="_blank"><i class="bi bi-gear"></i> Admin de Django <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>{% endif %}
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-footer">
+    <i class="bi bi-mortarboard"></i> UNEMI · Ingeniería de Software
+  </div>
+</aside>
+<div class="sidebar-backdrop" data-toggle-sidebar></div>
+{% endwith %}

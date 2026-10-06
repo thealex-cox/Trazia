@@ -1,0 +1,6 @@
+{% load ui %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'proyectos:lista' %}">Proyectos</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'proyectos:detalle' proyecto.id %}">{{ proyecto.nombre }}</a></li>
+  {% if seccion %}<li class="breadcrumb-item active">{{ seccion }}</li>{% endif %}
+</ol></nav>

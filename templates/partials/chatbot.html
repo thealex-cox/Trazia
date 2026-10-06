@@ -1,0 +1,38 @@
+{% load static %}
+<button class="chatbot-fab" id="chatbotFab" aria-label="Abrir asistente">
+  <i class="bi bi-chat-dots-fill"></i>
+  <span class="chatbot-fab-badge">1</span>
+</button>
+
+<section class="chatbot" id="chatbot" aria-label="Asistente virtual">
+  <header class="chatbot-header">
+    <span class="chatbot-avatar"><i class="bi bi-robot"></i></span>
+    <div class="flex-grow-1 lh-sm">
+      <strong class="d-block">Asistente {{ NOMBRE_PLATAFORMA }}</strong>
+      <small><span class="chatbot-online"></span> En línea · Ayuda sobre requisitos</small>
+    </div>
+    <button class="btn btn-sm text-white" id="chatbotCerrar" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+  </header>
+
+  <div class="chatbot-body" id="chatbotMensajes">
+    <div class="msg bot">
+      ¡Hola, {{ usuario_actual.nombre_corto }}! Soy tu asistente. Puedo ayudarte con la sintaxis EARS, la norma ISO/IEC/IEEE 29148, la clasificación ISO/IEC 25010 y el uso de la plataforma. ¿En qué te ayudo?
+    </div>
+  </div>
+
+  <div class="chatbot-sugerencias" id="chatbotSugerencias">
+    <button>¿Qué es EARS?</button>
+    <button>¿Qué defectos detecta?</button>
+    <button>¿Qué es MoSCoW?</button>
+    <button>¿Cómo exporto el SRS?</button>
+    <button>ISO/IEC 25010</button>
+    <button>Given-When-Then</button>
+    <button>¿Qué hace cada rol?</button>
+  </div>
+
+  <form class="chatbot-input" id="chatbotForm">
+    <input type="text" class="form-control" id="chatbotTexto" placeholder="Escribe tu pregunta..." autocomplete="off">
+    <button class="btn btn-primary" aria-label="Enviar"><i class="bi bi-send-fill"></i></button>
+  </form>
+</section>
+<script src="{% static 'js/chatbot.js' %}" defer></script>

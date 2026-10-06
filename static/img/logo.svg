@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Trazia">
+  <defs>
+    <linearGradient id="trazia-fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3ddbb0"/>
+      <stop offset="1" stop-color="#10a37f"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#trazia-fondo)"/>
+  <!-- Fragmentos de origen (barra superior) conectados al requisito (nodo inferior) -->
+  <path d="M19 21h26" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M32 21v12c0 3 1.5 5 4 6.5" stroke="#fff" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+  <circle cx="41" cy="43" r="6" fill="#fff"/>
+  <circle cx="41" cy="43" r="2.4" fill="#ff8a6b"/>
+</svg>

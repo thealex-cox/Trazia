@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block titulo %}Ayuda: roles{% endblock %}
+{% block contenido %}
+<div class="ayuda">
+  <div class="text-center mb-4">
+    <h1 class="fw-bold">¿Quién hace qué?</h1>
+    <p class="text-muted fs-6 mb-0">Funciona igual que una tesis: alguien <strong>organiza</strong>, alguien <strong>escribe</strong> y alguien <strong>revisa</strong>.</p>
+  </div>
+
+  <!-- Los 3 roles, con la analogía de la tesis -->
+  <div class="row g-3 mb-5">
+    <div class="col-md-4">
+      <div class="ayuda-rol {% if mi_rol == roles.0 %}actual{% endif %}">
+        {% if mi_rol == roles.0 %}<span class="ayuda-tu">Tú</span>{% endif %}
+        <div class="ayuda-emoji badge-soft-danger"><i class="bi bi-shield-lock"></i></div>
+        <h4>Administrador</h4>
+        <div class="ayuda-como">Es como la <strong>coordinación de carrera</strong></div>
+        <p class="ayuda-frase">Organiza: crea las cuentas y los proyectos, y decide quién trabaja en cada uno.</p>
+        <div class="ayuda-no"><i class="bi bi-x-circle"></i> No escribe requisitos</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="ayuda-rol {% if mi_rol == roles.1 %}actual{% endif %}">
+        {% if mi_rol == roles.1 %}<span class="ayuda-tu">Tú</span>{% endif %}
+        <div class="ayuda-emoji bg-primary-soft text-primary"><i class="bi bi-pencil-square"></i></div>
+        <h4>Analista</h4>
+        <div class="ayuda-como">Es como el <strong>estudiante</strong></div>
+        <p class="ayuda-frase">Escribe: sube lo que dijo el cliente y, con ayuda del sistema, lo convierte en requisitos claros.</p>
+        <div class="ayuda-no"><i class="bi bi-x-circle"></i> No se aprueba a sí mismo</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="ayuda-rol {% if mi_rol == roles.2 %}actual{% endif %}">
+        {% if mi_rol == roles.2 %}<span class="ayuda-tu">Tú</span>{% endif %}
+        <div class="ayuda-emoji badge-soft-info"><i class="bi bi-eye"></i></div>
+        <h4>Revisor</h4>
+        <div class="ayuda-como">Es como el <strong>tutor</strong></div>
+        <p class="ayuda-frase">Revisa: lee los requisitos y dice «está bien» o «corrige esto».</p>
+        <div class="ayuda-no"><i class="bi bi-x-circle"></i> No edita nada</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historia paso a paso -->
+  <h5 class="fw-bold text-center mb-3">Un ejemplo de principio a fin</h5>
+  <div class="ayuda-historia mb-5">
+    <div class="ayuda-paso">
+      <span class="ayuda-num">1</span>
+      <div><span class="badge badge-soft-danger mb-1">Administrador</span>
+        <p>Crea el proyecto <strong>«Clínica San Rafael»</strong> y dice: <em>Daniela lo escribe, la Dra. León lo revisa.</em></p></div>
+    </div>
+    <div class="ayuda-paso">
+      <span class="ayuda-num">2</span>
+      <div><span class="badge badge-soft-primary mb-1">Analista</span>
+        <p>Sube lo que dijo el cliente en la reunión: <span class="text-origen d-inline-block py-1">«que el sistema sea rápido»</span></p></div>
+    </div>
+    <div class="ayuda-paso">
+      <span class="ayuda-num">3</span>
+      <div><span class="badge badge-soft-secondary mb-1">El sistema ayuda</span>
+        <p>Detecta que «rápido» es ambiguo y sugiere: <span class="text-ears d-inline-block py-1">«mostrar los horarios en máximo 2 segundos»</span>. El analista lo acepta o lo corrige.</p></div>
+    </div>
+    <div class="ayuda-paso">
+      <span class="ayuda-num">4</span>
+      <div><span class="badge badge-soft-info mb-1">Revisor</span>
+        <p>Lo lee y lo <strong class="text-success">aprueba ✓</strong>. Si tiene dudas, lo <strong class="text-warning">observa</strong> y vuelve al paso 3.</p></div>
+    </div>
+    <div class="ayuda-paso">
+      <span class="ayuda-num ok"><i class="bi bi-check-lg"></i></span>
+      <div><span class="badge badge-soft-success mb-1">Resultado</span>
+        <p>Con todo aprobado, se descarga el <strong>documento final (SRS)</strong> en PDF o Word.</p></div>
+    </div>
+  </div>
+
+  <!-- Detalle técnico, oculto por defecto -->
+  <div class="text-center">
+    <button class="btn btn-light border btn-sm" data-bs-toggle="collapse" data-bs-target="#detallePermisos">
+      <i class="bi bi-table me-1"></i> Ver a qué pantallas entra cada rol
+    </button>
+  </div>
+  <div class="collapse mt-3" id="detallePermisos">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Pantalla</th>{% for r in roles %}<th class="text-center {% if r == mi_rol %}text-primary{% endif %}">{{ r }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for fila in matriz %}
+          <tr>
+            <td class="small">{{ fila.modulo }}</td>
+            {% for permitido in fila.accesos %}
+            <td class="text-center">{% if permitido %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-dash-circle text-muted opacity-50"></i>{% endif %}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

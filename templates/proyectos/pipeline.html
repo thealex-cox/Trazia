@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Pipeline NLP{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% with seccion='Pipeline' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Pipeline de procesamiento</h1>
+    <p>Seis fases con persistencia de resultados intermedios y validación del analista.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-light border"><i class="bi bi-arrow-counterclockwise me-1"></i> Reprocesar</button>
+    <button class="btn btn-primary"><i class="bi bi-skip-forward-fill me-1"></i> Continuar a fase 5</button>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Fases</div>
+      <div class="card-body">
+        <div class="stepper">
+          {% for f in fases %}
+          <div class="step {{ f.estado }}">
+            <div class="step-icon">{% if f.estado == 'completada' %}<i class="bi bi-check-lg"></i>{% else %}<i class="bi {{ f.icono }}"></i>{% endif %}</div>
+            <div>
+              <div class="step-title">{{ f.n }}. {{ f.nombre }}</div>
+              <div class="small text-muted">{{ f.detalle }}</div>
+              {% if f.resultado %}<div class="small mt-1"><span class="chip"><i class="bi bi-clock"></i> {{ f.duracion }}</span> <span class="text-body">{{ f.resultado }}</span></div>{% endif %}
+              {% if f.estado == 'en_curso' %}<div class="progress mt-2" style="height:6px"><div class="progress-bar" style="width:66%"></div></div>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Fase 1 · Texto segmentado <span class="badge badge-soft-success">Completada</span></div>
+      <div class="card-body small lh-lg">
+        <span class="text-muted text-decoration-line-through">Reunión con la Dra. León – 28/09/2026. Bueno,</span>
+        <mark class="bg-primary-soft">la idea es que los pacientes puedan sacar su cita desde el celular sin tener que llamar.</mark>
+        <mark class="bg-primary-soft">Que el sistema sea rápido, que no se demore mucho al cargar los horarios.</mark>
+        <mark class="bg-primary-soft">Cuando el paciente agende, le debería llegar un correo con la confirmación.</mark>
+        <mark class="bg-primary-soft">El médico tiene que poder ver su agenda del día y las citas de la semana.</mark>
+        <mark class="bg-primary-soft">Si un paciente no llega a la cita, la recepcionista la marca como inasistencia.</mark>
+        <span class="text-muted text-decoration-line-through">(Interrupción: café, se retoma a los 5 minutos.)</span>
+        <mark class="bg-primary-soft">Los datos de los pacientes son delicados, tienen que estar protegidos adecuadamente.</mark>
+        <mark class="bg-primary-soft">También sería bueno que se puedan ver reportes de citas por especialidad, etc.</mark>
+        <div class="mt-2 d-flex gap-3 text-muted"><span><mark class="bg-primary-soft px-2">&nbsp;</mark> Enunciado candidato</span><span><span class="text-decoration-line-through">texto</span> Ruido descartado</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Fases 2–4 · Clasificación, defectos y sugerencia EARS <span class="badge badge-soft-primary">Validación del analista</span></div>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead><tr><th>ID</th><th>Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>EARS</th><th></th></tr></thead>
+          <tbody>
+          {% for r in requisitos %}
+          <tr>
+            <td><span class="req-id">{{ r.id }}</span></td>
+            <td class="small"><span class="chip">{{ r.actor }}</span> <span class="chip">{{ r.accion }}</span> <span class="chip">{{ r.objeto }}</span></td>
+            <td class="small">{{ r.categoria }}<div class="text-muted">{{ r.tipo }}</div></td>
+            <td>{% if r.defectos %}<span class="badge badge-soft-danger">{{ r.defectos|length }} defecto{{ r.defectos|length|pluralize }}</span>{% else %}<span class="badge badge-soft-success">Sin defectos</span>{% endif %}</td>
+            <td class="small">{{ r.patron }}</td>
+            <td class="text-end">
+              {% if r.estado == 'Borrador' %}
+                <a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="btn btn-sm btn-outline-primary">Validar</a>
+              {% else %}
+                <i class="bi bi-check-circle-fill text-success" data-bs-toggle="tooltip" title="Validado por el analista"></i>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

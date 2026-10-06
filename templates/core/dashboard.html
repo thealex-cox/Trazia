@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Panel de métricas{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    <h1>Hola, {{ usuario_actual.nombre_corto }}</h1>
+    <p>Resumen de la calidad de requisitos en tus proyectos.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'proyectos:lista' %}" class="btn btn-light border"><i class="bi bi-folder2-open me-1"></i> Ver proyectos</a>
+    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' 1 %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nueva ingesta</a>{% endif %}
+    {% if puede.revision %}<a href="{% url 'revision:bandeja' %}" class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i> Ir a revisión</a>{% endif %}
+    {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="btn btn-primary"><i class="bi bi-people me-1"></i> Gestionar usuarios</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat">
+    <div class="stat-icon bg-primary-soft text-primary"><i class="bi bi-folder2"></i></div>
+    <div><div class="stat-value">{{ metricas.total_proyectos }}</div><div class="stat-label">Proyectos activos</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat">
+    <div class="stat-icon badge-soft-info"><i class="bi bi-list-check"></i></div>
+    <div><div class="stat-value">{{ metricas.total_requisitos }}</div><div class="stat-label">Requisitos especificados</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat">
+    <div class="stat-icon badge-soft-success"><i class="bi bi-patch-check"></i></div>
+    <div><div class="stat-value">{{ metricas.porcentaje_aprobados }}%</div><div class="stat-label">Requisitos aprobados</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat">
+    <div class="stat-icon badge-soft-danger"><i class="bi bi-exclamation-triangle"></i></div>
+    <div><div class="stat-value">{{ metricas.defectos_abiertos }}</div><div class="stat-label">Defectos sin resolver</div></div>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Requisitos por estado</div>
+      <div class="card-body"><canvas id="chartEstado" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header">Distribución por característica ISO/IEC 25010</div>
+      <div class="card-body"><canvas id="chartCategoria" height="120"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Proyectos recientes <a href="{% url 'proyectos:lista' %}" class="small fw-normal">Ver todos</a></div>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead><tr><th>Proyecto</th><th>Avance del pipeline</th><th>Aprobados</th><th>Estado</th></tr></thead>
+          <tbody>
+          {% for p in proyectos %}
+            <tr>
+              <td><a href="{% url 'proyectos:detalle' p.id %}" class="fw-semibold text-body">{{ p.nombre }}</a><div class="small text-muted">{{ p.cliente }}</div></td>
+              <td style="min-width:150px">
+                <div class="pipeline-mini">{% for i in "123456" %}<span class="{% if forloop.counter < p.fase %}done{% elif forloop.counter == p.fase %}current{% endif %}"></span>{% endfor %}</div>
+                <small class="text-muted">Fase {{ p.fase }} de 6</small>
+              </td>
+              <td>{{ p.aprobados }}/{{ p.requisitos }}</td>
+              <td><span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.estado }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Defectos detectados (ISO 29148)</div>
+      <div class="card-body"><canvas id="chartDefecto" height="200"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header">Actividad reciente</div>
+      <div class="card-body">
+        <ul class="timeline">
+          {% for h in historial %}<li><strong>{{ h.usuario }}</strong> · {{ h.accion }}<div class="text-muted small">{{ h.fecha }}</div></li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{{ metricas|json_script:"metricas" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const m = JSON.parse(document.getElementById('metricas').textContent);
+  Chart.defaults.font.family = 'Plus Jakarta Sans';
+  Chart.defaults.color = '#6b7584';
+  // Se dibuja cuando la fuente ya cargó, para que las etiquetas no se corten
+  document.fonts.ready.then(function () {
+  new Chart(document.getElementById('chartEstado'), {
+    type: 'doughnut',
+    data: { labels: m.por_estado.labels, datasets: [{ data: m.por_estado.datos, backgroundColor: ['#5fdcb8', '#c9c2f0', '#ffc2a8', '#e3e7ed'], borderWidth: 3, borderColor: '#fff' }] },
+    options: { cutout: '68%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } }
+  });
+  new Chart(document.getElementById('chartCategoria'), {
+    type: 'bar',
+    data: { labels: m.por_categoria.labels, datasets: [{ label: 'Requisitos', data: m.por_categoria.datos, backgroundColor: '#7fe3c6', hoverBackgroundColor: '#10a37f', borderRadius: 8 }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#eef1f5' } }, y: { grid: { display: false } } } }
+  });
+  new Chart(document.getElementById('chartDefecto'), {
+    type: 'bar',
+    data: { labels: m.por_defecto.labels, datasets: [{ data: m.por_defecto.datos, backgroundColor: ['#ffa8a0', '#ffc98f', '#c9c2f0', '#7fe3c6'], borderRadius: 8 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { grid: { color: '#eef1f5' } }, x: { grid: { display: false } } } }
+  });
+  });
+</script>
+{% endblock %}

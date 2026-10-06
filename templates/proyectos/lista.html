@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Proyectos{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    <h1>Proyectos</h1>
+    <p>Cada proyecto agrupa los textos de origen, sus requisitos y el documento SRS.</p>
+  </div>
+  {% if puede.ingesta %}<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProyecto"><i class="bi bi-plus-lg me-1"></i> Nuevo proyecto</button>{% endif %}
+</div>
+
+<div class="card mb-3">
+  <div class="card-body d-flex flex-wrap gap-2">
+    <div class="input-group" style="max-width:320px">
+      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+      <input class="form-control" placeholder="Buscar por nombre o cliente">
+    </div>
+    <select class="form-select" style="max-width:180px"><option>Todos los estados</option><option>Borrador</option><option>En revisión</option><option>Observado</option><option>Aprobado</option></select>
+    <select class="form-select" style="max-width:200px"><option>Todos los analistas</option><option>Daniela Torres</option><option>Carlos Mendoza</option></select>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for p in proyectos %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="req-id">{{ p.codigo }}</span>
+          <span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.estado }}</span>
+        </div>
+        <h5 class="fw-semibold mb-1"><a href="{% url 'proyectos:detalle' p.id %}" class="text-body">{{ p.nombre }}</a></h5>
+        <p class="text-muted small mb-3">{{ p.cliente }} · {{ p.descripcion }}</p>
+        <div class="d-flex justify-content-between small mb-1"><span>Requisitos aprobados</span><strong>{{ p.aprobados }}/{{ p.requisitos }}</strong></div>
+        <div class="progress mb-3" style="height:6px"><div class="progress-bar bg-success" style="width: {{ p.aprobados|porcentaje:p.requisitos }}%"></div></div>
+        <div class="pipeline-mini mb-1">{% for i in "123456" %}<span class="{% if forloop.counter < p.fase %}done{% elif forloop.counter == p.fase %}current{% endif %}"></span>{% endfor %}</div>
+        <small class="text-muted mb-3">Pipeline: fase {{ p.fase }} de 6</small>
+        <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center small">
+          <span><i class="bi bi-person text-muted"></i> {{ p.analista }}<br><i class="bi bi-eye text-muted"></i> {{ p.revisor }}</span>
+          <span class="text-muted">{{ p.actualizado }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="modalProyecto" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Nuevo proyecto</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Nombre del proyecto</label><input class="form-control" placeholder="Ej. Sistema de citas médicas"></div>
+        <div class="mb-3"><label class="form-label">Cliente / organización</label><input class="form-control"></div>
+        <div class="mb-3"><label class="form-label">Descripción</label><textarea class="form-control" rows="3"></textarea></div>
+        <div class="row g-2">
+          <div class="col"><label class="form-label">Analista</label><select class="form-select">{% for u in usuarios %}{% if u.rol == 'Analista de requisitos' %}<option>{{ u.nombre }}</option>{% endif %}{% endfor %}</select></div>
+          <div class="col"><label class="form-label">Revisor</label><select class="form-select">{% for u in usuarios %}{% if u.rol == 'Revisor / Interesado' %}<option>{{ u.nombre }}</option>{% endif %}{% endfor %}</select></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" data-bs-dismiss="modal">Crear proyecto</button></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

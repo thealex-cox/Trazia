@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Documento SRS{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% with seccion='Documento SRS' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Compilación del documento SRS</h1>
+    <p>Vista previa conforme a ISO/IEC/IEEE 29148:2018. La exportación definitiva requiere la aprobación del revisor.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-light border"><i class="bi bi-file-earmark-word me-1 text-primary"></i> Exportar DOCX</button>
+    <button class="btn btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i> Exportar PDF</button>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-3">
+    <div class="card mb-3">
+      <div class="card-header">Secciones a incluir</div>
+      <div class="card-body small">
+        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 1. Introducción</div>
+        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 2. Descripción general</div>
+        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 3. Requisitos funcionales</div>
+        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 4. Requisitos no funcionales</div>
+        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 5. Matriz de trazabilidad</div>
+        <div class="form-check mb-3"><input class="form-check-input" type="checkbox" checked> 6. Glosario</div>
+        <label class="form-label">Versión</label>
+        <input class="form-control form-control-sm mb-2" value="1.0">
+        <label class="form-label">Plantilla</label>
+        <select class="form-select form-select-sm"><option>ISO/IEC/IEEE 29148 – Completa</option><option>ISO/IEC/IEEE 29148 – Resumida</option></select>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Estado de aprobación</div>
+      <div class="card-body small">
+        <div class="d-flex justify-content-between mb-1"><span>Aprobados</span><strong>{{ aprobados }} / {{ total }}</strong></div>
+        <div class="progress mb-3" style="height:6px"><div class="progress-bar bg-success" style="width:{{ aprobados|porcentaje:total }}%"></div></div>
+        <div class="alert alert-warning small py-2 mb-0"><i class="bi bi-exclamation-triangle me-1"></i> Hay requisitos sin aprobar. Se exportará como <strong>borrador</strong>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-9">
+    <div class="doc-preview">
+      <div class="text-center mb-4">
+        <div class="small text-muted text-uppercase" style="letter-spacing:.1em">Especificación de Requisitos de Software</div>
+        <h1 class="h3 fw-bold mt-2" style="font-family:Inter">{{ proyecto.nombre }}</h1>
+        <div class="text-muted">{{ proyecto.cliente }} · Versión 1.0 (borrador) · 06/10/2026</div>
+        <div class="text-muted small">Conforme a ISO/IEC/IEEE 29148:2018</div>
+      </div>
+
+      <h2>1. Introducción</h2>
+      <h3>1.1 Propósito</h3>
+      <p>Este documento especifica los requisitos del {{ proyecto.nombre|lower }} de {{ proyecto.cliente }}, obtenidos a partir de minutas y entrevistas procesadas mediante el pipeline de formalización asistida.</p>
+      <h3>1.2 Alcance</h3>
+      <p>{{ proyecto.descripcion }}</p>
+
+      <h2>2. Descripción general</h2>
+      <p>Actores identificados: Paciente, Médico, Recepcionista y Administrador.</p>
+
+      <h2>3. Requisitos funcionales</h2>
+      {% for r in funcionales %}
+      <h3>{{ r.id }} – {{ r.modulo }}</h3>
+      <p class="mb-1">{{ r.ears }}</p>
+      <p class="small text-muted mb-0">Prioridad: {{ r.prioridad }} · Patrón EARS: {{ r.patron }} · Estado: {{ r.estado }}</p>
+      {% endfor %}
+
+      <h2>4. Requisitos no funcionales</h2>
+      {% for r in no_funcionales %}
+      <h3>{{ r.id }} – {{ r.categoria }}</h3>
+      <p class="mb-1">{{ r.ears }}</p>
+      <p class="small text-muted mb-0">Prioridad: {{ r.prioridad }} · Estado: {{ r.estado }}</p>
+      {% endfor %}
+
+      <h2>5. Matriz de trazabilidad</h2>
+      <table class="table table-sm table-bordered">
+        <thead><tr><th>ID</th><th>Origen</th><th>Módulo</th><th>Estado</th></tr></thead>
+        <tbody>{% for r in requisitos %}<tr><td>{{ r.id }}</td><td class="fst-italic">“{{ r.origen|truncatechars:60 }}”</td><td>{{ r.modulo }}</td><td>{{ r.estado }}</td></tr>{% endfor %}</tbody>
+      </table>
+
+      <h2>6. Glosario</h2>
+      <table class="table table-sm table-bordered">
+        <tbody>{% for g in glosario %}<tr><th style="width:30%">{{ g.termino }}</th><td>{{ g.definicion }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

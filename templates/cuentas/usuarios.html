@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block titulo %}Usuarios y roles{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    <h1>Usuarios y roles</h1>
+    <p>Gestión de cuentas, roles (RBAC) y asignación a proyectos.</p>
+  </div>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalUsuario"><i class="bi bi-person-plus me-1"></i> Nuevo usuario</button>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for rol, total in conteo.items %}
+  <div class="col-md-4"><div class="card card-body stat">
+    <div class="stat-icon {% if forloop.counter == 1 %}badge-soft-danger{% elif forloop.counter == 2 %}bg-primary-soft text-primary{% else %}badge-soft-info{% endif %}">
+      <i class="bi {% if forloop.counter == 1 %}bi-shield-lock{% elif forloop.counter == 2 %}bi-pencil-square{% else %}bi-eye{% endif %}"></i>
+    </div>
+    <div><div class="stat-value">{{ total }}</div><div class="stat-label">{{ rol }}</div></div>
+  </div></div>
+  {% endfor %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">
+    <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input class="form-control" placeholder="Buscar usuario"></div>
+    <select class="form-select form-select-sm" style="width:200px"><option>Todos los roles</option>{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead><tr><th>Usuario</th><th>Nombre de usuario</th><th>Rol</th><th>Último acceso</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for u in usuarios %}
+      <tr>
+        <td><div class="d-flex gap-2 align-items-center"><span class="avatar">{{ u.iniciales }}</span><div><strong>{{ u.nombre }}</strong><div class="small text-muted">{{ u.correo }}</div></div></div></td>
+        <td><code>{{ u.usuario }}</code></td>
+        <td><span class="badge {% if u.rol == 'Administrador' %}badge-soft-danger{% elif u.rol == 'Revisor / Interesado' %}badge-soft-info{% else %}badge-soft-primary{% endif %}">{{ u.rol }}</span></td>
+        <td class="small text-muted">{{ u.ultimo_acceso|date:"d/m/Y H:i"|default:"Nunca" }}</td>
+        <td>{% if u.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-light border" title="Asignar proyectos"><i class="bi bi-folder-plus"></i></button>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Matriz de permisos por rol <span class="small text-muted fw-normal">RBAC</span></div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Módulo</th>{% for r in roles %}<th class="text-center">{{ r }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for fila in matriz %}
+      <tr>
+        <td class="fw-medium">{{ fila.modulo }}</td>
+        {% for permitido in fila.accesos %}
+        <td class="text-center">{% if permitido %}<i class="bi bi-check-circle-fill text-success fs-5"></i>{% else %}<i class="bi bi-dash-circle text-muted opacity-50"></i>{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="modalUsuario" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Nuevo usuario</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-2 mb-2"><div class="col"><label class="form-label">Nombres</label><input class="form-control"></div><div class="col"><label class="form-label">Apellidos</label><input class="form-control"></div></div>
+        <div class="mb-2"><label class="form-label">Correo electrónico</label><input type="email" class="form-control"></div>
+        <div class="mb-2"><label class="form-label">Rol</label><select class="form-select">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" data-bs-dismiss="modal">Crear usuario</button></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

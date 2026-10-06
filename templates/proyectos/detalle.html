@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}{{ proyecto.nombre }}{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% include 'proyectos/_cabecera.html' %}
+    <h1>{{ proyecto.nombre }} <span class="badge badge-soft-{{ proyecto.estado|color_estado }} fs-6 align-middle">{{ proyecto.estado }}</span></h1>
+    <p>{{ proyecto.codigo }} · {{ proyecto.cliente }} · {{ proyecto.descripcion }}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto.id %}" class="btn btn-light border"><i class="bi bi-cloud-upload me-1"></i> Cargar texto</a>{% endif %}
+    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.id %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>{% endif %}
+    {% if puede.srs %}<a href="{% url 'documentos:srs' proyecto.id %}" class="btn btn-primary"><i class="bi bi-file-earmark-text me-1"></i> Documento SRS</a>{% endif %}
+    {% if puede.usuarios %}<button class="btn btn-primary"><i class="bi bi-person-plus me-1"></i> Asignar equipo</button>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Requisitos</div><div class="stat-value">{{ proyecto.requisitos }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Aprobados</div><div class="stat-value text-success">{{ proyecto.aprobados }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Observaciones abiertas</div><div class="stat-value text-warning">2</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Textos de origen</div><div class="stat-value">3</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Avance del pipeline <a href="{% url 'proyectos:pipeline' proyecto.id %}" class="small fw-normal">Ver detalle</a></div>
+      <div class="card-body">
+        <div class="row g-2 text-center">
+          {% for f in fases %}
+          <div class="col-4 col-md-2">
+            <div class="step {{ f.estado }} p-0 d-block"><div class="step-icon mx-auto mb-2"><i class="bi {{ f.icono }}"></i></div></div>
+            <div class="small fw-medium lh-sm">{{ f.nombre }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Requisitos recientes <a href="{% url 'requisitos:lista' proyecto.id %}" class="small fw-normal">Ver los {{ proyecto.requisitos }}</a></div>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead><tr><th>ID</th><th>Enunciado</th><th>Prioridad</th><th>Estado</th></tr></thead>
+          <tbody>
+          {% for r in requisitos %}
+          <tr>
+            <td><a class="req-id" href="{% url 'requisitos:detalle' proyecto.id r.id %}">{{ r.id }}</a></td>
+            <td class="small">{{ r.ears|truncatechars:90 }}</td>
+            <td><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.prioridad }}</span></td>
+            <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Equipo</div>
+      <div class="card-body d-flex flex-column gap-3">
+        <div class="d-flex gap-2 align-items-center"><span class="avatar">DT</span><div><strong class="d-block">{{ proyecto.analista }}</strong><small class="text-muted">Analista de requisitos</small></div></div>
+        <div class="d-flex gap-2 align-items-center"><span class="avatar">ML</span><div><strong class="d-block">{{ proyecto.revisor }}</strong><small class="text-muted">Revisor / Interesado</small></div></div>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Textos de origen</div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-file-earmark-text text-primary me-1"></i> minuta_reunion_28-09.txt</span><span class="text-muted">2.1 KB</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-file-earmark-text text-primary me-1"></i> entrevista_recepcion.txt</span><span class="text-muted">3.4 KB</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-chat-left-text text-primary me-1"></i> Texto directo (notas)</span><span class="text-muted">0.6 KB</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header">Historial de cambios</div>
+      <div class="card-body"><ul class="timeline">{% for h in historial %}<li><strong>{{ h.usuario }}</strong> · {{ h.accion }}<div class="text-muted small">{{ h.fecha }}</div></li>{% endfor %}</ul></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

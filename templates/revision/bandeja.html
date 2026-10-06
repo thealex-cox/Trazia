@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Bandeja de revisión{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    <h1>Bandeja de revisión</h1>
+    <p>Requisitos enviados por los analistas que esperan tu observación o aprobación.</p>
+  </div>
+  <button class="btn btn-success"><i class="bi bi-patch-check me-1"></i> Aprobar SRS del proyecto</button>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for p in proyectos %}
+  <div class="col-md-6">
+    <div class="card card-body d-flex flex-row align-items-center gap-3">
+      <div class="stat-icon badge-soft-{{ p.estado|color_estado }}"><i class="bi bi-folder2-open"></i></div>
+      <div class="flex-grow-1">
+        <strong>{{ p.nombre }}</strong>
+        <div class="small text-muted">{{ p.cliente }} · Analista: {{ p.analista }}</div>
+      </div>
+      <span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.estado }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Pendientes de revisión <span class="badge badge-soft-warning">{{ requisitos|length }}</span></div>
+      <div class="list-group list-group-flush">
+        {% for r in requisitos %}
+        <div class="list-group-item p-3">
+          <div class="d-flex justify-content-between mb-2">
+            <span><a href="{% url 'requisitos:detalle' 1 r.id %}" class="req-id">{{ r.id }}</a> <span class="small text-muted">· {{ r.modulo }} · {{ r.categoria }}</span></span>
+            <span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span>
+          </div>
+          <p class="small mb-2">{{ r.ears }}</p>
+          <div class="text-origen small mb-3">“{{ r.origen }}”</div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Aprobar</button>
+            <button class="btn btn-sm btn-outline-warning"><i class="bi bi-chat-left-text"></i> Observar</button>
+            <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Solicitar cambio</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header">Nueva observación</div>
+      <div class="card-body">
+        <select class="form-select form-select-sm mb-2">{% for r in requisitos %}<option>{{ r.id }} – {{ r.modulo }}</option>{% endfor %}</select>
+        <select class="form-select form-select-sm mb-2"><option>Ambigüedad</option><option>No verificable</option><option>Incompletitud</option><option>Alcance</option><option>Otro</option></select>
+        <textarea class="form-control mb-2" rows="3" placeholder="Describe la observación..."></textarea>
+        <button class="btn btn-primary btn-sm w-100">Registrar observación</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Observaciones recientes</div>
+      <div class="card-body">
+        {% for o in observaciones %}
+        <div class="d-flex gap-2 mb-3">
+          <span class="avatar avatar-sm">{{ o.iniciales }}</span>
+          <div class="small">
+            <span class="req-id">{{ o.requisito }}</span> <span class="text-muted">· {{ o.fecha }}</span>
+            <span class="badge badge-soft-{% if o.estado == 'Abierta' %}warning{% else %}success{% endif %}">{{ o.estado }}</span>
+            <div>{{ o.texto }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

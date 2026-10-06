@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}{{ requisito.id }}{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% with seccion=requisito.id %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1><span class="req-id fs-4">{{ requisito.id }}</span> · {{ requisito.modulo }}
+      <span class="badge badge-soft-{{ requisito.estado|color_estado }} fs-6 align-middle">{{ requisito.estado }}</span></h1>
+    <p>{{ requisito.tipo }} · {{ requisito.categoria }} · Patrón EARS: {{ requisito.patron }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'requisitos:lista' proyecto.id %}" class="btn btn-light border"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+    {% if puede.ingesta %}
+    <button class="btn btn-primary"><i class="bi bi-send me-1"></i> Enviar a revisión</button>
+    {% elif puede.revision %}
+    <button class="btn btn-outline-warning"><i class="bi bi-chat-left-text me-1"></i> Observar</button>
+    <button class="btn btn-success"><i class="bi bi-patch-check me-1"></i> Aprobar requisito</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Normalización EARS <span class="badge badge-soft-primary"><i class="bi bi-person-check me-1"></i> Human-in-the-loop</span></div>
+      <div class="card-body">
+        <label class="form-label small text-muted fw-semibold">TEXTO DE ORIGEN</label>
+        <div class="text-origen mb-3">“{{ requisito.origen }}”</div>
+
+        {% if requisito.defectos %}
+        <label class="form-label small text-muted fw-semibold">DEFECTOS DETECTADOS (ISO/IEC/IEEE 29148)</label>
+        <div class="list-group mb-3">
+          {% for d in requisito.defectos %}
+          <div class="list-group-item d-flex gap-3 align-items-start">
+            <span class="badge badge-soft-{{ d.severidad|color_severidad }} mt-1">{{ d.severidad }}</span>
+            <div class="small"><strong>{{ d.tipo }}</strong> en <mark class="defecto">{{ d.termino }}</mark><div class="text-muted">{{ d.detalle }}</div></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <label class="form-label small text-muted fw-semibold">SUGERENCIA DEL SISTEMA</label>
+        <div class="text-ears mb-3"><i class="bi bi-magic me-1"></i> {{ requisito.ears }}</div>
+
+        {% if puede.ingesta %}
+        <label class="form-label small text-muted fw-semibold">ENUNCIADO FINAL (EDITABLE)</label>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><select class="form-select form-select-sm">{% for p in plantillas %}<option {% if p.patron == requisito.patron %}selected{% endif %}>{{ p.patron }}</option>{% endfor %}</select></div>
+          <div class="col-md-8 small text-muted d-flex align-items-center">{% for p in plantillas %}{% if p.patron == requisito.patron %}<code>{{ p.plantilla }}</code>{% endif %}{% endfor %}</div>
+        </div>
+        <textarea class="form-control mb-3" rows="3">{{ requisito.ears }}</textarea>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-success"><i class="bi bi-check-lg me-1"></i> Aceptar sugerencia</button>
+          <button class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i> Guardar edición</button>
+          <button class="btn btn-outline-secondary"><i class="bi bi-arrow-repeat me-1"></i> Regenerar</button>
+          <button class="btn btn-outline-danger ms-auto"><i class="bi bi-x-lg me-1"></i> Rechazar</button>
+        </div>
+        {% else %}
+        <div class="alert alert-info small mb-0"><i class="bi bi-eye me-1"></i> Estás en modo <strong>solo lectura</strong>. Como revisor puedes aprobar el requisito o registrar observaciones.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">Criterios de aceptación (Given-When-Then) <button class="btn btn-sm btn-light border"><i class="bi bi-plus-lg"></i> Agregar</button></div>
+      <div class="card-body">
+        {% for c in requisito.criterios %}
+        <div class="gwt border rounded p-3 mb-2">
+          <div><b>Dado</b> {{ c.given }}</div>
+          <div><b>Cuando</b> {{ c.when }}</div>
+          <div><b>Entonces</b> {{ c.then }}</div>
+        </div>
+        {% empty %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle"></i> Aún no hay criterios de aceptación. El requisito no puede aprobarse sin al menos uno.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Observaciones del revisor</div>
+      <div class="card-body">
+        {% for o in observaciones %}
+        <div class="d-flex gap-2 mb-3">
+          <span class="avatar avatar-sm">{{ o.iniciales }}</span>
+          <div class="flex-grow-1 small">
+            <strong>{{ o.autor }}</strong> <span class="text-muted">· {{ o.fecha }}</span>
+            <span class="badge badge-soft-{% if o.estado == 'Abierta' %}warning{% else %}success{% endif %} ms-1">{{ o.estado }}</span>
+            <div class="mt-1">{{ o.texto }}</div>
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-muted small">Sin observaciones.</p>
+        {% endfor %}
+        <div class="input-group"><input class="form-control" placeholder="Responder u agregar una nota..."><button class="btn btn-primary"><i class="bi bi-send"></i></button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Atributos</div>
+      <div class="card-body">
+        <div class="mb-2"><label class="form-label small">Tipo</label><select class="form-select form-select-sm"><option {% if requisito.tipo == 'Funcional' %}selected{% endif %}>Funcional</option><option {% if requisito.tipo == 'No funcional' %}selected{% endif %}>No funcional</option></select></div>
+        <div class="mb-2"><label class="form-label small">Característica ISO/IEC 25010</label><input class="form-control form-control-sm" value="{{ requisito.categoria }}"></div>
+        <div class="mb-2"><label class="form-label small">Módulo</label><input class="form-control form-control-sm" value="{{ requisito.modulo }}"></div>
+        <label class="form-label small">Prioridad MoSCoW</label>
+        <div class="btn-group btn-group-sm w-100" role="group">
+          <input type="radio" class="btn-check" name="moscow" id="m1" {% if requisito.prioridad == 'Must' %}checked{% endif %}><label class="btn btn-outline-primary" for="m1">Must</label>
+          <input type="radio" class="btn-check" name="moscow" id="m2" {% if requisito.prioridad == 'Should' %}checked{% endif %}><label class="btn btn-outline-primary" for="m2">Should</label>
+          <input type="radio" class="btn-check" name="moscow" id="m3" {% if requisito.prioridad == 'Could' %}checked{% endif %}><label class="btn btn-outline-primary" for="m3">Could</label>
+          <input type="radio" class="btn-check" name="moscow" id="m4"><label class="btn btn-outline-primary" for="m4">Won't</label>
+        </div>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Entidades extraídas</div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Actor</span><strong>{{ requisito.actor }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Acción</span><strong>{{ requisito.accion }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Objeto</span><strong>{{ requisito.objeto }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Condición</span><strong>{{ requisito.condicion }}</strong></li>
+      </ul>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Trazabilidad</div>
+      <div class="card-body small">
+        <div class="mb-1"><i class="bi bi-file-earmark-text text-primary"></i> {{ requisito.fuente }}</div>
+        <div class="text-muted fst-italic">“{{ requisito.origen }}”</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Historial</div>
+      <div class="card-body"><ul class="timeline">{% for h in historial %}<li>{{ h.accion }}<div class="text-muted small">{{ h.usuario }} · {{ h.fecha }}</div></li>{% endfor %}</ul></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

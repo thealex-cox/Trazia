@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Matriz de trazabilidad{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% with seccion='Trazabilidad' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Matriz de trazabilidad</h1>
+    <p>Relación entre cada requisito, su fragmento de texto de origen y los módulos del sistema.</p>
+  </div>
+  <button class="btn btn-light border"><i class="bi bi-filetype-csv me-1"></i> Exportar CSV</button>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">Requisito ↔ Fuente de origen</div>
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead><tr><th>ID</th><th>Fragmento de origen</th><th>Fuente</th><th>Módulo</th><th>Criterios</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for r in requisitos %}
+      <tr>
+        <td><a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="req-id">{{ r.id }}</a></td>
+        <td class="small fst-italic text-muted">“{{ r.origen }}”</td>
+        <td class="small text-nowrap"><i class="bi bi-file-earmark-text text-primary"></i> {{ r.fuente }}</td>
+        <td class="small">{{ r.modulo }}</td>
+        <td class="small">{{ r.criterios|length }}</td>
+        <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Requisito × Módulo</div>
+  <div class="table-responsive">
+    <table class="table table-bordered matrix mb-0">
+      <thead><tr><th>Módulo</th>{% for r in requisitos %}<th class="rot">{{ r.id }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for fila in matriz %}
+      <tr><th class="small text-nowrap">{{ fila.modulo }}</th>{% for marcado in fila.celdas %}<td class="check">{% if marcado %}<i class="bi bi-check-circle-fill"></i>{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

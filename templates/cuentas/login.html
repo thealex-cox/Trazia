@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Iniciar sesión{% endblock %}
+{% block cuerpo %}
+<div class="auth">
+  <section class="auth-hero">
+    <div class="d-flex align-items-center gap-2 position-relative">
+      <img src="{% static 'img/logo.svg' %}" class="brand-logo" alt="Logo de Trazia">
+      <span class="lh-sm"><strong class="fs-5 d-block">{{ NOMBRE_PLATAFORMA }}</strong><small class="text-white-50">Cada requisito, con su origen.</small></span>
+    </div>
+
+    <div class="position-relative">
+      <span class="auth-pill"><i class="bi bi-stars me-1"></i> Formalización asistida de requisitos</span>
+      <h1 class="mt-3">Del lenguaje natural a especificaciones de requisitos <span class="text-gradient">claras, verificables y trazables.</span></h1>
+
+      <div class="auth-demo-card">
+        <div class="small text-white-50 mb-2"><i class="bi bi-chat-quote me-1"></i> Texto de origen</div>
+        <p class="auth-demo-origen">“Que el sistema sea <mark>rápido</mark> al cargar los horarios.”</p>
+        <div class="text-center my-2 text-white-50"><i class="bi bi-arrow-down"></i></div>
+        <div class="small text-white-50 mb-2"><i class="bi bi-magic me-1"></i> Requisito normalizado (EARS)</div>
+        <p class="auth-demo-ears mb-0">Cuando el paciente solicite los horarios, el sistema deberá mostrarlos en ≤ 2 segundos.</p>
+      </div>
+
+      <div class="row g-3 mt-2">
+        <div class="col-4"><div class="auth-stat"><strong>6</strong><span>fases del pipeline</span></div></div>
+        <div class="col-4"><div class="auth-stat"><strong>3</strong><span>roles con permisos</span></div></div>
+        <div class="col-4"><div class="auth-stat"><strong>PDF·DOCX</strong><span>exportación SRS</span></div></div>
+      </div>
+    </div>
+
+    <small class="text-white-50 position-relative">© 2026 UNEMI · Carrera de Ingeniería de Software</small>
+  </section>
+
+  <section class="auth-form">
+    <div class="auth-box">
+      <div class="d-lg-none d-flex align-items-center gap-2 mb-4">
+        <img src="{% static 'img/logo.svg' %}" class="brand-logo" alt="Logo de Trazia"><strong class="fs-5">{{ NOMBRE_PLATAFORMA }}</strong>
+      </div>
+      <h2 class="fw-bold mb-1">Bienvenido de nuevo</h2>
+      <p class="text-muted mb-4">Inicia sesión para continuar con tus proyectos.</p>
+
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger d-flex gap-2 align-items-start py-2 small" role="alert">
+        <i class="bi bi-exclamation-octagon-fill mt-1"></i><div>{{ form.non_field_errors.0 }}</div>
+      </div>
+      {% endif %}
+      {% if request.GET.next and not form.errors %}
+      <div class="alert alert-info py-2 small"><i class="bi bi-lock me-1"></i> Inicia sesión para acceder a esa página.</div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="mb-3">
+          <label class="form-label fw-medium" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+          <div class="input-icon">
+            <i class="bi bi-person"></i>
+            <input type="text" name="username" id="{{ form.username.id_for_label }}" class="form-control form-control-lg {% if form.errors %}is-invalid{% endif %}" value="{{ form.username.value|default:'' }}" placeholder="usuario o nombre@dominio.ec" autocomplete="username" autofocus required>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium" for="{{ form.password.id_for_label }}">Contraseña</label>
+          <div class="input-icon">
+            <i class="bi bi-lock"></i>
+            <input type="password" name="password" id="{{ form.password.id_for_label }}" class="form-control form-control-lg {% if form.errors %}is-invalid{% endif %}" placeholder="••••••••" autocomplete="current-password" required>
+            <button type="button" class="input-icon-btn" id="verClave" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="recordar" id="recordar" checked>
+            <label class="form-check-label small" for="recordar">Mantener sesión iniciada</label>
+          </div>
+          <a href="#" class="small" data-bs-toggle="tooltip" title="Contacta al administrador de la plataforma">¿Olvidaste tu contraseña?</a>
+        </div>
+        <button class="btn btn-primary btn-lg w-100" id="btnIngresar">
+          <span class="texto">Iniciar sesión <i class="bi bi-arrow-right ms-1"></i></span>
+          <span class="cargando d-none"><span class="spinner-border spinner-border-sm me-2"></span>Verificando...</span>
+        </button>
+      </form>
+
+      {% if cuentas_demo %}
+      <div class="auth-divider"><span>Cuentas de demostración</span></div>
+      <div class="d-grid gap-2">
+        {% for c in cuentas_demo %}
+        <button type="button" class="demo-account" data-usuario="{{ c.usuario }}" data-clave="{{ c.clave }}">
+          <i class="bi {{ c.icono }}"></i>
+          <span class="flex-grow-1 text-start lh-sm"><strong class="d-block">{{ c.rol }}</strong><small class="text-muted">usuario: {{ c.usuario }}</small></span>
+          <i class="bi bi-box-arrow-in-right text-muted"></i>
+        </button>
+        {% endfor %}
+      </div>
+      <p class="text-muted small text-center mt-2 mb-0">Haz clic en una cuenta para ingresar con ese rol.</p>
+      {% endif %}
+
+      <p class="text-center text-muted small mt-4 mb-0"><i class="bi bi-shield-check text-success"></i> Conexión segura · Acceso controlado por roles</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const clave = document.getElementById('{{ form.password.id_for_label }}');
+  document.getElementById('verClave').addEventListener('click', function () {
+    const visible = clave.type === 'text';
+    clave.type = visible ? 'password' : 'text';
+    this.innerHTML = visible ? '<i class="bi bi-eye"></i>' : '<i class="bi bi-eye-slash"></i>';
+  });
+  const formulario = document.querySelector('.auth-box form');
+  formulario.addEventListener('submit', function () {
+    const b = document.getElementById('btnIngresar');
+    b.disabled = true;
+    b.querySelector('.texto').classList.add('d-none');
+    b.querySelector('.cargando').classList.remove('d-none');
+  });
+  document.querySelectorAll('.demo-account').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.getElementById('{{ form.username.id_for_label }}').value = btn.dataset.usuario;
+      clave.value = btn.dataset.clave;
+      formulario.requestSubmit();
+    });
+  });
+</script>
+{% endblock %}

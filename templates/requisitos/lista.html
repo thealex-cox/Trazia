@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Requisitos{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% with seccion='Requisitos' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Requisitos</h1>
+    <p>Especificación normalizada en EARS, priorizada con MoSCoW y agrupada por módulos.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if puede.ingesta %}
+    <button class="btn btn-light border"><i class="bi bi-plus-lg me-1"></i> Requisito manual</button>
+    <button class="btn btn-primary"><i class="bi bi-send me-1"></i> Enviar a revisión</button>
+    {% elif puede.revision %}
+    <a href="{% url 'revision:bandeja' %}" class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i> Ir a la bandeja de revisión</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for estado, color in estados.items %}
+  <span class="badge badge-soft-{{ color }} px-3 py-2">{{ estado }}</span>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header flex-wrap">
+    <div class="d-flex flex-wrap gap-2">
+      <div class="input-group input-group-sm" style="width:240px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input class="form-control" placeholder="Buscar requisito"></div>
+      <select class="form-select form-select-sm" style="width:150px"><option>Todos los tipos</option><option>Funcional</option><option>No funcional</option></select>
+      <select class="form-select form-select-sm" style="width:160px"><option>Todos los módulos</option><option>Agendamiento</option><option>Agenda médica</option><option>Notificaciones</option><option>Seguridad</option><option>Reportes</option></select>
+      <select class="form-select form-select-sm" style="width:140px"><option>MoSCoW</option><option>Must</option><option>Should</option><option>Could</option><option>Won't</option></select>
+    </div>
+    <span class="small text-muted fw-normal">{{ requisitos|length }} requisitos</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado (EARS)</th><th>Módulo</th><th>Tipo / ISO 25010</th><th>MoSCoW</th><th>Calidad</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for r in requisitos %}
+      <tr>
+        <td><a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="req-id">{{ r.id }}</a></td>
+        <td class="small">{{ r.ears }}<div class="text-muted mt-1"><i class="bi bi-braces"></i> {{ r.patron }}</div></td>
+        <td class="small">{{ r.modulo }}</td>
+        <td class="small">{{ r.tipo }}<div class="text-muted">{{ r.categoria }}</div></td>
+        <td><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.prioridad }}</span></td>
+        <td>{% if r.defectos %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" title="{% for d in r.defectos %}{{ d.tipo }}: «{{ d.termino }}» {% endfor %}"><i class="bi bi-exclamation-triangle"></i> {{ r.defectos|length }}</span>{% else %}<span class="badge badge-soft-success"><i class="bi bi-check2"></i> OK</span>{% endif %}</td>
+        <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span></td>
+        <td class="text-end text-nowrap">
+          <a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
