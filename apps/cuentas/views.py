@@ -1,11 +1,14 @@
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.contrib import messages
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
-from django.shortcuts import render
+from django.contrib.auth.forms import PasswordChangeForm
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_POST
 
-from .forms import LoginForm
+from .forms import AsignarProyectosForm, LoginForm, PerfilForm, UsuarioForm
 from .roles import ACCESOS, ADMINISTRADOR, ANALISTA, REVISOR, ROLES, acceso, rol_de
 
 # Cuentas creadas por "python manage.py crear_usuarios_demo" (solo se muestran con DEBUG=True)
@@ -33,31 +36,110 @@ class LoginView(auth_views.LoginView):
         return contexto
 
 
-@acceso('usuarios')
-def usuarios(request):
+def _contexto_usuarios(request, form):
+    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'rol')}
     lista = []
-    for u in get_user_model().objects.prefetch_related('groups').order_by('id'):
+    for u in get_user_model().objects.prefetch_related('groups').order_by('first_name', 'username'):
         nombre = u.get_full_name() or u.username
+        rol = rol_de(u) or 'Sin rol'
+        if filtros['q'] and filtros['q'].lower() not in f'{nombre} {u.username} {u.email}'.lower():
+            continue
+        if filtros['rol'] and rol != filtros['rol']:
+            continue
         lista.append({
+            'pk': u.pk,
             'nombre': nombre,
             'usuario': u.username,
             'iniciales': ''.join(p[0] for p in nombre.split()[:2]).upper(),
             'correo': u.email,
-            'rol': rol_de(u) or 'Sin rol',
+            'rol': rol,
             'activo': u.is_active,
             'ultimo_acceso': u.last_login,
+            'proyectos': u.proyectos.count(),
+            'es_yo': u.pk == request.user.pk,
         })
+    todos = get_user_model().objects.prefetch_related('groups')
     matriz = [
         {'modulo': nombre, 'accesos': [rol in roles for rol in ROLES]}
         for nombre, roles in ACCESOS.values()
     ]
-    return render(request, 'cuentas/usuarios.html', {
+    return {
         'usuarios': lista,
+        'filtros': filtros,
         'roles': ROLES,
-        'conteo': {rol: sum(1 for u in lista if u['rol'] == rol) for rol in ROLES},
+        'conteo': {rol: sum(1 for u in todos if rol_de(u) == rol) for rol in ROLES},
         'matriz': matriz,
-    })
+        'form': form,
+    }
+
+
+@acceso('usuarios')
+def usuarios(request):
+    return render(request, 'cuentas/usuarios.html', _contexto_usuarios(request, UsuarioForm(actor=request.user)))
+
+
+@acceso('usuarios')
+@require_POST
+def crear_usuario(request):
+    form = UsuarioForm(request.POST, actor=request.user)
+    if form.is_valid():
+        usuario = form.save()
+        messages.success(request, f'Cuenta «{usuario.username}» creada como {form.cleaned_data["rol"]}.')
+        return redirect('cuentas:usuarios')
+    contexto = _contexto_usuarios(request, form)
+    contexto['abrir_modal'] = True
+    return render(request, 'cuentas/usuarios.html', contexto)
+
+
+@acceso('usuarios')
+def editar_usuario(request, pk):
+    usuario = get_object_or_404(get_user_model(), pk=pk)
+    form = UsuarioForm(request.POST if request.method == 'POST' else None, instance=usuario, actor=request.user)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, f'Cuenta «{usuario.username}» actualizada.')
+        return redirect('cuentas:usuarios')
+    return render(request, 'cuentas/usuario_form.html', {'form': form, 'usuario': usuario})
+
+
+@acceso('usuarios')
+def asignar_proyectos(request, pk):
+    usuario = get_object_or_404(get_user_model(), pk=pk)
+    rol = rol_de(usuario)
+    if rol not in (ANALISTA, REVISOR):
+        messages.info(request, 'Los administradores ven todos los proyectos: no necesitan asignación.')
+        return redirect('cuentas:usuarios')
+    form = AsignarProyectosForm(request.POST if request.method == 'POST' else None, usuario=usuario)
+    if request.method == 'POST' and form.is_valid():
+        elegidos = form.save(actor=request.user)
+        nombre = usuario.get_full_name() or usuario.username
+        messages.success(request, f'{nombre} participa ahora en {len(elegidos)} proyecto(s).')
+        return redirect('cuentas:usuarios')
+    return render(request, 'cuentas/asignar_proyectos.html', {'form': form, 'usuario': usuario, 'rol': rol})
 
 
 def perfil(request):
-    return render(request, 'cuentas/perfil.html')
+    """Cada usuario edita sus datos y cambia su contraseña (dos formularios en la misma página)."""
+    form_datos = PerfilForm(instance=request.user)
+    form_clave = PasswordChangeForm(request.user)
+    if request.method == 'POST':
+        if request.POST.get('accion') == 'clave':
+            form_clave = PasswordChangeForm(request.user, request.POST)
+            if form_clave.is_valid():
+                form_clave.save()
+                update_session_auth_hash(request, form_clave.user)  # no cerrar la sesión actual
+                messages.success(request, 'Contraseña actualizada.')
+                return redirect('cuentas:perfil')
+        else:
+            form_datos = PerfilForm(request.POST, instance=request.user)
+            if form_datos.is_valid():
+                form_datos.save()
+                messages.success(request, 'Datos guardados.')
+                return redirect('cuentas:perfil')
+    for campo in form_clave.fields.values():
+        campo.widget.attrs['class'] = 'form-control'
+    return render(request, 'cuentas/perfil.html', {
+        'form_datos': form_datos,
+        'form_clave': form_clave,
+        'proyectos': request.user.proyectos.select_related('cliente').order_by('codigo'),
+    })

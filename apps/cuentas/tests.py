@@ -1,0 +1,166 @@
+"""
+Pruebas de la gestión de usuarios y del perfil (sin Admin de Django).
+
+Ejecutar:  python manage.py test apps.cuentas
+"""
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.proyectos.models import Cliente, Proyecto, ProyectoMiembro, RolMiembro
+from apps.proyectos.tests import crear_usuario
+
+from .roles import ADMINISTRADOR, ANALISTA, REVISOR, rol_de
+
+Usuario = get_user_model()
+CLAVE = 'FitLife2026!'
+
+
+class UsuariosTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = crear_usuario('admin', ADMINISTRADOR, 'Roberto')
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+        cls.revisor = crear_usuario('revisor', REVISOR, 'María')
+        cls.proyecto = Proyecto.objects.create(codigo='PRY-001', nombre='Citas',
+                                               cliente=Cliente.objects.create(nombre='Clínica'), creado_por=cls.admin)
+        ProyectoMiembro.objects.create(proyecto=cls.proyecto, usuario=cls.analista, rol_en_proyecto=RolMiembro.ANALISTA)
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+        self.client.force_login(self.admin)
+
+    def datos(self, **cambios):
+        base = {'username': 'cmendez', 'first_name': 'Carla', 'last_name': 'Méndez', 'email': 'cmendez@fitlife.ec',
+                'rol': REVISOR, 'password1': CLAVE, 'password2': CLAVE, 'is_active': 'on'}
+        base.update(cambios)
+        return {k: v for k, v in base.items() if v is not None}
+
+    # --- Crear ---
+
+    def test_crear_usuario_con_rol(self):
+        respuesta = self.client.post(reverse('cuentas:crear_usuario'), self.datos())
+        self.assertRedirects(respuesta, reverse('cuentas:usuarios'))
+        carla = Usuario.objects.get(username='cmendez')
+        self.assertEqual(rol_de(carla), REVISOR)
+        self.assertTrue(carla.check_password(CLAVE))
+        self.assertFalse(carla.is_staff)
+        self.assertTrue(self.client.login(username='cmendez@fitlife.ec', password=CLAVE))  # entra con el correo
+
+    def test_crear_valida_contrasena_y_correo(self):
+        respuesta = self.client.post(reverse('cuentas:crear_usuario'),
+                                     self.datos(password1='123', password2='123', email='DTORRES@x.ec'))
+        Usuario.objects.filter(pk=self.analista.pk).update(email='dtorres@x.ec')
+        respuesta = self.client.post(reverse('cuentas:crear_usuario'),
+                                     self.datos(password1='123', password2='123', email='DTORRES@x.ec'))
+        form = respuesta.context['form']
+        self.assertIn('password1', form.errors)
+        self.assertIn('email', form.errors)
+        self.assertTrue(respuesta.context['abrir_modal'])
+        self.assertFalse(Usuario.objects.filter(username='cmendez').exists())
+
+    def test_solo_el_administrador_gestiona_usuarios(self):
+        self.client.force_login(self.analista)
+        self.assertEqual(self.client.post(reverse('cuentas:crear_usuario'), self.datos()).status_code, 403)
+        self.assertEqual(self.client.get(reverse('cuentas:editar_usuario', args=[self.revisor.pk])).status_code, 403)
+
+    # --- Editar ---
+
+    def test_editar_sin_cambiar_contrasena(self):
+        self.revisor.set_password('Original2026!')
+        self.revisor.save()
+        self.client.post(reverse('cuentas:editar_usuario', args=[self.revisor.pk]),
+                         self.datos(username='revisor', email='mleon@x.ec', password1='', password2=''))
+        self.revisor.refresh_from_db()
+        self.assertEqual(self.revisor.email, 'mleon@x.ec')
+        self.assertTrue(self.revisor.check_password('Original2026!'))
+
+    def test_cambiar_rol_actualiza_el_rol_en_sus_proyectos(self):
+        ProyectoMiembro.objects.create(proyecto=self.proyecto, usuario=self.revisor, rol_en_proyecto=RolMiembro.REVISOR)
+        self.client.post(reverse('cuentas:editar_usuario', args=[self.revisor.pk]),
+                         self.datos(username='revisor', email='r@x.ec', rol=ANALISTA, password1='', password2=''))
+        self.assertEqual(rol_de(Usuario.objects.get(pk=self.revisor.pk)), ANALISTA)
+        self.assertEqual(ProyectoMiembro.objects.get(usuario=self.revisor).rol_en_proyecto, RolMiembro.ANALISTA)
+
+    def test_protecciones(self):
+        url_admin = reverse('cuentas:editar_usuario', args=[self.admin.pk])
+        # No puede quitarse su propio rol ni desactivarse
+        respuesta = self.client.post(url_admin, self.datos(username='admin', email='a@x.ec', rol=ANALISTA,
+                                                           password1='', password2=''))
+        self.assertIn('No puedes cambiar tu propio rol.', respuesta.context['form'].non_field_errors())
+        # El único analista de un proyecto no puede dejar de serlo
+        respuesta = self.client.post(reverse('cuentas:editar_usuario', args=[self.analista.pk]),
+                                     self.datos(username='analista', email='d@x.ec', rol=REVISOR,
+                                                password1='', password2=''))
+        self.assertIn('PRY-001', str(respuesta.context['form'].non_field_errors()))
+        self.assertEqual(rol_de(Usuario.objects.get(pk=self.analista.pk)), ANALISTA)
+
+    def test_no_queda_sin_administradores(self):
+        # Desde la pantalla no se alcanza (quien edita ya es otro administrador activo), así que
+        # se prueba el formulario directamente: el único administrador no puede perder el rol.
+        from .forms import UsuarioForm
+        form = UsuarioForm(self.datos(username='admin', email='a@x.ec', rol=REVISOR, password1='', password2=''),
+                           instance=self.admin, actor=None)
+        self.assertFalse(form.is_valid())
+        self.assertIn('único administrador activo', str(form.non_field_errors()))
+        # Con otro administrador activo, sí se permite desactivarlo
+        otro = crear_usuario('admin2', ADMINISTRADOR, 'Otro')
+        self.client.force_login(otro)
+        respuesta = self.client.post(reverse('cuentas:editar_usuario', args=[self.admin.pk]),
+                                     self.datos(username='admin', email='a@x.ec', rol=ADMINISTRADOR,
+                                                is_active=None, password1='', password2=''))
+        self.assertRedirects(respuesta, reverse('cuentas:usuarios'))
+        self.assertFalse(Usuario.objects.get(pk=self.admin.pk).is_active)
+
+    # --- Asignar proyectos ---
+
+    def test_asignar_y_quitar_proyectos(self):
+        url = reverse('cuentas:asignar_proyectos', args=[self.revisor.pk])
+        self.client.post(url, {'proyectos': [self.proyecto.pk]})
+        miembro = ProyectoMiembro.objects.get(usuario=self.revisor)
+        self.assertEqual(miembro.rol_en_proyecto, RolMiembro.REVISOR)
+        self.client.post(url, {})
+        self.assertFalse(ProyectoMiembro.objects.filter(usuario=self.revisor).exists())
+
+    def test_no_quita_al_unico_analista(self):
+        respuesta = self.client.post(reverse('cuentas:asignar_proyectos', args=[self.analista.pk]), {})
+        self.assertTrue(respuesta.context['form'].errors)
+        self.assertTrue(ProyectoMiembro.objects.filter(usuario=self.analista).exists())
+
+    def test_filtros_de_la_lista(self):
+        respuesta = self.client.get(reverse('cuentas:usuarios'), {'rol': REVISOR})
+        self.assertEqual([u['usuario'] for u in respuesta.context['usuarios']], ['revisor'])
+        respuesta = self.client.get(reverse('cuentas:usuarios'), {'q': 'dani'})
+        self.assertEqual([u['usuario'] for u in respuesta.context['usuarios']], ['analista'])
+
+
+class PerfilTests(TestCase):
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+        self.usuario = crear_usuario('analista', ANALISTA, 'Daniela')
+        self.usuario.set_password('Analista2026!')
+        self.usuario.save()
+        self.client.force_login(self.usuario)
+
+    def test_guardar_datos(self):
+        self.client.post(reverse('cuentas:perfil'), {'accion': 'datos', 'first_name': 'Daniela',
+                                                     'last_name': 'Torres', 'email': 'dtorres@trazia.ec'})
+        self.usuario.refresh_from_db()
+        self.assertEqual((self.usuario.last_name, self.usuario.email), ('Torres', 'dtorres@trazia.ec'))
+
+    def test_cambiar_contrasena_sin_cerrar_sesion(self):
+        respuesta = self.client.post(reverse('cuentas:perfil'), {
+            'accion': 'clave', 'old_password': 'Analista2026!',
+            'new_password1': 'Nueva2026!x', 'new_password2': 'Nueva2026!x'})
+        self.assertRedirects(respuesta, reverse('cuentas:perfil'))
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password('Nueva2026!x'))
+        self.assertEqual(self.client.get(reverse('cuentas:perfil')).status_code, 200)  # sigue con sesión
+
+    def test_contrasena_actual_incorrecta(self):
+        respuesta = self.client.post(reverse('cuentas:perfil'), {
+            'accion': 'clave', 'old_password': 'mala', 'new_password1': 'Nueva2026!x', 'new_password2': 'Nueva2026!x'})
+        self.assertIn('old_password', respuesta.context['form_clave'].errors)

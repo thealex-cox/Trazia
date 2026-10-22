@@ -1,0 +1,161 @@
+"""
+Mantenimiento de los catálogos desde Trazia (sin el Admin de Django).
+
+Cada catálogo se describe una vez en CATALOGOS: su formulario y qué se
+permite (crear, eliminar, activar/desactivar). Las vistas de views.py son
+genéricas y trabajan con cualquier entrada de este registro.
+
+Eliminar solo funciona si el registro no está en uso: los modelos protegen
+sus relaciones (on_delete=PROTECT) y en ese caso se ofrece desactivarlo.
+"""
+
+from dataclasses import dataclass
+
+from django import forms
+
+from .models import (
+    CaracteristicaCalidad, FasePipeline, ModeloLenguaje, PatronEars, PlantillaSrs, ReglaLexica, SeccionSrs,
+    SubcaracteristicaCalidad, TipoDefecto, TipoFuente,
+)
+
+
+class FormularioCatalogo(forms.ModelForm):
+    """Aplica las clases de Bootstrap a todos los campos."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            if isinstance(campo.widget, forms.CheckboxInput):
+                campo.widget.attrs['class'] = 'form-check-input'
+            elif isinstance(campo.widget, forms.Select):
+                campo.widget.attrs['class'] = 'form-select'
+            else:
+                campo.widget.attrs['class'] = 'form-control'
+
+
+class PatronEarsForm(FormularioCatalogo):
+    class Meta:
+        model = PatronEars
+        fields = ['nombre', 'plantilla', 'ejemplo', 'activo']
+        help_texts = {'plantilla': 'Usa <sistema>, <respuesta>, <disparador>… para las partes variables.'}
+
+
+class CaracteristicaForm(FormularioCatalogo):
+    class Meta:
+        model = CaracteristicaCalidad
+        fields = ['nombre']
+
+
+class SubcaracteristicaForm(FormularioCatalogo):
+    class Meta:
+        model = SubcaracteristicaCalidad
+        fields = ['caracteristica_calidad', 'nombre']
+        labels = {'caracteristica_calidad': 'Característica'}
+
+
+class TipoDefectoForm(FormularioCatalogo):
+    class Meta:
+        model = TipoDefecto
+        fields = ['nombre', 'descripcion']
+        widgets = {'descripcion': forms.Textarea(attrs={'rows': 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # La regla de multiplicidad se reconoce por este nombre (apps/nlp/defectos.py)
+        if self.instance.pk and self.instance.nombre == 'Multiplicidad':
+            self.fields['nombre'].disabled = True
+            self.fields['nombre'].help_text = 'Este nombre lo usa la regla de verbos coordinados: no se puede cambiar.'
+
+
+class ReglaLexicaForm(FormularioCatalogo):
+    class Meta:
+        model = ReglaLexica
+        fields = ['codigo', 'tipo_defecto', 'patron', 'accion_sugerida', 'activa']
+        labels = {'patron': 'Términos', 'accion_sugerida': 'Acción sugerida', 'tipo_defecto': 'Tipo de defecto'}
+        help_texts = {'patron': 'Separados por coma, p. ej. «rápido, fácil, amigable». Se busca cada término '
+                                'como palabra completa (también su plural).',
+                      'codigo': 'Por ejemplo RL-07.'}
+        widgets = {'patron': forms.Textarea(attrs={'rows': 2})}
+
+
+class TipoFuenteForm(FormularioCatalogo):
+    class Meta:
+        model = TipoFuente
+        fields = ['nombre', 'activo']
+
+
+PROVEEDORES = [('Anthropic', 'Anthropic (Claude)'), ('Local', 'Local (simulado por reglas)'),
+               ('OpenAI', 'OpenAI (aún no integrado)')]
+
+
+class ModeloLenguajeForm(FormularioCatalogo):
+    proveedor = forms.ChoiceField(choices=PROVEEDORES)
+
+    class Meta:
+        model = ModeloLenguaje
+        fields = ['nombre', 'proveedor', 'identificador_api', 'activo']
+        labels = {'identificador_api': 'Identificador del modelo'}
+        help_texts = {'identificador_api': 'Claude: p. ej. claude-opus-5-5 · Simulado: simulado'}
+
+    def clean(self):
+        datos = super().clean()
+        proveedor, identificador = datos.get('proveedor'), (datos.get('identificador_api') or '').strip()
+        if proveedor == 'Local' and identificador != 'simulado':
+            self.add_error('identificador_api', 'El modelo local solo admite el identificador «simulado».')
+        if proveedor == 'OpenAI' and datos.get('activo'):
+            self.add_error('activo', 'OpenAI todavía no está integrado: no se puede activar.')
+        return datos
+
+
+class FaseForm(FormularioCatalogo):
+    class Meta:
+        model = FasePipeline
+        fields = ['nombre', 'descripcion', 'icono']
+        widgets = {'descripcion': forms.Textarea(attrs={'rows': 3})}
+        help_texts = {'icono': 'Nombre de un icono de Bootstrap Icons, p. ej. bi-search.'}
+
+
+class PlantillaSrsForm(FormularioCatalogo):
+    class Meta:
+        model = PlantillaSrs
+        fields = ['nombre', 'descripcion', 'activa']
+        widgets = {'descripcion': forms.Textarea(attrs={'rows': 2})}
+        help_texts = {'nombre': 'Si el nombre contiene «Resumida», trae solo introducción y requisitos.'}
+
+
+class SeccionSrsForm(FormularioCatalogo):
+    class Meta:
+        model = SeccionSrs
+        fields = ['titulo']
+
+
+@dataclass
+class Catalogo:
+    titulo: str                 # en singular, para "Nuevo …" / "Editar …"
+    modelo: type
+    formulario: type
+    pestana: str                # ancla de la pestaña en /catalogos/#…
+    crear: bool = True
+    eliminar: bool = True
+    campo_activo: str = ''      # 'activo' / 'activa' si se puede activar y desactivar
+    aviso: str = ''             # advertencia que se muestra al editar
+
+
+CATALOGOS = {
+    'patron': Catalogo('patrón EARS', PatronEars, PatronEarsForm, 'ears', campo_activo='activo',
+                       aviso='El generador simulado reconoce los 6 patrones por su nombre: si renombras uno, '
+                             'deja de proponerlo (Claude sí usa los nombres nuevos).'),
+    'caracteristica': Catalogo('característica de calidad', CaracteristicaCalidad, CaracteristicaForm, 'iso',
+                               aviso='El clasificador simulado reconoce los nombres originales de ISO/IEC 25010.'),
+    'subcaracteristica': Catalogo('subcaracterística de calidad', SubcaracteristicaCalidad, SubcaracteristicaForm,
+                                  'iso', aviso='El clasificador simulado reconoce los nombres originales de ISO/IEC 25010.'),
+    'tipo-defecto': Catalogo('tipo de defecto', TipoDefecto, TipoDefectoForm, 'reglas'),
+    'regla': Catalogo('regla léxica', ReglaLexica, ReglaLexicaForm, 'reglas', campo_activo='activa'),
+    'modelo': Catalogo('modelo de lenguaje', ModeloLenguaje, ModeloLenguajeForm, 'modelos', campo_activo='activo'),
+    'tipo-fuente': Catalogo('tipo de fuente', TipoFuente, TipoFuenteForm, 'modelos', campo_activo='activo'),
+    'fase': Catalogo('fase del pipeline', FasePipeline, FaseForm, 'srs', crear=False, eliminar=False,
+                     aviso='Las 6 fases son fijas: solo se cambia cómo se muestran.'),
+    'plantilla-srs': Catalogo('plantilla SRS', PlantillaSrs, PlantillaSrsForm, 'srs', campo_activo='activa'),
+    'seccion-srs': Catalogo('sección del SRS', SeccionSrs, SeccionSrsForm, 'srs', crear=False, eliminar=False,
+                            aviso='Las 6 secciones son fijas: solo se cambia su título en el documento.'),
+}

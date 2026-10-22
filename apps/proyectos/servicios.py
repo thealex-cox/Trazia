@@ -64,3 +64,20 @@ def _duracion(ms):
     if ms is None:
         return ''
     return f'{ms} ms' if ms < 1000 else f'{ms / 1000:.1f} s'
+
+
+def eliminar_proyecto(proyecto):
+    """
+    Borra el proyecto con todo lo que cuelga de él (textos, ejecuciones,
+    requisitos, versiones del SRS e historial) y sus archivos en media/.
+    Los requisitos van primero porque protegen a los actores y módulos.
+    """
+    from django.db import transaction
+    archivos = [f.archivo for f in proyecto.fuentes.all() if f.archivo]
+    for version in proyecto.versiones_srs.prefetch_related('exportaciones'):
+        archivos += [e.archivo for e in version.exportaciones.all() if e.archivo]
+    with transaction.atomic():
+        proyecto.requisitos.all().delete()
+        proyecto.delete()
+    for archivo in archivos:  # fuera de la transacción: solo si la BD ya se borró
+        archivo.delete(save=False)

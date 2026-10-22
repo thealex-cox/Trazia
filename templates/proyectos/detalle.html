@@ -104,6 +104,20 @@
   </div>
 </div>
 
+{% if puede.usuarios %}
+<div class="card border-danger mt-4">
+  <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+    <div class="flex-grow-1 small"><strong class="text-danger"><i class="bi bi-exclamation-octagon me-1"></i> Eliminar proyecto</strong>
+      <div class="text-muted">Borra para siempre sus textos, requisitos, revisiones, versiones del SRS e historial. No se puede deshacer.</div></div>
+    <form method="post" action="{% url 'proyectos:eliminar' proyecto.pk %}" class="d-flex gap-2 m-0"
+          onsubmit="return confirm('¿Eliminar {{ proyecto.codigo }} y todos sus datos? No se puede deshacer.')">{% csrf_token %}
+      <input name="confirmacion" class="form-control form-control-sm" style="width:170px" placeholder="Escribe {{ proyecto.codigo }}" required autocomplete="off">
+      <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-trash me-1"></i> Eliminar</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 {% if puede_gestionar %}
 <div class="modal fade" id="modalEditar" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">

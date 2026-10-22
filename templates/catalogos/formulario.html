@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block titulo %}Catálogos{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'catalogos:index' %}#{{ catalogo.pestana }}">Catálogos</a></li><li class="breadcrumb-item active">{% if instancia %}{{ instancia }}{% else %}Nuevo{% endif %}</li></ol></nav>
+    <h1>{% if instancia %}Editar{% else %}Nuevo{% endif %} {{ catalogo.titulo }}</h1>
+  </div>
+</div>
+<form method="post" class="card" style="max-width:720px">{% csrf_token %}
+  <div class="card-body">
+    {% if catalogo.aviso and instancia %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i> {{ catalogo.aviso }}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="alert alert-danger small py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% for campo in form %}
+      {% if campo.widget_type == 'checkbox' %}
+      <div class="form-check form-switch mb-3">{{ campo }}<label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {% for e in campo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+      {% else %}
+      {% include 'partials/campo.html' %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="card-footer bg-white d-flex justify-content-end gap-2 py-3">
+    <a href="{% url 'catalogos:index' %}#{{ catalogo.pestana }}" class="btn btn-light border">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar</button>
+  </div>
+</form>
+{% endblock %}

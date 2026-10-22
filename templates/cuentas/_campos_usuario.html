@@ -1,0 +1,17 @@
+{# Campos del formulario de usuario (crear en el modal o editar en su página) #}
+{% if form.non_field_errors %}<div class="alert alert-danger small py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+<div class="row g-2">
+  <div class="col-md-6">{% include 'partials/campo.html' with campo=form.first_name %}</div>
+  <div class="col-md-6">{% include 'partials/campo.html' with campo=form.last_name %}</div>
+</div>
+{% include 'partials/campo.html' with campo=form.email %}
+<div class="row g-2">
+  <div class="col-md-6">{% include 'partials/campo.html' with campo=form.username %}</div>
+  <div class="col-md-6">{% include 'partials/campo.html' with campo=form.rol %}</div>
+</div>
+<div class="row g-2">
+  <div class="col-md-6">{% include 'partials/campo.html' with campo=form.password1 %}</div>
+  <div class="col-md-6">{% include 'partials/campo.html' with campo=form.password2 %}</div>
+</div>
+<div class="form-check mb-1">{{ form.is_active }}<label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label></div>
+<div class="form-text">Una cuenta inactiva no puede iniciar sesión, pero su historial se conserva. La contraseña necesita al menos 8 caracteres y no puede ser solo números.</div>

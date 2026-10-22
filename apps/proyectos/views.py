@@ -22,7 +22,7 @@ from . import pipeline as motor
 from .forms import EjecucionForm, IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
 from .models import ProyectoMiembro, RolMiembro
 from .permisos import obtener_proyecto, proyectos_visibles, puede_gestionar
-from .servicios import avance_pipeline, con_resumen
+from .servicios import avance_pipeline, con_resumen, eliminar_proyecto
 from .texto import estadisticas
 
 
@@ -96,6 +96,20 @@ def _proyecto_gestionable(request, pk):
     if not puede_gestionar(request.user, proyecto):
         raise PermissionDenied('Gestión del proyecto')
     return proyecto
+
+
+@acceso('usuarios')  # solo el Administrador
+@require_POST
+def eliminar(request, pk):
+    proyecto = obtener_proyecto(request, pk)
+    if request.POST.get('confirmacion', '').strip().upper() != proyecto.codigo:
+        messages.error(request, f'Para eliminar escribe exactamente el código {proyecto.codigo}.')
+        return redirect('proyectos:detalle', pk=pk)
+    codigo, nombre = proyecto.codigo, proyecto.nombre
+    eliminar_proyecto(proyecto)
+    request.session.pop('proyecto_actual', None)
+    messages.success(request, f'Se eliminó el proyecto {codigo} · {nombre} con todos sus datos.')
+    return redirect('proyectos:lista')
 
 
 @require_POST

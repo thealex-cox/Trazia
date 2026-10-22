@@ -11,36 +11,39 @@
 
 <div class="row g-3 mb-4">
   {% for rol, total in conteo.items %}
-  <div class="col-md-4"><div class="card card-body stat">
+  <div class="col-md-4"><a href="?rol={% if filtros.rol != rol %}{{ rol|urlencode }}{% endif %}" class="card card-body stat text-body text-decoration-none{% if filtros.rol == rol %} border-primary{% endif %}">
     <div class="stat-icon {% if forloop.counter == 1 %}badge-soft-danger{% elif forloop.counter == 2 %}bg-primary-soft text-primary{% else %}badge-soft-info{% endif %}">
       <i class="bi {% if forloop.counter == 1 %}bi-shield-lock{% elif forloop.counter == 2 %}bi-pencil-square{% else %}bi-eye{% endif %}"></i>
     </div>
     <div><div class="stat-value">{{ total }}</div><div class="stat-label">{{ rol }}</div></div>
-  </div></div>
+  </a></div>
   {% endfor %}
 </div>
 
 <div class="card mb-4">
-  <div class="card-header">
-    <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input class="form-control" placeholder="Buscar usuario"></div>
-    <select class="form-select form-select-sm" style="width:200px"><option>Todos los roles</option>{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select>
-  </div>
+  <form method="get" class="card-header">
+    <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input name="q" value="{{ filtros.q }}" class="form-control" placeholder="Buscar por nombre, usuario o correo"></div>
+    <select name="rol" class="form-select form-select-sm" style="width:200px" onchange="this.form.submit()"><option value="">Todos los roles</option>{% for r in roles %}<option value="{{ r }}" {% if filtros.rol == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+  </form>
   <div class="table-responsive">
-    <table class="table table-hover">
-      <thead><tr><th>Usuario</th><th>Nombre de usuario</th><th>Rol</th><th>Último acceso</th><th>Estado</th><th></th></tr></thead>
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Usuario</th><th>Nombre de usuario</th><th>Rol</th><th>Proyectos</th><th>Último acceso</th><th>Estado</th><th></th></tr></thead>
       <tbody>
       {% for u in usuarios %}
       <tr>
-        <td><div class="d-flex gap-2 align-items-center"><span class="avatar">{{ u.iniciales }}</span><div><strong>{{ u.nombre }}</strong><div class="small text-muted">{{ u.correo }}</div></div></div></td>
+        <td><div class="d-flex gap-2 align-items-center"><span class="avatar">{{ u.iniciales }}</span><div><strong>{{ u.nombre }}</strong>{% if u.es_yo %} <span class="badge badge-soft-secondary">Tú</span>{% endif %}<div class="small text-muted">{{ u.correo }}</div></div></div></td>
         <td><code>{{ u.usuario }}</code></td>
         <td><span class="badge {% if u.rol == 'Administrador' %}badge-soft-danger{% elif u.rol == 'Revisor / Interesado' %}badge-soft-info{% else %}badge-soft-primary{% endif %}">{{ u.rol }}</span></td>
+        <td class="small">{% if u.rol == 'Administrador' %}<span class="text-muted">Todos</span>{% else %}{{ u.proyectos }}{% endif %}</td>
         <td class="small text-muted">{{ u.ultimo_acceso|date:"d/m/Y H:i"|default:"Nunca" }}</td>
         <td>{% if u.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}</td>
         <td class="text-end text-nowrap">
-          <button class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-light border" title="Asignar proyectos"><i class="bi bi-folder-plus"></i></button>
+          <a href="{% url 'cuentas:editar_usuario' u.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
+          {% if u.rol != 'Administrador' and u.rol != 'Sin rol' %}<a href="{% url 'cuentas:asignar_proyectos' u.pk %}" class="btn btn-sm btn-light border" title="Asignar proyectos"><i class="bi bi-folder-plus"></i></a>{% endif %}
         </td>
       </tr>
+      {% empty %}
+      <tr><td colspan="7" class="text-center text-muted small py-4">Ningún usuario coincide con la búsqueda.</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -68,15 +71,14 @@
 
 <div class="modal fade" id="modalUsuario" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title">Nuevo usuario</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <form method="post" action="{% url 'cuentas:crear_usuario' %}" class="modal-content">{% csrf_token %}
+      <div class="modal-header"><h5 class="modal-title">Nuevo usuario</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
-        <div class="row g-2 mb-2"><div class="col"><label class="form-label">Nombres</label><input class="form-control"></div><div class="col"><label class="form-label">Apellidos</label><input class="form-control"></div></div>
-        <div class="mb-2"><label class="form-label">Correo electrónico</label><input type="email" class="form-control"></div>
-        <div class="mb-2"><label class="form-label">Rol</label><select class="form-select">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select></div>
+        {% include 'cuentas/_campos_usuario.html' %}
       </div>
-      <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" data-bs-dismiss="modal">Crear usuario</button></div>
-    </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Crear usuario</button></div>
+    </form>
   </div>
 </div>
+{% if abrir_modal %}<script>document.addEventListener('DOMContentLoaded', function () { bootstrap.Modal.getOrCreateInstance('#modalUsuario').show(); });</script>{% endif %}
 {% endblock %}

@@ -31,9 +31,8 @@
 
     {% if puede.usuarios or puede.catalogos %}
     <span class="nav-section">Administración</span>
-    {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="{% if vista == 'usuarios' %}active{% endif %}"><i class="bi bi-people"></i> Usuarios y roles</a>{% endif %}
+    {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="{% if ruta == 'cuentas' and vista != 'perfil' %}active{% endif %}"><i class="bi bi-people"></i> Usuarios y roles</a>{% endif %}
     {% if puede.catalogos %}<a href="{% url 'catalogos:index' %}" class="{% if ruta == 'catalogos' %}active{% endif %}"><i class="bi bi-journal-bookmark"></i> Catálogos</a>{% endif %}
-    {% if user.is_staff %}<a href="{% url 'admin:index' %}" target="_blank"><i class="bi bi-gear"></i> Admin de Django <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>{% endif %}
     {% endif %}
   </nav>
 

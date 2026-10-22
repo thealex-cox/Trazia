@@ -4,7 +4,7 @@
 <div class="page-header">
   <div>
     <h1>Catálogos base</h1>
-    <p>Configuración del motor de análisis: plantillas EARS, taxonomía ISO/IEC 25010, reglas léxicas y parámetros del pipeline.</p>
+    <p>Las reglas del motor de análisis. Lo que cambies aquí se aplica en las próximas ejecuciones del pipeline; lo ya procesado no cambia.</p>
   </div>
 </div>
 
@@ -15,75 +15,130 @@
 
 <div class="card">
   <div class="card-header p-0 px-3">
-    <ul class="nav nav-tabs-clean">
+    <ul class="nav nav-tabs-clean flex-wrap">
       <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ears"><i class="bi bi-braces me-1"></i> Plantillas EARS</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#iso"><i class="bi bi-diagram-3 me-1"></i> Taxonomía ISO/IEC 25010</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reglas"><i class="bi bi-spellcheck me-1"></i> Reglas léxicas</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pipeline"><i class="bi bi-gear me-1"></i> Pipeline y fuentes</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reglas"><i class="bi bi-spellcheck me-1"></i> Reglas y defectos</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#modelos"><i class="bi bi-cpu me-1"></i> Modelos y fuentes</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#srs"><i class="bi bi-file-earmark-text me-1"></i> Fases y SRS</button></li>
     </ul>
   </div>
   <div class="tab-content">
+
     <div class="tab-pane fade show active" id="ears">
-      <div class="p-3 d-flex justify-content-end"><a href="{% url 'admin:catalogos_patronears_add' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva plantilla</a></div>
+      <div class="p-3 d-flex justify-content-between align-items-center"><span class="small text-muted">Los patrones que puede proponer la fase 4. Uno inactivo no se ofrece al validar.</span><a href="{% url 'catalogos:nuevo' 'patron' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nuevo patrón</a></div>
       <div class="table-responsive">
-        <table class="table table-hover">
-          <thead><tr><th>Patrón</th><th>Plantilla</th><th>Ejemplo</th><th></th></tr></thead>
-          <tbody>{% for p in plantillas %}<tr{% if not p.activo %} class="text-muted"{% endif %}><td class="fw-semibold text-nowrap">{{ p.nombre }}</td><td><code>{{ p.plantilla }}</code></td><td class="small text-muted">{{ p.ejemplo }}</td><td class="text-end"><a href="{% url 'admin:catalogos_patronears_change' p.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></td></tr>{% endfor %}</tbody>
-        </table>
-      </div>
-    </div>
-    <div class="tab-pane fade" id="iso">
-      <div class="p-3 row g-3">
-        {% for c in taxonomia %}
-        <div class="col-md-6 col-xl-3">
-          <div class="border rounded p-3 h-100">
-            <strong class="d-block mb-2">{{ c.nombre }}</strong>
-            <div class="d-flex flex-wrap gap-1">{% for s in c.subcaracteristicas.all %}<span class="chip">{{ s.nombre }}</span>{% endfor %}</div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    <div class="tab-pane fade" id="reglas">
-      <div class="p-3 d-flex justify-content-end"><a href="{% url 'admin:catalogos_reglalexica_add' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva regla</a></div>
-      <div class="table-responsive">
-        <table class="table table-hover">
-          <thead><tr><th>ID</th><th>Tipo de defecto</th><th>Patrón / términos</th><th>Acción sugerida</th><th>Activa</th><th></th></tr></thead>
-          <tbody>{% for r in reglas %}<tr>
-            <td class="req-id">{{ r.codigo }}</td>
-            <td><span class="badge badge-soft-danger">{{ r.tipo_defecto }}</span></td>
-            <td class="small"><code>{{ r.patron }}</code></td>
-            <td class="small">{{ r.accion_sugerida }}</td>
-            <td>
-              <form method="post" action="{% url 'catalogos:alternar_regla' r.pk %}" class="m-0">{% csrf_token %}
-                <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" onchange="this.form.submit()" {% if r.activa %}checked{% endif %} title="Activar / desactivar"></div>
-              </form>
-            </td>
-            <td class="text-end"><a href="{% url 'admin:catalogos_reglalexica_change' r.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></td>
+        <table class="table table-hover align-middle">
+          <thead><tr><th>Patrón</th><th>Plantilla</th><th>Ejemplo</th><th>Requisitos</th><th>Activo</th><th></th></tr></thead>
+          <tbody>{% for p in plantillas %}<tr{% if not p.activo %} class="text-muted"{% endif %}>
+            <td class="fw-semibold text-nowrap">{{ p.nombre }}</td><td><code>{{ p.plantilla }}</code></td><td class="small text-muted">{{ p.ejemplo }}</td><td class="small">{{ p.usos }}</td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='patron' obj=p activo=p.activo %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='patron' obj=p usos=p.usos %}</td>
           </tr>{% endfor %}</tbody>
         </table>
       </div>
     </div>
-    <div class="tab-pane fade" id="pipeline">
+
+    <div class="tab-pane fade" id="iso">
+      <div class="p-3 d-flex justify-content-between align-items-center"><span class="small text-muted">La fase 2 clasifica los requisitos no funcionales dentro de esta lista.</span><a href="{% url 'catalogos:nuevo' 'caracteristica' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva característica</a></div>
+      <div class="p-3 pt-0 row g-3">
+        {% for c in taxonomia %}
+        <div class="col-md-6 col-xl-4">
+          <div class="border rounded p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <strong>{{ c.nombre }}</strong>
+              <span class="text-nowrap">{% include 'catalogos/_acciones.html' with tipo='caracteristica' obj=c usos=c.subcaracteristicas.all|length %}</span>
+            </div>
+            <ul class="list-unstyled small mb-2">
+              {% for s in c.subcaracteristicas.all %}
+              <li class="d-flex justify-content-between align-items-center py-1 border-top"><span>{{ s.nombre }}</span>
+                <span class="text-nowrap">{% include 'catalogos/_acciones.html' with tipo='subcaracteristica' obj=s usos=0 %}</span></li>
+              {% endfor %}
+            </ul>
+            <a href="{% url 'catalogos:nuevo' 'subcaracteristica' %}?caracteristica={{ c.pk }}" class="btn btn-sm btn-link px-0"><i class="bi bi-plus-lg"></i> Subcaracterística</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="px-3 pb-3 small text-muted">Una característica se puede eliminar cuando ya no tiene subcaracterísticas; una subcaracterística, cuando ningún requisito la usa.</div>
+    </div>
+
+    <div class="tab-pane fade" id="reglas">
+      <div class="p-3 d-flex justify-content-between align-items-center"><span class="small text-muted">La fase 3 busca estos términos en cada enunciado. Solo se aplican las reglas activas.</span><a href="{% url 'catalogos:nuevo' 'regla' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva regla</a></div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead><tr><th>ID</th><th>Tipo de defecto</th><th>Términos</th><th>Acción sugerida</th><th>Detecciones</th><th>Activa</th><th></th></tr></thead>
+          <tbody>{% for r in reglas %}<tr{% if not r.activa %} class="text-muted"{% endif %}>
+            <td class="req-id">{{ r.codigo }}</td><td><span class="badge badge-soft-danger">{{ r.tipo_defecto }}</span></td><td class="small"><code>{{ r.patron }}</code></td><td class="small">{{ r.accion_sugerida }}</td><td class="small">{{ r.usos }}</td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='regla' obj=r activo=r.activa %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='regla' obj=r usos=r.usos %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <div class="p-3 border-top d-flex justify-content-between align-items-center"><strong class="small">Tipos de defecto (ISO/IEC/IEEE 29148)</strong><a href="{% url 'catalogos:nuevo' 'tipo-defecto' %}" class="btn btn-sm btn-light border"><i class="bi bi-plus-lg"></i> Nuevo tipo</a></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Tipo</th><th>Descripción</th><th>Reglas</th><th>Defectos</th><th></th></tr></thead>
+          <tbody>{% for t in tipos_defecto %}<tr>
+            <td class="fw-semibold">{{ t.nombre }}</td><td class="small text-muted">{{ t.descripcion }}</td><td class="small">{{ t.reglas_n }}</td><td class="small">{{ t.usos }}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='tipo-defecto' obj=t usos=t.reglas_n|add:t.usos %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="modelos">
+      <div class="p-3 d-flex justify-content-between align-items-center"><strong class="small">Modelos de lenguaje (fases 2 y 4)</strong><a href="{% url 'catalogos:nuevo' 'modelo' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nuevo modelo</a></div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead><tr><th>Nombre</th><th>Proveedor</th><th>Identificador</th><th>Ejecuciones</th><th>Activo</th><th></th></tr></thead>
+          <tbody>{% for m in modelos %}<tr{% if not m.activo %} class="text-muted"{% endif %}>
+            <td class="fw-semibold">{{ m.nombre }}</td><td>{{ m.proveedor }}</td><td><code>{{ m.identificador_api }}</code></td><td class="small">{{ m.usos }}</td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='modelo' obj=m activo=m.activo %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='modelo' obj=m usos=m.usos %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <div class="p-3 border-top d-flex justify-content-between align-items-center"><strong class="small">Tipos de fuente (ingesta)</strong><a href="{% url 'catalogos:nuevo' 'tipo-fuente' %}" class="btn btn-sm btn-light border"><i class="bi bi-plus-lg"></i> Nuevo tipo</a></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Tipo</th><th>Textos cargados</th><th>Activo</th><th></th></tr></thead>
+          <tbody>{% for t in tipos_fuente %}<tr{% if not t.activo %} class="text-muted"{% endif %}>
+            <td class="fw-semibold">{{ t.nombre }}</td><td class="small">{{ t.usos }}</td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='tipo-fuente' obj=t activo=t.activo %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='tipo-fuente' obj=t usos=t.usos %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="srs">
       <div class="p-3 row g-3">
         <div class="col-xl-6">
           <h6 class="fw-semibold">Fases del pipeline</h6>
-          <ol class="list-group list-group-numbered small">
-            {% for f in fases %}<li class="list-group-item"><i class="bi {{ f.icono }} me-1"></i><strong>{{ f.nombre }}</strong><div class="text-muted">{{ f.descripcion }}</div></li>{% endfor %}
-          </ol>
+          <ul class="list-group small">
+            {% for f in fases %}<li class="list-group-item d-flex gap-2 align-items-start"><i class="bi {{ f.icono }} mt-1"></i><div class="flex-grow-1"><strong>{{ f.numero }}. {{ f.nombre }}</strong><div class="text-muted">{{ f.descripcion }}</div></div>
+              <a href="{% url 'catalogos:editar' 'fase' f.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></li>{% endfor %}
+          </ul>
         </div>
         <div class="col-xl-6">
-          <h6 class="fw-semibold">Modelos de lenguaje</h6>
-          <table class="table table-sm small">
-            <thead><tr><th>Nombre</th><th>Proveedor</th><th>Identificador</th><th>Estado</th><th></th></tr></thead>
-            <tbody>{% for m in modelos %}<tr><td>{{ m.nombre }}</td><td>{{ m.proveedor }}</td><td><code>{{ m.identificador_api }}</code></td><td>{% if m.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}</td><td class="text-end"><a href="{% url 'admin:catalogos_modelolenguaje_change' m.pk %}" class="btn btn-sm btn-light border"><i class="bi bi-pencil"></i></a></td></tr>{% endfor %}</tbody>
+          <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="fw-semibold mb-0">Plantillas del SRS</h6><a href="{% url 'catalogos:nuevo' 'plantilla-srs' %}" class="btn btn-sm btn-light border"><i class="bi bi-plus-lg"></i> Nueva plantilla</a></div>
+          <table class="table table-sm align-middle small">
+            <thead><tr><th>Nombre</th><th>Versiones</th><th>Activa</th><th></th></tr></thead>
+            <tbody>{% for p in plantillas_srs %}<tr{% if not p.activa %} class="text-muted"{% endif %}>
+              <td><strong>{{ p.nombre }}</strong><div class="text-muted">{{ p.descripcion }}</div></td><td>{{ p.usos }}</td>
+              <td>{% include 'catalogos/_interruptor.html' with tipo='plantilla-srs' obj=p activo=p.activa %}</td>
+              <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='plantilla-srs' obj=p usos=p.usos %}</td>
+            </tr>{% endfor %}</tbody>
           </table>
-          <h6 class="fw-semibold mt-4">Tipos de fuente</h6>
-          <div class="d-flex flex-wrap gap-1">{% for t in tipos_fuente %}<span class="chip">{{ t.nombre }}</span>{% endfor %}
-            <a href="{% url 'admin:catalogos_tipofuente_add' %}" class="btn btn-sm btn-link py-0"><i class="bi bi-plus-lg"></i> Agregar</a></div>
+          <h6 class="fw-semibold mt-4">Secciones del SRS</h6>
+          <ul class="list-group small">
+            {% for s in secciones %}<li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ s.numero }}. {{ s.titulo }}</span><a href="{% url 'catalogos:editar' 'seccion-srs' s.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></li>{% endfor %}
+          </ul>
         </div>
       </div>
     </div>
+
   </div>
 </div>
 {% endblock %}
