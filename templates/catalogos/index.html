@@ -4,9 +4,14 @@
 <div class="page-header">
   <div>
     <h1>Catálogos base</h1>
-    <p>Configuración del motor de análisis: plantillas EARS, taxonomía ISO/IEC 25010 y reglas léxicas.</p>
+    <p>Configuración del motor de análisis: plantillas EARS, taxonomía ISO/IEC 25010, reglas léxicas y parámetros del pipeline.</p>
   </div>
 </div>
+
+{% if not plantillas and not reglas %}
+<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle me-1"></i>
+  Los catálogos están vacíos. Ejecuta <code>python manage.py cargar_catalogos</code>.</div>
+{% endif %}
 
 <div class="card">
   <div class="card-header p-0 px-3">
@@ -14,15 +19,16 @@
       <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ears"><i class="bi bi-braces me-1"></i> Plantillas EARS</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#iso"><i class="bi bi-diagram-3 me-1"></i> Taxonomía ISO/IEC 25010</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reglas"><i class="bi bi-spellcheck me-1"></i> Reglas léxicas</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pipeline"><i class="bi bi-gear me-1"></i> Pipeline y fuentes</button></li>
     </ul>
   </div>
   <div class="tab-content">
     <div class="tab-pane fade show active" id="ears">
-      <div class="p-3 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva plantilla</button></div>
+      <div class="p-3 d-flex justify-content-end"><a href="{% url 'admin:catalogos_patronears_add' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva plantilla</a></div>
       <div class="table-responsive">
         <table class="table table-hover">
           <thead><tr><th>Patrón</th><th>Plantilla</th><th>Ejemplo</th><th></th></tr></thead>
-          <tbody>{% for p in plantillas %}<tr><td class="fw-semibold text-nowrap">{{ p.patron }}</td><td><code>{{ p.plantilla }}</code></td><td class="small text-muted">{{ p.ejemplo }}</td><td class="text-end"><button class="btn btn-sm btn-light border"><i class="bi bi-pencil"></i></button></td></tr>{% endfor %}</tbody>
+          <tbody>{% for p in plantillas %}<tr{% if not p.activo %} class="text-muted"{% endif %}><td class="fw-semibold text-nowrap">{{ p.nombre }}</td><td><code>{{ p.plantilla }}</code></td><td class="small text-muted">{{ p.ejemplo }}</td><td class="text-end"><a href="{% url 'admin:catalogos_patronears_change' p.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></td></tr>{% endfor %}</tbody>
         </table>
       </div>
     </div>
@@ -31,20 +37,51 @@
         {% for c in taxonomia %}
         <div class="col-md-6 col-xl-3">
           <div class="border rounded p-3 h-100">
-            <strong class="d-block mb-2">{{ c.caracteristica }}</strong>
-            <div class="d-flex flex-wrap gap-1">{% for s in c.subcaracteristicas %}<span class="chip">{{ s }}</span>{% endfor %}</div>
+            <strong class="d-block mb-2">{{ c.nombre }}</strong>
+            <div class="d-flex flex-wrap gap-1">{% for s in c.subcaracteristicas.all %}<span class="chip">{{ s.nombre }}</span>{% endfor %}</div>
           </div>
         </div>
         {% endfor %}
       </div>
     </div>
     <div class="tab-pane fade" id="reglas">
-      <div class="p-3 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva regla</button></div>
+      <div class="p-3 d-flex justify-content-end"><a href="{% url 'admin:catalogos_reglalexica_add' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva regla</a></div>
       <div class="table-responsive">
         <table class="table table-hover">
-          <thead><tr><th>ID</th><th>Tipo de defecto</th><th>Patrón / términos</th><th>Acción sugerida</th><th>Activa</th></tr></thead>
-          <tbody>{% for r in reglas %}<tr><td class="req-id">{{ r.id }}</td><td><span class="badge badge-soft-danger">{{ r.tipo }}</span></td><td class="small"><code>{{ r.patron }}</code></td><td class="small">{{ r.accion }}</td><td><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" {% if r.activa %}checked{% endif %}></div></td></tr>{% endfor %}</tbody>
+          <thead><tr><th>ID</th><th>Tipo de defecto</th><th>Patrón / términos</th><th>Acción sugerida</th><th>Activa</th><th></th></tr></thead>
+          <tbody>{% for r in reglas %}<tr>
+            <td class="req-id">{{ r.codigo }}</td>
+            <td><span class="badge badge-soft-danger">{{ r.tipo_defecto }}</span></td>
+            <td class="small"><code>{{ r.patron }}</code></td>
+            <td class="small">{{ r.accion_sugerida }}</td>
+            <td>
+              <form method="post" action="{% url 'catalogos:alternar_regla' r.pk %}" class="m-0">{% csrf_token %}
+                <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" onchange="this.form.submit()" {% if r.activa %}checked{% endif %} title="Activar / desactivar"></div>
+              </form>
+            </td>
+            <td class="text-end"><a href="{% url 'admin:catalogos_reglalexica_change' r.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></td>
+          </tr>{% endfor %}</tbody>
         </table>
+      </div>
+    </div>
+    <div class="tab-pane fade" id="pipeline">
+      <div class="p-3 row g-3">
+        <div class="col-xl-6">
+          <h6 class="fw-semibold">Fases del pipeline</h6>
+          <ol class="list-group list-group-numbered small">
+            {% for f in fases %}<li class="list-group-item"><i class="bi {{ f.icono }} me-1"></i><strong>{{ f.nombre }}</strong><div class="text-muted">{{ f.descripcion }}</div></li>{% endfor %}
+          </ol>
+        </div>
+        <div class="col-xl-6">
+          <h6 class="fw-semibold">Modelos de lenguaje</h6>
+          <table class="table table-sm small">
+            <thead><tr><th>Nombre</th><th>Proveedor</th><th>Identificador</th><th>Estado</th><th></th></tr></thead>
+            <tbody>{% for m in modelos %}<tr><td>{{ m.nombre }}</td><td>{{ m.proveedor }}</td><td><code>{{ m.identificador_api }}</code></td><td>{% if m.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}</td><td class="text-end"><a href="{% url 'admin:catalogos_modelolenguaje_change' m.pk %}" class="btn btn-sm btn-light border"><i class="bi bi-pencil"></i></a></td></tr>{% endfor %}</tbody>
+          </table>
+          <h6 class="fw-semibold mt-4">Tipos de fuente</h6>
+          <div class="d-flex flex-wrap gap-1">{% for t in tipos_fuente %}<span class="chip">{{ t.nombre }}</span>{% endfor %}
+            <a href="{% url 'admin:catalogos_tipofuente_add' %}" class="btn btn-sm btn-link py-0"><i class="bi bi-plus-lg"></i> Agregar</a></div>
+        </div>
       </div>
     </div>
   </div>

@@ -19,6 +19,11 @@
   <div class="app-main">
     {% include 'partials/topbar.html' %}
     <main class="app-content">
+      {% for m in messages %}
+      <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show small py-2" role="alert">
+        {{ m }}<button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+      </div>
+      {% endfor %}
       {% block contenido %}{% endblock %}
     </main>
   </div>

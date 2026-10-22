@@ -9,6 +9,8 @@ Plataforma web para la transformación de lenguaje natural en especificaciones d
 ```powershell
 .\venv\Scripts\activate
 python manage.py migrate
+python manage.py cargar_catalogos      # fases, EARS, ISO 25010, reglas léxicas...
+python manage.py crear_usuarios_demo
 python manage.py runserver 127.0.0.1:8080
 ```
 
