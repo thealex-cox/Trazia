@@ -1,3 +1,236 @@
+"""
+Proyectos de especificación: sus maestras (cliente, equipo, módulos, actores,
+glosario) y las transacciones de ingesta de texto y ejecución del pipeline.
+"""
+
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+from apps.core.opciones import EstadoEjecucion, EstadoFlujo, restriccion_opciones
+
+
+# --- Maestras ---
+
+class Cliente(models.Model):
+    """Organización para la que se especifica el sistema."""
+    nombre = models.CharField(max_length=120, unique=True)
+    correo_contacto = models.EmailField(blank=True)
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'proyectos_cliente'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class Proyecto(models.Model):
+    codigo = models.CharField(max_length=12, unique=True)
+    nombre = models.CharField(max_length=150)
+    descripcion = models.TextField(blank=True)
+    cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name='proyectos')
+    estado = models.CharField(max_length=12, choices=EstadoFlujo.choices, default=EstadoFlujo.BORRADOR)
+    miembros = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, through='ProyectoMiembro', related_name='proyectos')
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='proyectos_creados')
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'proyectos_proyecto'
+        ordering = ['codigo']
+        constraints = [
+            restriccion_opciones('proyectos_proyecto', 'estado', EstadoFlujo),
+        ]
+
+    def __str__(self):
+        return f'{self.codigo} – {self.nombre}'
+
+
+class RolMiembro(models.TextChoices):
+    ANALISTA = 'analista', 'Analista de requisitos'
+    REVISOR = 'revisor', 'Revisor / Interesado'
+
+
+class ProyectoMiembro(models.Model):
+    """Tabla intermedia proyecto ↔ usuario: quién participa y con qué rol."""
+
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    rol_en_proyecto = models.CharField(max_length=10, choices=RolMiembro.choices)
+    asignado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'proyectos_proyecto_miembro'
+        verbose_name = 'miembro del proyecto'
+        verbose_name_plural = 'miembros del proyecto'
+        constraints = [
+            models.UniqueConstraint(fields=['proyecto', 'usuario'], name='proyectos_proyecto_miembro_uk'),
+            restriccion_opciones('proyectos_proyecto_miembro', 'rol_en_proyecto', RolMiembro),
+        ]
+
+    def __str__(self):
+        return f'{self.usuario} en {self.proyecto.codigo}'
+
+
+class Modulo(models.Model):
+    """Módulo del sistema que se está especificando (p. ej. Agendamiento)."""
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='modulos')
+    nombre = models.CharField(max_length=80)
+
+    class Meta:
+        db_table = 'proyectos_modulo'
+        verbose_name = 'módulo'
+        ordering = ['nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['proyecto', 'nombre'], name='proyectos_modulo_uk'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class Actor(models.Model):
+    """Actor del dominio detectado en los textos (p. ej. Paciente, Médico)."""
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='actores')
+    nombre = models.CharField(max_length=80)
+
+    class Meta:
+        db_table = 'proyectos_actor'
+        verbose_name_plural = 'actores'
+        ordering = ['nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['proyecto', 'nombre'], name='proyectos_actor_uk'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class TerminoGlosario(models.Model):
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='glosario')
+    termino = models.CharField(max_length=80)
+    definicion = models.TextField()
+
+    class Meta:
+        db_table = 'proyectos_termino_glosario'
+        verbose_name = 'término del glosario'
+        verbose_name_plural = 'términos del glosario'
+        ordering = ['termino']
+        constraints = [
+            models.UniqueConstraint(fields=['proyecto', 'termino'], name='proyectos_termino_glosario_uk'),
+        ]
+
+    def __str__(self):
+        return self.termino
+
+
+# --- Transacciones ---
+
+class MedioCarga(models.TextChoices):
+    TEXTO = 'texto', 'Texto directo'
+    ARCHIVO = 'archivo', 'Archivo plano'
+
+
+class FuenteTexto(models.Model):
+    """Texto no estructurado cargado al proyecto (pegado o como archivo plano)."""
+
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='fuentes')
+    tipo_fuente = models.ForeignKey('catalogos.TipoFuente', on_delete=models.PROTECT, related_name='fuentes')
+    medio_carga = models.CharField(max_length=10, choices=MedioCarga.choices)
+    nombre_archivo = models.CharField(max_length=150, blank=True)
+    archivo = models.FileField(upload_to='fuentes/', blank=True)
+    contenido = models.TextField()
+    fecha_fuente = models.DateField(null=True, blank=True)
+    idioma = models.CharField(max_length=5, default='es')
+    tamano_bytes = models.PositiveIntegerField(default=0)
+    cargado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='fuentes_cargadas')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'proyectos_fuente_texto'
+        verbose_name = 'fuente de texto'
+        verbose_name_plural = 'fuentes de texto'
+        ordering = ['-creado_en']
+        constraints = [
+            restriccion_opciones('proyectos_fuente_texto', 'medio_carga', MedioCarga),
+        ]
+
+    def __str__(self):
+        return self.nombre_archivo or f'Texto directo #{self.pk}'
+
+
+class EjecucionPipeline(models.Model):
+    """Una corrida del pipeline sobre una o varias fuentes del proyecto."""
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='ejecuciones')
+    modelo_lenguaje = models.ForeignKey(
+        'catalogos.ModeloLenguaje', on_delete=models.PROTECT, related_name='ejecuciones')
+    fuentes = models.ManyToManyField(
+        FuenteTexto, through='EjecucionPipelineFuente', related_name='ejecuciones')
+    ejecutado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='ejecuciones_pipeline')
+    filtrar_ruido = models.BooleanField(default=True)
+    segmentar_oraciones = models.BooleanField(default=True)
+    detectar_actores = models.BooleanField(default=True)
+    sin_pausas = models.BooleanField(default=False)
+    estado = models.CharField(
+        max_length=12, choices=EstadoEjecucion.choices, default=EstadoEjecucion.PENDIENTE)
+    iniciado_en = models.DateTimeField(auto_now_add=True)
+    finalizado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'proyectos_ejecucion_pipeline'
+        verbose_name = 'ejecución del pipeline'
+        verbose_name_plural = 'ejecuciones del pipeline'
+        ordering = ['-iniciado_en']
+        constraints = [
+            restriccion_opciones('proyectos_ejecucion_pipeline', 'estado', EstadoEjecucion),
+        ]
+
+    def __str__(self):
+        return f'Ejecución #{self.pk} de {self.proyecto.codigo}'
+
+
+class EjecucionPipelineFuente(models.Model):
+    """Tabla intermedia ejecución ↔ fuente de texto."""
+    ejecucion_pipeline = models.ForeignKey(EjecucionPipeline, on_delete=models.CASCADE)
+    fuente_texto = models.ForeignKey(FuenteTexto, on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = 'proyectos_ejecucion_pipeline_fuente'
+        verbose_name = 'fuente de la ejecución'
+        verbose_name_plural = 'fuentes de la ejecución'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['ejecucion_pipeline', 'fuente_texto'],
+                name='proyectos_ejecucion_pipeline_fuente_uk'),
+        ]
+
+
+class EjecucionFase(models.Model):
+    """Resultado de una fase dentro de una ejecución del pipeline."""
+    ejecucion_pipeline = models.ForeignKey(EjecucionPipeline, on_delete=models.CASCADE, related_name='fases')
+    fase_pipeline = models.ForeignKey('catalogos.FasePipeline', on_delete=models.PROTECT, related_name='ejecuciones')
+    estado = models.CharField(
+        max_length=12, choices=EstadoEjecucion.choices, default=EstadoEjecucion.PENDIENTE)
+    duracion_ms = models.PositiveIntegerField(null=True, blank=True)
+    resumen_resultado = models.CharField(max_length=255, blank=True)
+    iniciado_en = models.DateTimeField(null=True, blank=True)
+    finalizado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'proyectos_ejecucion_fase'
+        verbose_name = 'fase ejecutada'
+        verbose_name_plural = 'fases ejecutadas'
+        ordering = ['ejecucion_pipeline', 'fase_pipeline']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['ejecucion_pipeline', 'fase_pipeline'], name='proyectos_ejecucion_fase_uk'),
+            restriccion_opciones('proyectos_ejecucion_fase', 'estado', EstadoEjecucion),
+        ]
+
+    def __str__(self):
+        return f'{self.fase_pipeline} ({self.get_estado_display()})'
