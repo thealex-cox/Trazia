@@ -100,6 +100,8 @@ def descartar(requisito, usuario):
     requisito.delete()
     registrar(usuario, proyecto, 'descartar_requisito', f'Descartó {codigo} (no es un requisito)')
     actualizar_fase4(proyecto)
+    from apps.revision.flujo import actualizar_estado_proyecto  # import local: evita ciclo entre apps
+    actualizar_estado_proyecto(proyecto)
 
 
 def actualizar_fase4(proyecto):

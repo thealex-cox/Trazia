@@ -1,11 +1,9 @@
 from apps.cuentas.roles import ACCESOS, rol_de
 
-from .datos_demo import PENDIENTES_REVISION
-
 
 def plataforma(request):
     """Datos globales disponibles en todas las plantillas."""
-    contexto = {'NOMBRE_PLATAFORMA': 'Trazia', 'pendientes_revision': PENDIENTES_REVISION}
+    contexto = {'NOMBRE_PLATAFORMA': 'Trazia', 'pendientes_revision': 0}
     user = getattr(request, 'user', None)
     if user and user.is_authenticated:
         rol = rol_de(user)
@@ -19,6 +17,8 @@ def plataforma(request):
         }
         contexto['puede'] = {modulo: rol in roles for modulo, (_, roles) in ACCESOS.items()}
         contexto['proyecto_actual'] = _proyecto_actual(request)
+        if contexto['puede']['revision']:
+            contexto['pendientes_revision'] = _pendientes_revision(request.user)
     return contexto
 
 
@@ -29,3 +29,11 @@ def _proyecto_actual(request):
         return None
     from apps.proyectos.permisos import proyectos_visibles  # import local: evita ciclo al cargar apps
     return proyectos_visibles(request.user).filter(pk=pk).first()
+
+
+def _pendientes_revision(user):
+    """Requisitos en revisión de los proyectos que el usuario puede ver (insignia del menú)."""
+    from apps.core.opciones import EstadoFlujo
+    from apps.proyectos.permisos import proyectos_visibles
+    from apps.requisitos.models import Requisito
+    return Requisito.objects.filter(proyecto__in=proyectos_visibles(user), estado=EstadoFlujo.EN_REVISION).count()

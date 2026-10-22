@@ -26,7 +26,7 @@
 
     {% if puede.revision %}
     <span class="nav-section">Revisión</span>
-    <a href="{% url 'revision:bandeja' %}" class="{% if ruta == 'revision' %}active{% endif %}"><i class="bi bi-clipboard-check"></i> Bandeja de revisión <span class="badge badge-soft-warning ms-auto">{{ pendientes_revision }}</span></a>
+    <a href="{% url 'revision:bandeja' %}" class="{% if ruta == 'revision' %}active{% endif %}"><i class="bi bi-clipboard-check"></i> Bandeja de revisión {% if pendientes_revision %}<span class="badge badge-soft-warning ms-auto">{{ pendientes_revision }}</span>{% endif %}</a>
     {% endif %}
 
     {% if puede.usuarios or puede.catalogos %}

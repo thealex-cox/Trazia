@@ -11,6 +11,11 @@
   <div class="d-flex gap-2">
     {% if puede.pipeline %}
     <a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>
+    {% if listos_para_enviar and puede.editar_requisitos %}
+    <form method="post" action="{% url 'revision:enviar_listos' proyecto.pk %}" class="m-0">{% csrf_token %}
+      <button class="btn btn-success"><i class="bi bi-send me-1"></i> Enviar a revisión ({{ listos_para_enviar }} listos)</button>
+    </form>
+    {% endif %}
     {% if primer_pendiente and puede.editar_requisitos %}<a href="{% url 'requisitos:detalle' proyecto.pk primer_pendiente %}" class="btn btn-primary"><i class="bi bi-person-check me-1"></i> Validar pendientes ({{ pendientes }})</a>{% endif %}
     {% elif puede.revision %}
     <a href="{% url 'revision:bandeja' %}" class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i> Ir a la bandeja de revisión</a>

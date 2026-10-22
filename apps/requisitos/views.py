@@ -12,6 +12,8 @@ from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
 from apps.nlp import ears
 from apps.proyectos.permisos import obtener_proyecto
+from apps.revision import flujo
+from apps.revision.models import CategoriaObservacion
 
 from . import normalizacion, organizacion
 from .forms import AtributosForm, CriterioForm, DecisionEarsForm
@@ -48,6 +50,9 @@ def lista(request, pk):
         'modulos': proyecto.modulos.all(),
         'primer_pendiente': sin_validar.values_list('codigo', flat=True).first(),
         'pendientes': sin_validar.count(),
+        'listos_para_enviar': sum(1 for r in proyecto.requisitos.filter(estado__in=flujo.ENVIABLES)
+                                  .prefetch_related('criterios')
+                                  if not flujo.problemas_para_enviar(r)),
     })
 
 
@@ -83,7 +88,7 @@ def detalle(request, pk, codigo):
         'defectos': requisito.defectos.select_related('tipo_defecto', 'regla_lexica'),
         'criterios': requisito.criterios.all(),
         'form_criterio': CriterioForm() if editable else None,
-        'observaciones': requisito.observaciones.select_related('autor'),
+        'observaciones': requisito.observaciones.select_related('autor', 'resuelta_por'),
         'historial': requisito.actividades.select_related('usuario')[:6],
         'plantillas': PatronEars.objects.filter(activo=True),
         'editable': editable,
@@ -93,6 +98,11 @@ def detalle(request, pk, codigo):
         'anterior': codigos[i - 1] if i > 0 else None,
         'siguiente': codigos[i + 1] if i + 1 < len(codigos) else None,
         'tiene_marcadores': ears.tiene_marcadores(requisito.enunciado_final),
+        # Parte 7: flujo de revisión
+        'problemas_envio': flujo.problemas_para_enviar(requisito) if editable else [],
+        'puede_revisar': tiene_acceso(request.user, 'revision') and requisito.estado == EstadoFlujo.EN_REVISION,
+        'dictamenes': requisito.dictamenes.select_related('revisor'),
+        'categorias': CategoriaObservacion.choices,
     })
 
 

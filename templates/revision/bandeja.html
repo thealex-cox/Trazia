@@ -7,69 +7,87 @@
     <h1>Bandeja de revisión</h1>
     <p>Requisitos enviados por los analistas que esperan tu observación o aprobación.</p>
   </div>
-  <button class="btn btn-success"><i class="bi bi-patch-check me-1"></i> Aprobar SRS del proyecto</button>
 </div>
 
 <div class="row g-3 mb-4">
   {% for p in proyectos %}
-  <div class="col-md-6">
-    <div class="card card-body d-flex flex-row align-items-center gap-3">
+  <div class="col-md-6 col-xl-4">
+    <a href="?proyecto={% if seleccionado != p.pk|stringformat:'s' %}{{ p.pk }}{% endif %}" class="card card-body d-flex flex-row align-items-center gap-3 text-body text-decoration-none{% if seleccionado == p.pk|stringformat:'s' %} border-primary{% endif %}">
       <div class="stat-icon badge-soft-{{ p.estado|color_estado }}"><i class="bi bi-folder2-open"></i></div>
       <div class="flex-grow-1">
         <strong>{{ p.nombre }}</strong>
-        <div class="small text-muted">{{ p.cliente }} · Analista: {{ p.analista }}</div>
+        <div class="small text-muted">{{ p.codigo }} · {{ p.cliente }}</div>
+        <div class="small"><span class="text-info">{{ p.en_revision }} por revisar</span> · <span class="text-warning">{{ p.observados }} observados</span> · <span class="text-success">{{ p.aprobados }}/{{ p.total }} aprobados</span></div>
       </div>
-      <span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.estado }}</span>
-    </div>
+      <span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.get_estado_display }}</span>
+    </a>
   </div>
+  {% empty %}
+  <div class="col-12"><div class="card card-body text-muted small">No participas en proyectos con requisitos todavía.</div></div>
   {% endfor %}
 </div>
 
 <div class="row g-3">
-  <div class="col-lg-7">
+  <div class="col-lg-8">
     <div class="card">
-      <div class="card-header">Pendientes de revisión <span class="badge badge-soft-warning">{{ requisitos|length }}</span></div>
+      <div class="card-header">Pendientes de revisión <span class="badge badge-soft-info">{{ requisitos|length }}</span></div>
       <div class="list-group list-group-flush">
         {% for r in requisitos %}
         <div class="list-group-item p-3">
-          <div class="d-flex justify-content-between mb-2">
-            <span><a href="{% url 'requisitos:detalle' 1 r.id %}" class="req-id">{{ r.id }}</a> <span class="small text-muted">· {{ r.modulo }} · {{ r.categoria }}</span></span>
-            <span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span>
+          <div class="d-flex justify-content-between mb-2 flex-wrap gap-1">
+            <span><span class="small text-muted">{{ r.proyecto.codigo }} ·</span> <a href="{% url 'requisitos:detalle' r.proyecto_id r.codigo %}" class="req-id">{{ r.codigo }}</a>
+              <span class="small text-muted">· {{ r.modulo }} · {{ r.get_tipo_display }}{% if r.subcaracteristica_calidad %} / {{ r.subcaracteristica_calidad.caracteristica_calidad }}{% endif %}</span></span>
+            <span><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.get_prioridad_display }}</span>
+              {% if r.observaciones.all %}<span class="badge badge-soft-warning" title="Ya fue observado antes">Reenviado</span>{% endif %}</span>
           </div>
-          <p class="small mb-2">{{ r.ears }}</p>
-          <div class="text-origen small mb-3">“{{ r.origen }}”</div>
-          <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Aprobar</button>
-            <button class="btn btn-sm btn-outline-warning"><i class="bi bi-chat-left-text"></i> Observar</button>
-            <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Solicitar cambio</button>
+          <p class="mb-2">{{ r.enunciado_final }}</p>
+          {% for f in r.fragmentos.all %}<div class="text-origen small mb-2">“{{ f.texto }}”</div>{% endfor %}
+          <div class="small mb-3">
+            {% for c in r.criterios.all %}<div class="gwt"><b>Dado</b> {{ c.dado }} · <b>Cuando</b> {{ c.cuando }} · <b>Entonces</b> {{ c.entonces }}</div>{% endfor %}
           </div>
+          {% if r.observaciones.all %}
+          <details class="small mb-3"><summary class="text-muted">Observaciones anteriores ({{ r.observaciones.all|length }})</summary>
+            {% for o in r.observaciones.all %}<div class="mt-1"><strong>{{ o.autor|nombre_usuario }}</strong> · {{ o.get_categoria_display }}: {{ o.texto }} <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %}">{{ o.get_estado_display }}</span></div>{% endfor %}
+          </details>
+          {% endif %}
+          <div class="d-flex gap-2 flex-wrap">
+            <form method="post" action="{% url 'revision:aprobar' r.proyecto_id r.codigo %}" class="m-0">{% csrf_token %}
+              <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
+              <button class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Aprobar</button>
+            </form>
+            <button class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#observar{{ r.pk }}"><i class="bi bi-chat-left-text"></i> Observar</button>
+          </div>
+          <form method="post" action="{% url 'revision:observar' r.proyecto_id r.codigo %}" class="collapse border rounded p-3 mt-2" id="observar{{ r.pk }}">{% csrf_token %}
+            <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
+            <div class="row g-2">
+              <div class="col-md-4"><select name="categoria" class="form-select form-select-sm">{% for v, e in categorias %}<option value="{{ v }}">{{ e }}</option>{% endfor %}</select></div>
+              <div class="col-md-8"><textarea name="texto" class="form-control form-control-sm" rows="2" minlength="10" required placeholder="¿Qué debe corregir el analista?"></textarea></div>
+            </div>
+            <div class="form-check small mt-2"><input class="form-check-input" type="checkbox" name="solicitar_cambio" id="cambio{{ r.pk }}"><label class="form-check-label" for="cambio{{ r.pk }}">Es un cambio de alcance (no solo de redacción)</label></div>
+            <button class="btn btn-sm btn-warning mt-2">Enviar observación</button>
+          </form>
         </div>
+        {% empty %}
+        <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay requisitos esperando revisión.</div>
         {% endfor %}
       </div>
     </div>
   </div>
-  <div class="col-lg-5">
-    <div class="card mb-3">
-      <div class="card-header">Nueva observación</div>
-      <div class="card-body">
-        <select class="form-select form-select-sm mb-2">{% for r in requisitos %}<option>{{ r.id }} – {{ r.modulo }}</option>{% endfor %}</select>
-        <select class="form-select form-select-sm mb-2"><option>Ambigüedad</option><option>No verificable</option><option>Incompletitud</option><option>Alcance</option><option>Otro</option></select>
-        <textarea class="form-control mb-2" rows="3" placeholder="Describe la observación..."></textarea>
-        <button class="btn btn-primary btn-sm w-100">Registrar observación</button>
-      </div>
-    </div>
+  <div class="col-lg-4">
     <div class="card">
       <div class="card-header">Observaciones recientes</div>
       <div class="card-body">
         {% for o in observaciones %}
         <div class="d-flex gap-2 mb-3">
-          <span class="avatar avatar-sm">{{ o.iniciales }}</span>
+          <span class="avatar avatar-sm">{{ o.autor|iniciales }}</span>
           <div class="small">
-            <span class="req-id">{{ o.requisito }}</span> <span class="text-muted">· {{ o.fecha }}</span>
-            <span class="badge badge-soft-{% if o.estado == 'Abierta' %}warning{% else %}success{% endif %}">{{ o.estado }}</span>
+            <a href="{% url 'requisitos:detalle' o.requisito.proyecto_id o.requisito.codigo %}" class="req-id">{{ o.requisito.codigo }}</a> <span class="text-muted">· {{ o.creado_en|date:"d/m/Y H:i" }}</span>
+            <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %}">{{ o.get_estado_display }}</span>
             <div>{{ o.texto }}</div>
           </div>
         </div>
+        {% empty %}
+        <span class="small text-muted">Sin observaciones todavía.</span>
         {% endfor %}
       </div>
     </div>
