@@ -3,7 +3,7 @@ from django import forms
 from apps.catalogos.models import PatronEars, SubcaracteristicaCalidad
 from apps.proyectos.models import Actor, Modulo
 
-from .models import Requisito
+from .models import CriterioAceptacion, Requisito
 
 
 class DecisionEarsForm(forms.Form):
@@ -72,3 +72,14 @@ class AtributosForm(forms.ModelForm):
         if commit:
             requisito.save()
         return requisito
+
+
+class CriterioForm(forms.ModelForm):
+    """Criterio de aceptación Given-When-Then."""
+
+    class Meta:
+        model = CriterioAceptacion
+        fields = ['dado', 'cuando', 'entonces']
+        labels = {'dado': 'Dado', 'cuando': 'Cuando', 'entonces': 'Entonces'}
+        widgets = {campo: forms.Textarea(attrs={'rows': 2, 'class': 'form-control form-control-sm'})
+                   for campo in ('dado', 'cuando', 'entonces')}

@@ -98,3 +98,38 @@ class DefectosTests(SimpleTestCase):
         hallazgos = defectos.detectar('Registrar y enviar la cita', ['registrar', 'enviar'], self.REGLAS)
         self.assertEqual([h.regla.codigo for h in hallazgos], ['RL-04'])
         self.assertEqual(hallazgos[0].severidad, 'baja')
+
+
+class OrganizacionTests(SimpleTestCase):
+    """Fase 5: módulos, MoSCoW y Given-When-Then."""
+
+    def test_modulos_por_tema_y_por_objeto(self):
+        from .organizacion import modulo_para
+        self.assertEqual(modulo_para('funcional', '', 'enviar', 'correo', ''), 'Notificaciones')
+        self.assertEqual(modulo_para('funcional', '', 'consultar', 'reportes de citas', ''), 'Reportes')
+        self.assertEqual(modulo_para('funcional', '', 'registrar', 'cita', ''), 'Gestión de citas')
+        self.assertEqual(modulo_para('funcional', '', 'emitir', 'ración', ''), 'Gestión de raciones')
+        self.assertEqual(modulo_para('no_funcional', 'Seguridad', '', '', ''), 'Seguridad')
+
+    def test_moscow_segun_la_expresion_del_interesado(self):
+        from .organizacion import prioridad_para
+        casos = {
+            'El médico tiene que poder ver su agenda.': 'must',
+            'Le debería llegar un correo.': 'should',
+            'Sería bueno ver reportes.': 'could',
+            'Los pagos en línea no por ahora, más adelante.': 'wont',
+        }
+        for texto, esperado in casos.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(prioridad_para(texto, 'funcional').valor, esperado)
+        self.assertEqual(prioridad_para('Que cargue los horarios.', 'no_funcional').valor, 'should')
+
+    def test_criterio_con_actor_y_con_condicion(self):
+        from .organizacion import criterio_para
+        c = criterio_para('funcional', '', 'Paciente', 'sacar', 'cita', '',
+                          'El sistema deberá permitir al paciente registrar la cita.')
+        self.assertEqual((c.dado, c.cuando), ('el paciente ha iniciado sesión en el sistema',
+                                              'el paciente solicita registrar la cita'))
+        c = criterio_para('funcional', '', 'Sistema', 'llegar', 'correo', 'Cuando el paciente agende',
+                          'Cuando el paciente agende, el sistema deberá enviar el correo.')
+        self.assertEqual((c.cuando, c.entonces), ('el paciente agende', 'el sistema debe enviar el correo'))

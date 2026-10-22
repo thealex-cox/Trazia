@@ -11,6 +11,7 @@ from apps.catalogos.models import ModeloLenguaje
 from apps.core.actividad import registrar
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo
 from apps.cuentas.roles import ANALISTA, acceso
+from apps.requisitos import organizacion
 from apps.requisitos.models import Requisito
 from apps.revision.models import EstadoObservacion, Observacion
 
@@ -239,9 +240,10 @@ def pipeline(request, pk):
         'ultima': ultima,
         'fragmentos_por_fuente': fragmentos_por_fuente,
         'requisitos': proyecto.requisitos.select_related(
-            'actor', 'subcaracteristica_calidad__caracteristica_calidad', 'patron_ears'
+            'actor', 'subcaracteristica_calidad__caracteristica_calidad', 'patron_ears', 'modulo'
         ).prefetch_related('defectos__tipo_defecto'),
         'puede_reprocesar': ultima is not None and motor.puede_reprocesar(proyecto),
+        'puede_organizar': organizacion.puede_organizar(proyecto),
         'primer_pendiente': proyecto.requisitos.filter(enunciado_final='')
                                      .values_list('codigo', flat=True).first(),
     })
@@ -267,4 +269,18 @@ def reprocesar(request, pk):
         messages.error(request, 'El pipeline falló: ' + ejecucion.fases.first().resumen_resultado)
     else:
         messages.success(request, 'Se reprocesaron todos los textos del proyecto.')
+    return redirect('proyectos:pipeline', pk=pk)
+
+
+@acceso('pipeline')
+@require_POST
+def organizar(request, pk):
+    """Fase 5: módulos, MoSCoW y criterios Given-When-Then (solo completa lo vacío)."""
+    proyecto = obtener_proyecto(request, pk)
+    if not organizacion.puede_organizar(proyecto):
+        faltan = organizacion.pendientes_de_validar(proyecto)
+        messages.error(request, f'Primero valida los enunciados EARS: faltan {faltan}.')
+        return redirect('proyectos:pipeline', pk=pk)
+    resultado = organizacion.ejecutar_fase5(proyecto, request.user)
+    messages.success(request, f'Organización modular completada: {resultado["resumen"]}.')
     return redirect('proyectos:pipeline', pk=pk)

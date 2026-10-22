@@ -11,4 +11,9 @@ urlpatterns = [
     path('proyecto/<int:pk>/<str:codigo>/ears/', views.decision_ears, name='decision_ears'),
     path('proyecto/<int:pk>/<str:codigo>/atributos/', views.atributos, name='atributos'),
     path('proyecto/<int:pk>/<str:codigo>/descartar/', views.descartar, name='descartar'),
+    path('proyecto/<int:pk>/<str:codigo>/criterios/', views.guardar_criterio, name='nuevo_criterio'),
+    path('proyecto/<int:pk>/<str:codigo>/criterios/<int:criterio_pk>/', views.guardar_criterio,
+         name='editar_criterio'),
+    path('proyecto/<int:pk>/<str:codigo>/criterios/<int:criterio_pk>/eliminar/', views.eliminar_criterio,
+         name='eliminar_criterio'),
 ]

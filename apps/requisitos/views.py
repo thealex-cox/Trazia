@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.catalogos.models import ModeloLenguaje, PatronEars
@@ -12,8 +13,8 @@ from apps.cuentas.roles import acceso, tiene_acceso
 from apps.nlp import ears
 from apps.proyectos.permisos import obtener_proyecto
 
-from . import normalizacion
-from .forms import AtributosForm, DecisionEarsForm
+from . import normalizacion, organizacion
+from .forms import AtributosForm, CriterioForm, DecisionEarsForm
 from .models import Prioridad, TipoRequisito
 
 
@@ -81,6 +82,7 @@ def detalle(request, pk, codigo):
         'fragmentos': requisito.fragmentos.select_related('fuente_texto'),
         'defectos': requisito.defectos.select_related('tipo_defecto', 'regla_lexica'),
         'criterios': requisito.criterios.all(),
+        'form_criterio': CriterioForm() if editable else None,
         'observaciones': requisito.observaciones.select_related('autor'),
         'historial': requisito.actividades.select_related('usuario')[:6],
         'plantillas': PatronEars.objects.filter(activo=True),
@@ -172,6 +174,39 @@ def descartar(request, pk, codigo):
     normalizacion.descartar(requisito, request.user)
     messages.success(request, f'{codigo} se descartó: su texto de origen quedó marcado como ruido.')
     return redirect('requisitos:lista', pk=pk)
+
+
+@require_POST
+def guardar_criterio(request, pk, codigo, criterio_pk=None):
+    """Crea un criterio (sin criterio_pk) o edita uno existente."""
+    proyecto, requisito = _requisito(request, pk, codigo)
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    criterio = get_object_or_404(requisito.criterios, pk=criterio_pk) if criterio_pk else None
+    form = CriterioForm(request.POST, instance=criterio)
+    if form.is_valid():
+        nuevo = form.save(commit=False)
+        nuevo.requisito = requisito
+        if criterio is None:
+            nuevo.orden = organizacion.siguiente_orden(requisito)
+        nuevo.save()
+        verbo = 'Editó' if criterio else 'Agregó'
+        registrar(request.user, proyecto, 'criterio', f'{verbo} un criterio de aceptación de {codigo}', requisito)
+        messages.success(request, 'Criterio de aceptación guardado.')
+    else:
+        messages.error(request, 'Completa Dado, Cuando y Entonces.')
+    return redirect(f"{reverse('requisitos:detalle', args=[pk, codigo])}#criterios")
+
+
+@require_POST
+def eliminar_criterio(request, pk, codigo, criterio_pk):
+    proyecto, requisito = _requisito(request, pk, codigo)
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    get_object_or_404(requisito.criterios, pk=criterio_pk).delete()
+    registrar(request.user, proyecto, 'criterio', f'Eliminó un criterio de aceptación de {codigo}', requisito)
+    messages.success(request, 'Criterio eliminado.')
+    return redirect(f"{reverse('requisitos:detalle', args=[pk, codigo])}#criterios")
 
 
 @acceso('trazabilidad')

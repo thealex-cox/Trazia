@@ -60,7 +60,8 @@ class GeneradorEarsTests(SimpleTestCase):
         self.assertTrue(p.texto.startswith('Cuando [disparador], el sistema deberá'))
 
 
-class ValidacionAnalistaTests(TestCase):
+class BaseRequisitos(TestCase):
+    """Proyecto con una minuta procesada por el pipeline: RF-001, RF-002 y RNF-001 sin validar."""
 
     @classmethod
     def setUpTestData(cls):
@@ -87,6 +88,9 @@ class ValidacionAnalistaTests(TestCase):
 
     def fase4(self):
         return self.ejecucion.fases.get(fase_pipeline__numero=4)
+
+
+class ValidacionAnalistaTests(BaseRequisitos):
 
     def test_pipeline_genera_una_sugerencia_por_requisito(self):
         for r in Requisito.objects.all():
@@ -159,3 +163,62 @@ class ValidacionAnalistaTests(TestCase):
         Requisito.objects.filter(codigo='RF-001').update(estado=EstadoFlujo.EN_REVISION)
         self.client.post(self.url('RF-001'), {'accion': 'aceptar'})
         self.assertEqual(Requisito.objects.get(codigo='RF-001').enunciado_final, '')
+
+
+class OrganizacionModularTests(BaseRequisitos):
+    """Fase 5: módulos, MoSCoW y criterios Given-When-Then."""
+
+    def validar_todos(self):
+        for codigo in ('RF-001', 'RF-002', 'RNF-001'):
+            self.client.post(self.url(codigo), {'accion': 'aceptar'})
+
+    def organizar(self):
+        return self.client.post(reverse('proyectos:organizar', args=[self.proyecto.pk]))
+
+    def test_no_organiza_sin_validar_los_enunciados(self):
+        self.organizar()
+        self.assertFalse(Requisito.objects.exclude(modulo=None).exists())
+
+    def test_asigna_modulo_prioridad_y_criterio(self):
+        self.validar_todos()
+        self.organizar()
+        datos = {r.codigo: (r.modulo.nombre, r.prioridad, r.criterios.count())
+                 for r in Requisito.objects.select_related('modulo')}
+        self.assertEqual(datos, {
+            'RF-001': ('Gestión de citas', 'must', 1),     # "la idea es que"
+            'RF-002': ('Notificaciones', 'should', 1),     # "debería"
+            'RNF-001': ('Rendimiento', 'should', 1),
+        })
+        fase5 = self.ejecucion.fases.get(fase_pipeline__numero=5)
+        self.assertEqual(fase5.estado, EstadoEjecucion.COMPLETADA)
+        self.assertIn('3 módulos', fase5.resumen_resultado)
+
+    def test_respeta_lo_que_el_analista_ya_decidio(self):
+        self.validar_todos()
+        self.client.post(self.url('RF-001', 'atributos'), {
+            'tipo': 'funcional', 'accion': 'registrar', 'objeto': 'cita', 'condicion': '',
+            'prioridad': 'could', 'actor_nombre': 'Paciente', 'modulo_nombre': 'Agendamiento'})
+        self.organizar()
+        self.organizar()  # repetirla no duplica criterios
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.assertEqual((rf1.modulo.nombre, rf1.prioridad, rf1.criterios.count()), ('Agendamiento', 'could', 1))
+
+    def test_crud_de_criterios(self):
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        datos = {'dado': 'el paciente inició sesión', 'cuando': 'confirma la cita', 'entonces': 'la cita queda registrada'}
+        self.client.post(reverse('requisitos:nuevo_criterio', args=[self.proyecto.pk, 'RF-001']), datos)
+        self.client.post(reverse('requisitos:nuevo_criterio', args=[self.proyecto.pk, 'RF-001']), datos)
+        self.assertEqual(list(rf1.criterios.values_list('orden', flat=True)), [1, 2])
+        primero = rf1.criterios.first()
+        self.client.post(reverse('requisitos:editar_criterio', args=[self.proyecto.pk, 'RF-001', primero.pk]),
+                         {**datos, 'entonces': 'la cita queda en estado Agendada'})
+        primero.refresh_from_db()
+        self.assertEqual(primero.entonces, 'la cita queda en estado Agendada')
+        self.client.post(reverse('requisitos:eliminar_criterio', args=[self.proyecto.pk, 'RF-001', primero.pk]))
+        self.assertEqual(rf1.criterios.count(), 1)
+
+    def test_revisor_no_edita_criterios(self):
+        self.client.force_login(self.revisor)
+        respuesta = self.client.post(reverse('requisitos:nuevo_criterio', args=[self.proyecto.pk, 'RF-001']),
+                                     {'dado': 'a', 'cuando': 'b', 'entonces': 'c'})
+        self.assertEqual(respuesta.status_code, 403)
