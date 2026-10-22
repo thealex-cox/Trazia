@@ -99,15 +99,22 @@ def aceptar(requisito, usuario, sugerencia, patron=None):
 
 @transaction.atomic
 def guardar_edicion(requisito, usuario, texto, patron=None):
+    """Guarda el texto del analista. Devuelve False si no cambió nada (mismo texto y mismo patrón)."""
+    texto = texto.strip()
+    sin_cambios = (texto == requisito.enunciado_final
+                   and (patron is None or patron.pk == requisito.patron_ears_id))
+    if sin_cambios:
+        return False
     sugerencia = sugerencia_vigente(requisito)
     if sugerencia:
         _decidir(sugerencia, DecisionSugerencia.EDITADA, usuario)
-    requisito.enunciado_final = texto.strip()
+    requisito.enunciado_final = texto
     requisito.patron_ears = patron or requisito.patron_ears
     requisito.save()
     _resolver_defectos(requisito)
     registrar(usuario, requisito.proyecto, 'editar_ears', f'Editó el enunciado de {requisito.codigo}', requisito)
     actualizar_fase4(requisito.proyecto)
+    return True
 
 
 @transaction.atomic

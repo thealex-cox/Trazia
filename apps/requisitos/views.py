@@ -137,7 +137,10 @@ def decision_ears(request, pk, codigo):
         normalizacion.aceptar(requisito, request.user, sugerencia, patron)
         messages.success(request, f'Sugerencia aceptada para {codigo}.')
     elif accion == 'editar':
-        normalizacion.guardar_edicion(requisito, request.user, form.cleaned_data['texto'], patron)
+        if not normalizacion.guardar_edicion(requisito, request.user, form.cleaned_data['texto'], patron):
+            messages.info(request, 'No hubo cambios: el texto es igual al enunciado actual. Escribe el nuevo '
+                                   'texto en el cuadro «Enunciado (editable)» y pulsa «Guardar edición».')
+            return redirect('requisitos:detalle', pk=pk, codigo=codigo)
         messages.success(request, f'Enunciado de {codigo} guardado.')
     elif accion == 'regenerar':
         ejecucion = proyecto.ejecuciones.first()

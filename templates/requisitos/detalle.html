@@ -26,7 +26,8 @@
 
 {% if editable and problemas_envio and requisito.enunciado_final %}
 <div class="alert alert-warning small"><strong><i class="bi bi-list-check me-1"></i> Antes de enviar a revisión:</strong>
-  <ul class="mb-0">{% for p in problemas_envio %}<li>{{ p }}</li>{% endfor %}</ul></div>
+  <ul class="mb-0">{% for p in problemas_envio %}<li>{{ p }}</li>{% endfor %}</ul>
+  {% if not requisito.modulo_id or not requisito.prioridad or not criterios %}<div class="mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>El módulo, la prioridad y los criterios de aceptación se completan solos con <strong>Fase 5: organizar requisitos</strong> en el Pipeline, cuando todos los enunciados estén validados. También puedes ponerlos a mano.</div>{% endif %}</div>
 {% endif %}
 
 {% if puede_revisar %}

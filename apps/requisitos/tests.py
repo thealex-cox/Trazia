@@ -236,3 +236,23 @@ class OrganizacionModularTests(BaseRequisitos):
         respuesta = self.client.post(reverse('requisitos:nuevo_criterio', args=[self.proyecto.pk, 'RF-001']),
                                      {'dado': 'a', 'cuando': 'b', 'entonces': 'c'})
         self.assertEqual(respuesta.status_code, 403)
+
+
+class EdicionSinCambiosTests(BaseRequisitos):
+    """Guardar edición con el mismo texto no cuenta como cambio."""
+
+    def test_mismo_texto_no_registra_cambio(self):
+        from apps.core.models import RegistroActividad
+        self.client.post(self.url('RNF-001'), {'accion': 'aceptar'})
+        rnf = Requisito.objects.get(codigo='RNF-001')
+        respuesta = self.client.post(self.url('RNF-001'), {'accion': 'editar', 'texto': rnf.enunciado_final,
+                                                           'patron': rnf.patron_ears_id}, follow=True)
+        self.assertContains(respuesta, 'No hubo cambios')
+        self.assertFalse(RegistroActividad.objects.filter(accion='editar_ears').exists())
+
+    def test_cambiar_solo_el_patron_si_cuenta(self):
+        self.client.post(self.url('RNF-001'), {'accion': 'aceptar'})
+        rnf = Requisito.objects.get(codigo='RNF-001')
+        evento = PatronEars.objects.get(nombre='Dirigido por evento')
+        self.client.post(self.url('RNF-001'), {'accion': 'editar', 'texto': rnf.enunciado_final, 'patron': evento.pk})
+        self.assertEqual(Requisito.objects.get(codigo='RNF-001').patron_ears, evento)
