@@ -34,6 +34,13 @@
   </div></div>
 </div>
 
+{% if not metricas.total_requisitos %}
+<div class="card card-body text-center text-muted mb-4 py-5">
+  <i class="bi bi-bar-chart fs-1 mb-2"></i>
+  Las gráficas aparecerán cuando tus proyectos tengan requisitos.
+  {% if puede.gestion_proyectos %}<div class="small mt-1">Crea un proyecto, carga un texto y ejecuta el pipeline.</div>{% endif %}
+</div>
+{% else %}
 <div class="row g-3 mb-4">
   <div class="col-lg-4">
     <div class="card h-100">
@@ -48,6 +55,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <div class="row g-3">
   <div class="col-lg-8">
@@ -74,17 +82,31 @@
         </table>
       </div>
     </div>
+    {% if metricas.sugerencias.decididas %}
+    <div class="card mt-3">
+      <div class="card-header">Validación de sugerencias EARS (human-in-the-loop)</div>
+      <div class="card-body row align-items-center">
+        <div class="col-md-5 text-center">
+          <div class="stat-value text-success">{{ metricas.sugerencias.aceptacion }}%</div>
+          <div class="stat-label">aceptadas sin cambios</div>
+          <div class="small text-muted mt-1">{{ metricas.sugerencias.decididas }} sugerencias decididas por el analista</div>
+        </div>
+        <div class="col-md-7"><canvas id="chartSugerencias" height="140"></canvas></div>
+      </div>
+    </div>
+    {% endif %}
   </div>
   <div class="col-lg-4">
     <div class="card mb-3">
       <div class="card-header">Defectos detectados (ISO 29148)</div>
-      <div class="card-body"><canvas id="chartDefecto" height="200"></canvas></div>
+      <div class="card-body">{% if metricas.total_requisitos %}<canvas id="chartDefecto" height="200"></canvas>{% else %}<span class="small text-muted">Sin datos todavía.</span>{% endif %}</div>
     </div>
     <div class="card">
       <div class="card-header">Actividad reciente</div>
       <div class="card-body">
         <ul class="timeline">
-          {% for h in historial %}<li><strong>{{ h.usuario }}</strong> · {{ h.accion }}<div class="text-muted small">{{ h.fecha }}</div></li>{% endfor %}
+          {% for h in historial %}<li><strong>{{ h.usuario|nombre_usuario }}</strong> · {{ h.descripcion }}<div class="text-muted small">{{ h.proyecto.codigo }} · {{ h.creado_en|date:"d/m/Y H:i" }}</div></li>
+          {% empty %}<li class="text-muted">Sin actividad todavía.</li>{% endfor %}
         </ul>
       </div>
     </div>
@@ -101,6 +123,7 @@
   Chart.defaults.color = '#6b7584';
   // Se dibuja cuando la fuente ya cargó, para que las etiquetas no se corten
   document.fonts.ready.then(function () {
+  if (!document.getElementById('chartEstado')) return;  // sin requisitos no hay gráficos
   new Chart(document.getElementById('chartEstado'), {
     type: 'doughnut',
     data: { labels: m.por_estado.labels, datasets: [{ data: m.por_estado.datos, backgroundColor: ['#5fdcb8', '#c9c2f0', '#ffc2a8', '#e3e7ed'], borderWidth: 3, borderColor: '#fff' }] },
@@ -113,9 +136,18 @@
   });
   new Chart(document.getElementById('chartDefecto'), {
     type: 'bar',
-    data: { labels: m.por_defecto.labels, datasets: [{ data: m.por_defecto.datos, backgroundColor: ['#ffa8a0', '#ffc98f', '#c9c2f0', '#7fe3c6'], borderRadius: 8 }] },
-    options: { plugins: { legend: { display: false } }, scales: { y: { grid: { color: '#eef1f5' } }, x: { grid: { display: false } } } }
+    data: { labels: m.por_defecto.labels, datasets: [
+      { label: 'Detectados', data: m.por_defecto.detectados, backgroundColor: '#ffc2a8', borderRadius: 8 },
+      { label: 'Sin resolver', data: m.por_defecto.abiertos, backgroundColor: '#ff8f85', borderRadius: 8 }] },
+    options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { y: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
+  if (document.getElementById('chartSugerencias')) {
+    new Chart(document.getElementById('chartSugerencias'), {
+      type: 'bar',
+      data: { labels: m.sugerencias.labels, datasets: [{ data: m.sugerencias.datos, backgroundColor: ['#5fdcb8', '#c9c2f0', '#ffa8a0'], borderRadius: 8 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 }, grid: { color: '#eef1f5' } }, y: { grid: { display: false } } } }
+    });
+  }
   });
 </script>
 {% endblock %}

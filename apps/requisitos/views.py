@@ -1,13 +1,15 @@
+import csv
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.catalogos.models import ModeloLenguaje, PatronEars
 from apps.core.actividad import registrar
-from apps.core.datos_demo import PROYECTOS, REQUISITOS
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
 from apps.nlp import ears
@@ -221,10 +223,40 @@ def eliminar_criterio(request, pk, codigo, criterio_pk):
 
 @acceso('trazabilidad')
 def trazabilidad(request, pk):
-    modulos = list(dict.fromkeys(r['modulo'] for r in REQUISITOS))
-    matriz = [{'modulo': m, 'celdas': [r['modulo'] == m for r in REQUISITOS]} for m in modulos]
+    proyecto = obtener_proyecto(request, pk)
+    requisitos = _requisitos_trazados(proyecto)
+    modulos = list(proyecto.modulos.all())
+    sin_modulo = any(r.modulo_id is None for r in requisitos)
+    matriz = [{'modulo': m.nombre, 'celdas': [r.modulo_id == m.pk for r in requisitos]} for m in modulos]
+    if sin_modulo:
+        matriz.append({'modulo': 'Sin módulo', 'celdas': [r.modulo_id is None for r in requisitos]})
     return render(request, 'requisitos/trazabilidad.html', {
-        'proyecto': PROYECTOS[0],
-        'requisitos': REQUISITOS,
+        'proyecto': proyecto,
+        'requisitos': requisitos,
         'matriz': matriz,
     })
+
+
+@acceso('trazabilidad')
+def trazabilidad_csv(request, pk):
+    """Matriz de trazabilidad en CSV (separado por ';' y con BOM para que Excel respete las tildes)."""
+    proyecto = obtener_proyecto(request, pk)
+    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
+    respuesta['Content-Disposition'] = f'attachment; filename="{proyecto.codigo}_trazabilidad.csv"'
+    respuesta.write('\ufeff')
+    escritor = csv.writer(respuesta, delimiter=';')
+    escritor.writerow(['ID', 'Tipo', 'Enunciado', 'Fuente', 'Posición', 'Texto de origen', 'Módulo',
+                       'Prioridad', 'Criterios', 'Estado'])
+    for r in _requisitos_trazados(proyecto):
+        for f in r.fragmentos.all() or [None]:
+            escritor.writerow([
+                r.codigo, r.get_tipo_display(), r.enunciado_final,
+                str(f.fuente_texto) if f else '', f'{f.posicion_inicio}-{f.posicion_fin}' if f else '',
+                f.texto if f else '', r.modulo.nombre if r.modulo else '', r.get_prioridad_display(),
+                len(r.criterios.all()), r.get_estado_display()])
+    return respuesta
+
+
+def _requisitos_trazados(proyecto):
+    return list(proyecto.requisitos.select_related('modulo').prefetch_related(
+        'criterios', 'fragmentos__fuente_texto').order_by('codigo'))

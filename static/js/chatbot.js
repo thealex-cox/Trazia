@@ -1,5 +1,5 @@
-// Asistente virtual con respuestas predefinidas (datos de demostración).
-// En avances posteriores se conectará al servicio LLM del backend.
+// Asistente de ayuda con respuestas predefinidas (preguntas frecuentes).
+// Explica conceptos y el uso de la plataforma; no consulta los datos de los proyectos.
 (function () {
   const RESPUESTAS = [
     {
@@ -24,8 +24,9 @@
     },
     {
       claves: ['export', 'srs', 'pdf', 'docx', 'word', 'documento'],
-      texto: 'Ve a <a href="/documentos/proyecto/1/srs/">Documento SRS</a>, elige las secciones y pulsa <b>Exportar PDF</b> o <b>Exportar DOCX</b>. ' +
-        'Si hay requisitos sin aprobar, el documento se marcará como borrador.'
+      texto: 'Abre el proyecto y entra a <b>Documento SRS</b>. Elige la plantilla y las secciones, revisa la vista previa y pulsa ' +
+        '<b>Generar DOCX y PDF</b>: se crea una versión (1.0, 1.1…) con ambos archivos. Si hay requisitos sin aprobar, sale como borrador; ' +
+        'si todos están aprobados, el revisor puede aprobar el SRS.'
     },
     {
       claves: ['25010', 'iso', 'clasific', 'no funcional', 'categor'],
@@ -40,21 +41,24 @@
     {
       claves: ['pipeline', 'fase', 'proces'],
       texto: 'El pipeline tiene 6 fases: (1) extracción de entidades, (2) clasificación ISO/IEC 25010, (3) análisis de ambigüedad, ' +
-        '(4) normalización EARS, (5) organización modular y (6) compilación documental. Míralo en <a href="/proyectos/1/pipeline/">Pipeline NLP</a>.'
+        '(4) normalización EARS, (5) organización modular y (6) compilación documental. Las fases 1–4 se ejecutan con el botón ' +
+        '<b>Ejecutar pipeline</b>; la 4 espera tu validación, la 5 se lanza con <b>Organizar requisitos</b> y la 6 al generar el SRS.'
     },
     {
       claves: ['cargar', 'subir', 'texto', 'archivo', 'ingesta'],
-      texto: 'En <a href="/proyectos/1/ingesta/">Ingesta de texto</a> puedes pegar el texto o subir archivos .txt/.md. Luego pulsa <b>Ejecutar pipeline</b>.'
+      texto: 'Abre el proyecto y entra a <b>Ingesta de texto</b>: pega el texto o sube archivos .txt/.md (máx. 5 MB, en español). ' +
+        'Luego ve a <b>Pipeline NLP</b>, elige los textos y pulsa <b>Ejecutar pipeline</b>.'
     },
     {
       claves: ['revis', 'aprob', 'observ'],
-      texto: 'Cuando envías un requisito a revisión, el revisor puede <b>aprobarlo</b>, <b>observarlo</b> o <b>solicitar cambios</b>. ' +
-        'Los estados son: Borrador → En revisión → Observado / Aprobado.'
+      texto: 'Para enviar un requisito a revisión debe tener el enunciado EARS sin [marcadores], al menos un criterio Given-When-Then, ' +
+        'módulo y prioridad. El revisor puede <b>aprobarlo</b> u <b>observarlo</b>; si lo observa, corriges, marcas la observación como ' +
+        'resuelta y lo reenvías. Estados: Borrador → En revisión → Observado / Aprobado.'
     },
     {
       claves: ['rol', 'admin', 'analista', 'revisor', 'permiso', 'quién', 'quien'],
-      texto: 'Hay 3 roles:<br>• <b>Administrador:</b> crea cuentas, proyectos y catálogos; puede ver todo.<br>' +
-        '• <b>Analista:</b> sube el texto, ejecuta el pipeline y corrige los requisitos.<br>' +
+      texto: 'Hay 3 roles:<br>• <b>Administrador:</b> gestiona cuentas y catálogos; ve todos los proyectos.<br>' +
+        '• <b>Analista:</b> crea proyectos, sube textos, ejecuta el pipeline, valida los requisitos y genera el SRS.<br>' +
         '• <b>Revisor:</b> aprueba u observa los requisitos y aprueba el SRS final.<br>' +
         'Más detalle en <a href="/ayuda/">Ayuda: roles</a>.'
     },

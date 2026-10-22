@@ -133,3 +133,34 @@ class OrganizacionTests(SimpleTestCase):
         c = criterio_para('funcional', '', 'Sistema', 'llegar', 'correo', 'Cuando el paciente agende',
                           'Cuando el paciente agende, el sistema deberá enviar el correo.')
         self.assertEqual((c.cuando, c.entonces), ('el paciente agende', 'el sistema debe enviar el correo'))
+
+
+class CasosEntrevistaTests(SimpleTestCase):
+    """Casos encontrados con la entrevista de la recepcionista (Parte 9)."""
+
+    def unico(self, texto):
+        candidatos = [e for e in analizador.analizar(texto) if not e.es_ruido]
+        self.assertEqual(len(candidatos), 1)
+        return candidatos[0]
+
+    def test_una_persona_puede_ser_el_objeto(self):
+        e = self.unico('El administrador necesita gestionar los médicos y sus horarios de atención.')
+        self.assertEqual((e.actor, e.accion), ('Administrador', 'gestionar'))
+        self.assertTrue(e.objeto.startswith('médicos'))
+
+    def test_el_sistema_nunca_es_el_objeto(self):
+        e = self.unico('Cuando se cancele una cita, el sistema tiene que liberar el horario para otro paciente.')
+        self.assertEqual((e.accion, e.objeto.split()[0]), ('liberar', 'horario'))
+
+    def test_lo_anterior_a_debe_es_contexto(self):
+        # spaCy no reconoce "registre" como verbo: mejor dejar la acción vacía que tomar "agendar"
+        e = self.unico('Nosotras agendamos a los que llaman, así que el sistema debe permitir que la '
+                       'recepcionista registre citas.')
+        self.assertNotEqual(e.accion, 'agendar')
+
+    def test_ears_respeta_que_el_sistema_es_el_sujeto(self):
+        from .ears import DatosRequisito, proponer
+        datos = DatosRequisito('funcional', '', 'Sistema', 'liberar', 'horario', 'Cuando se cancele una cita')
+        self.assertIn('permitir al usuario', proponer(datos).texto)
+        datos.sistema_es_sujeto = True
+        self.assertEqual(proponer(datos).texto, 'Cuando se cancele una cita, el sistema deberá liberar el horario.')

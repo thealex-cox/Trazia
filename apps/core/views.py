@@ -4,15 +4,18 @@ from apps.cuentas.roles import ACCESOS, ROLES, acceso, rol_de
 from apps.proyectos.permisos import proyectos_visibles
 from apps.proyectos.servicios import con_resumen
 
-from .datos_demo import HISTORIAL, METRICAS
+from . import metricas
+from .models import RegistroActividad
 
 
 @acceso('dashboard')
 def dashboard(request):
+    visibles = proyectos_visibles(request.user)
     return render(request, 'core/dashboard.html', {
-        'metricas': METRICAS,
-        'proyectos': con_resumen(proyectos_visibles(request.user).order_by('-actualizado_en'), limite=5),
-        'historial': HISTORIAL,
+        'metricas': metricas.calcular(visibles),
+        'proyectos': con_resumen(visibles.order_by('-actualizado_en'), limite=5),
+        'historial': RegistroActividad.objects.filter(proyecto__in=visibles)
+                                              .select_related('usuario', 'proyecto')[:8],
     })
 
 

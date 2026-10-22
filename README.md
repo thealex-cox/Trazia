@@ -1,20 +1,27 @@
-# Trazia – Prototipo de diseño (Avance 1)
+# Trazia
 
-Plataforma web para la transformación de lenguaje natural en especificaciones de requisitos de software basada en ISO/IEC/IEEE 29148:2018.
+Plataforma web que transforma textos en lenguaje natural (minutas, entrevistas, notas) en una
+especificación de requisitos de software (SRS) conforme a ISO/IEC/IEEE 29148:2018, con
+validación humana en cada paso.
 
-> Avance 1: estructura base Django + PostgreSQL y diseño de pantallas con **datos de demostración** (`apps/core/datos_demo.py`). Sin lógica de negocio.
+**Stack:** Django 5.2 · PostgreSQL · spaCy 3.8 (`es_core_news_sm`) · python-docx · reportlab · Bootstrap 5 · Chart.js
 
-## Ejecutar
+## Instalación
 
 ```powershell
+python -m venv venv
 .\venv\Scripts\activate
+pip install -r requirements.txt          # incluye el modelo de español de spaCy
+copy .env.example .env                    # y completar los datos de PostgreSQL
 python manage.py migrate
-python manage.py cargar_catalogos      # fases, EARS, ISO 25010, reglas léxicas...
-python manage.py crear_usuarios_demo
+python manage.py cargar_catalogos         # fases, EARS, ISO 25010, reglas léxicas, plantillas SRS
+python manage.py crear_usuarios_demo      # grupos de roles y una cuenta por rol
+python manage.py cargar_demo              # (opcional) proyecto de ejemplo completo
 python manage.py runserver 127.0.0.1:8080
 ```
 
-Configuración de la base de datos en `.env` (copiar de `.env.example`).
+`cargar_demo` recorre el flujo completo con dos textos de una clínica: 12 requisitos (10 aprobados,
+1 observado, 1 en revisión) y la versión 1.0 del SRS. Con `--reiniciar` lo borra y lo vuelve a crear.
 
 Pruebas automáticas (crean una BD temporal y la borran al terminar):
 
@@ -24,33 +31,24 @@ python manage.py test apps
 
 ## Cuentas y roles
 
-Los roles son grupos de Django. Para crear (o restablecer) los grupos y las cuentas de demostración:
+| Rol | Usuario | Contraseña | Qué hace |
+|---|---|---|---|
+| Administrador (también `/admin/`) | `admin` | `Admin2026!` | Usuarios, catálogos; ve todos los proyectos |
+| Analista de requisitos | `analista` | `Analista2026!` | Crea proyectos, carga textos, ejecuta el pipeline, valida, genera el SRS |
+| Revisor / Interesado | `revisor` | `Revisor2026!` | Aprueba u observa requisitos y aprueba el SRS final |
 
-```powershell
-python manage.py crear_usuarios_demo
-```
+La matriz de acceso está en `apps/cuentas/roles.py` (`ACCESOS`). Además, cada usuario solo ve los
+proyectos de los que es miembro (`apps/proyectos/permisos.py`); el administrador ve todos.
 
-| Rol | Usuario | Contraseña |
-|---|---|---|
-| Administrador (también entra a `/admin/`) | `admin` | `Admin2026!` |
-| Analista de requisitos | `analista` | `Analista2026!` |
-| Revisor / Interesado | `revisor` | `Revisor2026!` |
+## Flujo de trabajo
 
-Se puede iniciar sesión con el usuario o con el correo. Con `DEBUG=True` el login muestra botones para entrar directamente con cada cuenta.
-
-La matriz de acceso por módulo está en `apps/cuentas/roles.py` (`ACCESOS`). La usan el decorador `@acceso(...)` de las vistas, el menú lateral y la pantalla "Usuarios y roles".
-
-## Módulos (apps)
-
-| App | Pantallas |
-|---|---|
-| `core` | Panel de métricas, datos de demo |
-| `cuentas` | Login, usuarios y roles, perfil |
-| `proyectos` | Lista, detalle, ingesta de texto, pipeline de 6 fases |
-| `requisitos` | Lista, editor EARS (human-in-the-loop), matriz de trazabilidad |
-| `revision` | Bandeja del revisor (observar / aprobar) |
-| `documentos` | Vista previa y exportación del SRS |
-| `catalogos` | Plantillas EARS, taxonomía ISO/IEC 25010, reglas léxicas |
+1. **Proyecto:** el analista lo crea y asigna al revisor.
+2. **Ingesta:** pega texto o sube `.txt`/`.md` (español, máx. 5 MB).
+3. **Pipeline (fases 1–4):** segmenta y limpia el texto, extrae entidades, clasifica, detecta defectos y propone EARS.
+4. **Validación (human-in-the-loop):** el analista acepta, edita, regenera o rechaza cada sugerencia y completa los `[marcadores]`.
+5. **Organización (fase 5):** módulos, prioridad MoSCoW y criterios Given-When-Then.
+6. **Revisión:** el analista envía; el revisor aprueba u observa; el analista corrige y reenvía.
+7. **SRS (fase 6):** versiones 1.0, 1.1… con DOCX y PDF; borrador si hay requisitos sin aprobar. El revisor aprueba la versión definitiva.
 
 ## Pipeline NLP
 
@@ -63,5 +61,20 @@ La matriz de acceso por módulo está en `apps/cuentas/roles.py` (`ACCESOS`). La
 | 5 | `apps/nlp/organizacion.py` + `apps/requisitos/organizacion.py` | Módulos, MoSCoW y criterios Given-When-Then (solo completa lo vacío) |
 | 6 | `apps/documentos/srs.py` + `exportar.py` + `versiones.py` | SRS por versiones con DOCX y PDF |
 
-`apps/proyectos/pipeline.py` orquesta las fases 1–4 y guarda cada resultado intermedio.
-El flujo de revisión (enviar → observar/aprobar) está en `apps/revision/flujo.py`.
+- `apps/nlp/` es lógica pura (sin base de datos) y se prueba por separado.
+- `apps/proyectos/pipeline.py` orquesta las fases 1–4 y guarda cada resultado intermedio; si una fase falla, deshace los cambios y registra la ejecución como fallida.
+- Las fases 2 y 4 usan un modelo **simulado** basado en reglas. Para usar un LLM real basta con reemplazar
+  `clasificador.clasificar()` y `ears.proponer()` manteniendo lo que devuelven.
+
+## Módulos (apps)
+
+| App | Contenido |
+|---|---|
+| `core` | Panel de métricas (`metricas.py`), historial (`actividad.py`), comando `cargar_demo` |
+| `cuentas` | Login, roles, usuarios, perfil |
+| `catalogos` | EARS, ISO/IEC 25010, reglas léxicas, fases, plantillas SRS (comando `cargar_catalogos`) |
+| `proyectos` | Proyectos y equipo, ingesta, pipeline |
+| `requisitos` | Lista, detalle con validación EARS y criterios, matriz de trazabilidad (CSV) |
+| `revision` | Bandeja del revisor y flujo de aprobación (`flujo.py`) |
+| `documentos` | SRS: vista previa, versiones, DOCX/PDF, glosario |
+| `nlp` | Motor de lenguaje (no es una app de Django) |

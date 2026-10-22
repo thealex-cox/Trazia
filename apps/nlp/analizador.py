@@ -21,7 +21,14 @@ import spacy
 MODELO_SPACY = 'es_core_news_sm'
 
 # Verbos que no expresan la acción del requisito, solo obligación o posibilidad
-VERBOS_AUXILIARES = {'tener', 'poder', 'deber', 'querer', 'necesitar', 'ser', 'estar', 'haber', 'ir', 'gustar'}
+VERBOS_AUXILIARES = {'tener', 'poder', 'deber', 'querer', 'necesitar', 'ser', 'estar', 'haber', 'ir', 'gustar',
+                     'permitir'}
+
+# Palabras que marcan dónde empieza lo que se pide ("el sistema DEBE permitir que...")
+MARCAS_OBLIGACION = {'deber', 'tener', 'poder', 'necesitar', 'querer'}
+
+# Nunca son el objeto de un requisito
+NO_OBJETOS = {'sistema', 'aplicación', 'plataforma', 'app', 'nosotros', 'nosotras', 'ellos', 'ellas'}
 
 PALABRAS_RUIDO = ('interrupción', 'se retoma', 'receso', 'pausa', 'café', 'almuerzo', 'se corta la llamada',
                   'fin de la reunión', 'inicio de la reunión')
@@ -131,28 +138,40 @@ def _extraer_entidades(doc, enunciado, detectar_actores):
     rango_condicion = (m.start(), m.end()) if m else None
     enunciado.condicion = m.group(0).strip() if m else ''
 
-    # Actor: sujeto (o núcleo) que sea una persona, fuera de la condición
-    if detectar_actores:
-        candidatos = [t for t in doc if t.dep_ in ('nsubj', 'nsubj:pass', 'ROOT') and es_actor(t)]
-        principal = [t for t in candidatos if _fuera_de(t, rango_condicion)]
-        elegido = (principal or [])[:1]
-        enunciado.actor = elegido[0].lemma_.capitalize() if elegido else 'Sistema'
-
-    # Acción: primer verbo "de contenido" (no auxiliar) fuera de la condición.
-    # Si no hay ninguno se deja vacía: es mejor un hueco que el analista completa
-    # que tomar por error el verbo de la condición.
+    # Acción: verbo "de contenido" (no auxiliar) fuera de la condición. Si el
+    # enunciado dice qué se debe/necesita hacer, se toma el primero DESPUÉS de esa
+    # marca ("agendamos..., así que el sistema debe permitir que X registre" -> registrar).
+    # Si no hay ninguno se deja vacía: mejor un hueco que el analista completa.
     verbos = [t for t in doc if t.pos_ == 'VERB' and t.lemma_.lower() not in VERBOS_AUXILIARES
               and _fuera_de(t, rango_condicion)]
+    marca = next((t.i for t in doc if t.lemma_.lower() in MARCAS_OBLIGACION), None)
+    if marca is not None:
+        verbos = [t for t in verbos if t.i > marca]  # lo anterior a "debe..." es contexto, no lo pedido
     verbo = verbos[0] if verbos else None
     enunciado.accion = verbo.lemma_.lower() if verbo else ''
 
-    # Objeto: complemento directo del verbo (o, si falta, el primer sustantivo que lo sigue)
+    # Actor: persona que es sujeto del verbo elegido; si no, cualquier sujeto/núcleo
+    # que sea persona fuera de la condición; si no, el Sistema.
+    if detectar_actores:
+        candidatos = [t for t in doc if t.dep_ in ('nsubj', 'nsubj:pass', 'ROOT') and es_actor(t)
+                      and _fuera_de(t, rango_condicion)]
+        del_verbo = [t for t in candidatos if verbo is not None and t.head == verbo]
+        elegido = (del_verbo or candidatos)[:1]
+        enunciado.actor = elegido[0].lemma_.capitalize() if elegido else 'Sistema'
+
+    # Objeto: complemento directo del verbo; si falta, su sujeto (frases como
+    # "le llega un correo"); si no, el primer sustantivo que lo sigue.
+    def vale(t):
+        return t.pos_ in ('NOUN', 'PROPN') and t.lemma_.lower() not in NO_OBJETOS
+
     objeto = None
     if verbo is not None:
-        objeto = next((h for h in verbo.children if h.dep_ in ('obj', 'nsubj', 'nsubj:pass')
-                       and h.pos_ in ('NOUN', 'PROPN') and not es_actor(h)), None)
-        if objeto is None:
-            objeto = next((t for t in doc[verbo.i - doc[0].i + 1:] if t.pos_ == 'NOUN'), None)
+        hijos = list(verbo.children)
+        # Una persona sí puede ser el objeto ("gestionar los médicos"), pero no si es el sujeto
+        objeto = (next((h for h in hijos if h.dep_ == 'obj' and vale(h)), None)
+                  or next((h for h in hijos if h.dep_ in ('nsubj', 'nsubj:pass') and vale(h)
+                           and not es_actor(h)), None)
+                  or next((t for t in doc[verbo.i - doc[0].i + 1:] if t.pos_ == 'NOUN' and vale(t)), None))
     if objeto is not None:
         palabras = [t for t in objeto.subtree if t.i >= objeto.i and not t.is_punct][:10]
         enunciado.objeto = ' '.join(t.text for t in palabras)[:120]

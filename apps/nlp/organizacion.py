@@ -37,6 +37,8 @@ MODULOS_NO_FUNCIONALES = {
 
 
 def plural(palabra):
+    if palabra.endswith('s'):  # ya está en plural (médicos, horarios)
+        return palabra
     if palabra.endswith('z'):
         return palabra[:-1] + 'ces'
     if palabra.endswith('ión'):
@@ -46,10 +48,14 @@ def plural(palabra):
     return palabra + 'es'
 
 
-def modulo_para(tipo, caracteristica, accion, objeto, enunciado):
+def modulo_para(tipo, caracteristica, accion, objeto, enunciado=''):
+    """
+    Se decide por la acción y el objeto. El enunciado EARS no se usa: la propia
+    plantilla dice "permitir al usuario" y lo mandaría todo a Gestión de usuarios.
+    """
     if tipo == 'no_funcional':
         return MODULOS_NO_FUNCIONALES.get(caracteristica, 'Requisitos de calidad')
-    texto = f'{accion} {objeto} {enunciado}'.lower()
+    texto = f'{accion} {objeto}'.lower()
     for modulo, raices in MODULOS_POR_TEMA.items():
         if any(re.search(r'(?<!\w)' + re.escape(r), texto) for r in raices):
             return modulo

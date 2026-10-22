@@ -11,6 +11,8 @@ El sistema PROPONE (SugerenciaEars) y el analista DECIDE:
 Un requisito está VALIDADO cuando tiene enunciado_final.
 """
 
+import re
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -24,10 +26,12 @@ from .models import DecisionSugerencia, SugerenciaEars
 
 def _datos(requisito):
     sub = requisito.subcaracteristica_calidad
+    origen = ' '.join(requisito.fragmentos.values_list('texto', flat=True))
     return ears.DatosRequisito(
         tipo=requisito.tipo, subcaracteristica=sub.nombre if sub else '',
         actor=requisito.actor.nombre if requisito.actor else '',
-        accion=requisito.accion, objeto=requisito.objeto, condicion=requisito.condicion)
+        accion=requisito.accion, objeto=requisito.objeto, condicion=requisito.condicion,
+        sistema_es_sujeto=bool(re.search(r'\bel sistema\b', origen, re.IGNORECASE)))
 
 
 def generar_sugerencia(requisito, modelo_lenguaje, patron=None):

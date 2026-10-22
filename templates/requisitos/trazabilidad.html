@@ -8,9 +8,12 @@
     <h1>Matriz de trazabilidad</h1>
     <p>Relación entre cada requisito, su fragmento de texto de origen y los módulos del sistema.</p>
   </div>
-  <button class="btn btn-light border"><i class="bi bi-filetype-csv me-1"></i> Exportar CSV</button>
+  {% if requisitos %}<a href="{% url 'requisitos:trazabilidad_csv' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-filetype-csv me-1"></i> Exportar CSV</a>{% endif %}
 </div>
 
+{% if not requisitos %}
+<div class="card card-body text-center text-muted py-5">Aún no hay requisitos. La matriz se completa al ejecutar el pipeline.</div>
+{% else %}
 <div class="card mb-3">
   <div class="card-header">Requisito ↔ Fuente de origen</div>
   <div class="table-responsive">
@@ -19,12 +22,12 @@
       <tbody>
       {% for r in requisitos %}
       <tr>
-        <td><a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="req-id">{{ r.id }}</a></td>
-        <td class="small fst-italic text-muted">“{{ r.origen }}”</td>
-        <td class="small text-nowrap"><i class="bi bi-file-earmark-text text-primary"></i> {{ r.fuente }}</td>
-        <td class="small">{{ r.modulo }}</td>
-        <td class="small">{{ r.criterios|length }}</td>
-        <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span></td>
+        <td><a href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}" class="req-id">{{ r.codigo }}</a></td>
+        <td class="small fst-italic text-muted">{% for f in r.fragmentos.all %}“{{ f.texto }}”{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td>
+        <td class="small text-nowrap">{% for f in r.fragmentos.all %}<a href="{% url 'proyectos:ver_fuente' proyecto.pk f.fuente_texto_id %}"><i class="bi bi-file-earmark-text text-primary"></i> {{ f.fuente_texto }}</a><div class="text-muted">car. {{ f.posicion_inicio }}–{{ f.posicion_fin }}</div>{% endfor %}</td>
+        <td class="small">{{ r.modulo|default:"—" }}</td>
+        <td class="small">{{ r.criterios.all|length }}</td>
+        <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.get_estado_display }}</span></td>
       </tr>
       {% endfor %}
       </tbody>
@@ -36,7 +39,7 @@
   <div class="card-header">Requisito × Módulo</div>
   <div class="table-responsive">
     <table class="table table-bordered matrix mb-0">
-      <thead><tr><th>Módulo</th>{% for r in requisitos %}<th class="rot">{{ r.id }}</th>{% endfor %}</tr></thead>
+      <thead><tr><th>Módulo</th>{% for r in requisitos %}<th class="rot">{{ r.codigo }}</th>{% endfor %}</tr></thead>
       <tbody>
       {% for fila in matriz %}
       <tr><th class="small text-nowrap">{{ fila.modulo }}</th>{% for marcado in fila.celdas %}<td class="check">{% if marcado %}<i class="bi bi-check-circle-fill"></i>{% endif %}</td>{% endfor %}</tr>
@@ -45,4 +48,5 @@
     </table>
   </div>
 </div>
+{% endif %}
 {% endblock %}

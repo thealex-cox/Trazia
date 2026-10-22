@@ -70,6 +70,7 @@ class DatosRequisito:
     accion: str
     objeto: str
     condicion: str
+    sistema_es_sujeto: bool = False   # el texto original dice "el sistema <verbo>"
 
 
 @dataclass
@@ -127,7 +128,7 @@ def _cuerpo(d):
     complemento = f'{verbo} {objeto or "[objeto]"}'
     if d.actor and d.actor.lower() != 'sistema':
         return f'permitir {_a_actor(d.actor)} {complemento}'
-    if verbo in VERBOS_DEL_SISTEMA or verbo == '[acción]':
+    if verbo in VERBOS_DEL_SISTEMA or verbo == '[acción]' or d.sistema_es_sujeto:
         return complemento
     return f'permitir al usuario {complemento}'
 
