@@ -42,11 +42,23 @@ def avance_pipeline(proyecto):
     if ultima:
         estados = {f.fase_pipeline_id: f for f in ultima.fases.all()}
     fases = []
+    esperando = ultima is not None and ultima.estado == EstadoEjecucion.EN_CURSO
     for fase in FasePipeline.objects.all():
         ejecutada = estados.get(fase.pk)
         fases.append({
             'n': fase.numero, 'nombre': fase.nombre, 'icono': fase.icono, 'detalle': fase.descripcion,
             'estado': ejecutada.estado if ejecutada else EstadoEjecucion.PENDIENTE,
             'resultado': ejecutada.resumen_resultado if ejecutada else '',
+            'duracion': _duracion(ejecutada.duracion_ms) if ejecutada else '',
         })
+        # La primera fase pendiente de una ejecución en curso es la que espera al analista
+        if esperando and fases[-1]['estado'] == EstadoEjecucion.PENDIENTE:
+            fases[-1].update(estado=EstadoEjecucion.EN_CURSO, resultado='Esperando la validación del analista')
+            esperando = False
     return fases
+
+
+def _duracion(ms):
+    if ms is None:
+        return ''
+    return f'{ms} ms' if ms < 1000 else f'{ms / 1000:.1f} s'

@@ -210,3 +210,32 @@ class IngestaForm(forms.Form):
             fuente.save()
             creadas.append(fuente)
         return creadas
+
+
+# --- Ejecución del pipeline (Parte 4) ---
+
+class FuentesField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, fuente):
+        return f'{fuente} · {fuente.tipo_fuente}'
+
+
+class EjecucionForm(forms.Form):
+    """Qué textos procesar, con qué modelo y con qué opciones de preprocesamiento."""
+    fuentes = FuentesField(label='Textos a procesar', queryset=FuenteTexto.objects.none(),
+                           widget=forms.CheckboxSelectMultiple,
+                           error_messages={'required': 'Selecciona al menos un texto.'})
+    modelo_lenguaje = forms.ModelChoiceField(label='Modelo de lenguaje', queryset=None, empty_label=None)
+    filtrar_ruido = forms.BooleanField(label='Filtrar ruido conversacional', required=False, initial=True)
+    segmentar_oraciones = forms.BooleanField(label='Segmentar por oraciones (si no, por párrafos)',
+                                             required=False, initial=True)
+    detectar_actores = forms.BooleanField(label='Detectar actores del dominio', required=False, initial=True)
+
+    def __init__(self, *args, proyecto, **kwargs):
+        from apps.catalogos.models import ModeloLenguaje
+        super().__init__(*args, **kwargs)
+        # Solo los textos que aún no pasaron por el pipeline
+        pendientes = proyecto.fuentes.filter(ejecuciones__isnull=True).select_related('tipo_fuente')
+        self.fields['fuentes'].queryset = pendientes
+        self.fields['fuentes'].initial = list(pendientes.values_list('pk', flat=True))
+        self.fields['modelo_lenguaje'].queryset = ModeloLenguaje.objects.filter(activo=True)
+        self.fields['modelo_lenguaje'].widget.attrs['class'] = 'form-select form-select-sm'

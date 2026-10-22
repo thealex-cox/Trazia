@@ -177,7 +177,9 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .step-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; font-size: 1.1rem; background: var(--neutral-bg); color: var(--muted); border: 2px solid transparent; }
 .step.completada .step-icon { background: var(--ok-bg); color: var(--ok-fg); }
 .step.en_curso .step-icon { background: var(--primary-soft); color: var(--primary-ink); border-color: var(--primary-200); box-shadow: 0 0 0 4px var(--primary-ring); }
+.step.fallida .step-icon { background: var(--danger-bg); color: var(--danger-fg); }
 .step-title { font-weight: 700; }
+.fragmento-ruido { color: var(--muted); text-decoration: line-through; }
 
 .pipeline-mini { display: flex; gap: 4px; }
 .pipeline-mini span { flex: 1; height: 6px; border-radius: 3px; background: var(--neutral-bg); }

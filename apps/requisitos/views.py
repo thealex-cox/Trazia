@@ -1,15 +1,41 @@
+from django.db.models import Count, Q
 from django.shortcuts import render
 
 from apps.core.datos_demo import ESTADOS, HISTORIAL, OBSERVACIONES, PLANTILLAS_EARS, PROYECTOS, REQUISITOS
+from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso
+from apps.proyectos.permisos import obtener_proyecto
+
+from .models import Prioridad, TipoRequisito
 
 
 @acceso('requisitos')
 def lista(request, pk):
+    proyecto = obtener_proyecto(request, pk)
+    requisitos = proyecto.requisitos.select_related(
+        'modulo', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad'
+    ).prefetch_related('defectos__tipo_defecto')
+
+    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'tipo', 'modulo', 'prioridad', 'estado')}
+    if filtros['q']:
+        requisitos = requisitos.filter(
+            Q(codigo__icontains=filtros['q']) | Q(enunciado_final__icontains=filtros['q'])
+            | Q(fragmentos__texto__icontains=filtros['q'])).distinct()
+    for campo in ('tipo', 'prioridad', 'estado'):
+        if filtros[campo]:
+            requisitos = requisitos.filter(**{campo: filtros[campo]})
+    if filtros['modulo'].isdigit():
+        requisitos = requisitos.filter(modulo_id=filtros['modulo'])
+
+    conteo = dict(proyecto.requisitos.order_by().values_list('estado').annotate(n=Count('pk')))
     return render(request, 'requisitos/lista.html', {
-        'proyecto': PROYECTOS[0],
-        'requisitos': REQUISITOS,
-        'estados': ESTADOS,
+        'proyecto': proyecto,
+        'requisitos': requisitos.prefetch_related('fragmentos'),
+        'filtros': filtros,
+        'estados': [(valor, etiqueta, conteo.get(valor, 0)) for valor, etiqueta in EstadoFlujo.choices],
+        'tipos': TipoRequisito.choices,
+        'prioridades': Prioridad.choices,
+        'modulos': proyecto.modulos.all(),
     })
 
 

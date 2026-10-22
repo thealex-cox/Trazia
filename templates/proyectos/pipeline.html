@@ -9,76 +9,119 @@
     <p>Seis fases con persistencia de resultados intermedios y validación del analista.</p>
   </div>
   <div class="d-flex gap-2">
-    <button class="btn btn-light border"><i class="bi bi-arrow-counterclockwise me-1"></i> Reprocesar</button>
-    <button class="btn btn-primary"><i class="bi bi-skip-forward-fill me-1"></i> Continuar a fase 5</button>
+    {% if puede_reprocesar %}
+    <form method="post" action="{% url 'proyectos:reprocesar' proyecto.pk %}" class="m-0"
+          onsubmit="return confirm('Se borrarán los requisitos en borrador y se volverán a procesar todos los textos. ¿Continuar?')">{% csrf_token %}
+      <button class="btn btn-light border"><i class="bi bi-arrow-counterclockwise me-1"></i> Reprocesar todo</button>
+    </form>
+    {% endif %}
+    {% if requisitos %}<a href="{% url 'requisitos:lista' proyecto.pk %}" class="btn btn-primary"><i class="bi bi-list-check me-1"></i> Ver requisitos</a>{% endif %}
   </div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Nueva ejecución</div>
+      <div class="card-body">
+        {% if form.fields.fuentes.queryset %}
+        <form method="post">{% csrf_token %}
+          <label class="form-label small fw-semibold">Textos pendientes de procesar</label>
+          {% for opcion in form.fuentes %}
+          <div class="form-check small">{{ opcion.tag }}<label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label></div>
+          {% endfor %}
+          {% for e in form.fuentes.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          <hr>
+          {% for campo in form %}{% if campo.widget_type == 'checkbox' %}
+          <div class="form-check form-switch mb-2 small">
+            <input type="checkbox" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" class="form-check-input" {% if campo.value %}checked{% endif %}>
+            <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+          </div>
+          {% endif %}{% endfor %}
+          <label class="form-label small mt-1" for="{{ form.modelo_lenguaje.id_for_label }}">{{ form.modelo_lenguaje.label }}</label>
+          {{ form.modelo_lenguaje }}
+          {% for e in form.modelo_lenguaje.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          <button class="btn btn-primary w-100 mt-3"><i class="bi bi-play-fill me-1"></i> Ejecutar fases 1–3</button>
+        </form>
+        {% else %}
+        <p class="small text-muted mb-2">No hay textos pendientes: todos los textos cargados ya fueron procesados.</p>
+        {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto.pk %}" class="btn btn-sm btn-light border"><i class="bi bi-cloud-upload me-1"></i> Cargar otro texto</a>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+
     <div class="card">
-      <div class="card-header">Fases</div>
+      <div class="card-header">Fases {% if ultima %}<span class="small fw-normal text-muted">{{ ultima.iniciado_en|date:"d/m/Y H:i" }}</span>{% endif %}</div>
       <div class="card-body">
         <div class="stepper">
           {% for f in fases %}
           <div class="step {{ f.estado }}">
-            <div class="step-icon">{% if f.estado == 'completada' %}<i class="bi bi-check-lg"></i>{% else %}<i class="bi {{ f.icono }}"></i>{% endif %}</div>
+            <div class="step-icon">{% if f.estado == 'completada' %}<i class="bi bi-check-lg"></i>{% elif f.estado == 'fallida' %}<i class="bi bi-x-lg"></i>{% else %}<i class="bi {{ f.icono }}"></i>{% endif %}</div>
             <div>
               <div class="step-title">{{ f.n }}. {{ f.nombre }}</div>
               <div class="small text-muted">{{ f.detalle }}</div>
-              {% if f.resultado %}<div class="small mt-1"><span class="chip"><i class="bi bi-clock"></i> {{ f.duracion }}</span> <span class="text-body">{{ f.resultado }}</span></div>{% endif %}
-              {% if f.estado == 'en_curso' %}<div class="progress mt-2" style="height:6px"><div class="progress-bar" style="width:66%"></div></div>{% endif %}
+              {% if f.resultado %}<div class="small mt-1">{% if f.duracion %}<span class="chip"><i class="bi bi-clock"></i> {{ f.duracion }}</span> {% endif %}<span class="{% if f.estado == 'fallida' %}text-danger{% else %}text-body{% endif %}">{{ f.resultado }}</span></div>{% endif %}
             </div>
           </div>
           {% endfor %}
         </div>
+        {% if ultima %}<div class="small text-muted border-top pt-2">Última ejecución por {{ ultima.ejecutado_por|nombre_usuario }} con {{ ultima.modelo_lenguaje }}.</div>{% endif %}
       </div>
     </div>
   </div>
 
   <div class="col-lg-8">
+    {% if not ultima %}
+    <div class="card card-body text-center text-muted py-5">
+      <i class="bi bi-cpu fs-1 mb-2"></i>
+      {% if form.fields.fuentes.queryset %}Elige los textos y pulsa <strong>Ejecutar fases 1–3</strong>.
+      {% else %}Primero carga un texto en <a href="{% url 'proyectos:ingesta' proyecto.pk %}">Ingesta de texto</a>.{% endif %}
+    </div>
+    {% else %}
     <div class="card mb-3">
-      <div class="card-header">Fase 1 · Texto segmentado <span class="badge badge-soft-success">Completada</span></div>
+      <div class="card-header">Fase 1 · Texto segmentado</div>
       <div class="card-body small lh-lg">
-        <span class="text-muted text-decoration-line-through">Reunión con la Dra. León – 28/09/2026. Bueno,</span>
-        <mark class="bg-primary-soft">la idea es que los pacientes puedan sacar su cita desde el celular sin tener que llamar.</mark>
-        <mark class="bg-primary-soft">Que el sistema sea rápido, que no se demore mucho al cargar los horarios.</mark>
-        <mark class="bg-primary-soft">Cuando el paciente agende, le debería llegar un correo con la confirmación.</mark>
-        <mark class="bg-primary-soft">El médico tiene que poder ver su agenda del día y las citas de la semana.</mark>
-        <mark class="bg-primary-soft">Si un paciente no llega a la cita, la recepcionista la marca como inasistencia.</mark>
-        <span class="text-muted text-decoration-line-through">(Interrupción: café, se retoma a los 5 minutos.)</span>
-        <mark class="bg-primary-soft">Los datos de los pacientes son delicados, tienen que estar protegidos adecuadamente.</mark>
-        <mark class="bg-primary-soft">También sería bueno que se puedan ver reportes de citas por especialidad, etc.</mark>
-        <div class="mt-2 d-flex gap-3 text-muted"><span><mark class="bg-primary-soft px-2">&nbsp;</mark> Enunciado candidato</span><span><span class="text-decoration-line-through">texto</span> Ruido descartado</span></div>
+        {% for fuente, fragmentos in fragmentos_por_fuente.items %}
+        <div class="fw-semibold mb-1"><i class="bi bi-file-earmark-text text-primary me-1"></i>{{ fuente }}</div>
+        <p class="mb-3">
+          {% for f in fragmentos %}
+          {% if f.es_ruido %}<span class="fragmento-ruido" title="Descartado como ruido">{{ f.texto }}</span>
+          {% else %}<mark class="bg-primary-soft" title="{% for r in f.requisitos.all %}{{ r.codigo }}{% endfor %}">{{ f.texto }}</mark>{% endif %}
+          {% endfor %}
+        </p>
+        {% endfor %}
+        <div class="d-flex gap-3 text-muted"><span><mark class="bg-primary-soft px-2">&nbsp;</mark> Enunciado candidato</span><span><span class="fragmento-ruido">texto</span> Ruido descartado</span></div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-header">Fases 2–4 · Clasificación, defectos y sugerencia EARS <span class="badge badge-soft-primary">Validación del analista</span></div>
+      <div class="card-header">Fases 1–3 · Entidades, clasificación y defectos <span class="small fw-normal text-muted">{{ requisitos|length }} requisitos</span></div>
       <div class="table-responsive">
-        <table class="table table-hover">
-          <thead><tr><th>ID</th><th>Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>EARS</th><th></th></tr></thead>
+        <table class="table table-hover align-middle">
+          <thead><tr><th>ID</th><th>Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>Estado</th></tr></thead>
           <tbody>
           {% for r in requisitos %}
           <tr>
-            <td><span class="req-id">{{ r.id }}</span></td>
-            <td class="small"><span class="chip">{{ r.actor }}</span> <span class="chip">{{ r.accion }}</span> <span class="chip">{{ r.objeto }}</span></td>
-            <td class="small">{{ r.categoria }}<div class="text-muted">{{ r.tipo }}</div></td>
-            <td>{% if r.defectos %}<span class="badge badge-soft-danger">{{ r.defectos|length }} defecto{{ r.defectos|length|pluralize }}</span>{% else %}<span class="badge badge-soft-success">Sin defectos</span>{% endif %}</td>
-            <td class="small">{{ r.patron }}</td>
-            <td class="text-end">
-              {% if r.estado == 'Borrador' %}
-                <a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="btn btn-sm btn-outline-primary">Validar</a>
-              {% else %}
-                <i class="bi bi-check-circle-fill text-success" data-bs-toggle="tooltip" title="Validado por el analista"></i>
-              {% endif %}
+            <td><a class="req-id" href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}">{{ r.codigo }}</a></td>
+            <td class="small">
+              {% if r.actor %}<span class="chip" title="Actor">{{ r.actor }}</span>{% endif %}
+              {% if r.accion %}<span class="chip" title="Acción">{{ r.accion }}</span>{% endif %}
+              {% if r.objeto %}<span class="chip" title="Objeto">{{ r.objeto }}</span>{% endif %}
+              {% if r.condicion %}<div class="text-muted mt-1"><i class="bi bi-signpost-split"></i> {{ r.condicion }}</div>{% endif %}
             </td>
+            <td class="small">{{ r.subcaracteristica_calidad.caracteristica_calidad|default:"—" }}<div class="text-muted">{{ r.get_tipo_display }}{% if r.subcaracteristica_calidad %} · {{ r.subcaracteristica_calidad.nombre }}{% endif %}</div></td>
+            <td>{% with total=r.defectos.all|length %}
+              {% if total %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" data-bs-html="false" title="{% for d in r.defectos.all %}{{ d.tipo_defecto }}: «{{ d.termino }}»{% if not forloop.last %} · {% endif %}{% endfor %}">{{ total }} defecto{{ total|pluralize }}</span>
+              {% else %}<span class="badge badge-soft-success">Sin defectos</span>{% endif %}
+            {% endwith %}</td>
+            <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.get_estado_display }}</span></td>
           </tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
     </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

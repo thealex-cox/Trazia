@@ -16,4 +16,5 @@ urlpatterns = [
     path('<int:pk>/fuentes/<int:fuente_pk>/descargar/', views.descargar_fuente, name='descargar_fuente'),
     path('<int:pk>/fuentes/<int:fuente_pk>/eliminar/', views.eliminar_fuente, name='eliminar_fuente'),
     path('<int:pk>/pipeline/', views.pipeline, name='pipeline'),
+    path('<int:pk>/pipeline/reprocesar/', views.reprocesar, name='reprocesar'),
 ]

@@ -51,3 +51,14 @@ La matriz de acceso por módulo está en `apps/cuentas/roles.py` (`ACCESOS`). La
 | `revision` | Bandeja del revisor (observar / aprobar) |
 | `documentos` | Vista previa y exportación del SRS |
 | `catalogos` | Plantillas EARS, taxonomía ISO/IEC 25010, reglas léxicas |
+
+## Pipeline NLP
+
+| Fase | Dónde | Qué hace |
+|---|---|---|
+| 1 | `apps/nlp/analizador.py` | Segmenta con spaCy, descarta ruido y extrae actor, acción, objeto y condición |
+| 2 | `apps/nlp/clasificador.py` | Funcional / no funcional + ISO/IEC 25010 (modelo **simulado** con palabras clave) |
+| 3 | `apps/nlp/defectos.py` | Aplica las reglas léxicas activas del catálogo |
+| 4–6 | — | Pendientes de la validación del analista |
+
+`apps/proyectos/pipeline.py` orquesta las fases y guarda cada resultado intermedio.

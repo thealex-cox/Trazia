@@ -9,12 +9,13 @@ from django.views.decorators.http import require_POST
 
 from apps.catalogos.models import ModeloLenguaje
 from apps.core.actividad import registrar
-from apps.core.datos_demo import FASES_PIPELINE, REQUISITOS, TEXTO_ORIGEN
-from apps.core.opciones import EstadoFlujo
+from apps.core.opciones import EstadoEjecucion, EstadoFlujo
 from apps.cuentas.roles import ANALISTA, acceso
+from apps.requisitos.models import Requisito
 from apps.revision.models import EstadoObservacion, Observacion
 
-from .forms import IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
+from . import pipeline as motor
+from .forms import EjecucionForm, IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
 from .models import ProyectoMiembro, RolMiembro
 from .permisos import obtener_proyecto, proyectos_visibles, puede_gestionar
 from .servicios import avance_pipeline, con_resumen
@@ -201,14 +202,67 @@ def eliminar_fuente(request, pk, fuente_pk):
     return redirect('proyectos:ingesta', pk=pk)
 
 
-# --- Pantalla que se completa en la Parte 4 (aún con datos de demostración) ---
+# --- Pipeline (Parte 4) ---
 
 @acceso('pipeline')
 def pipeline(request, pk):
     proyecto = obtener_proyecto(request, pk)
+    form = EjecucionForm(request.POST or None, proyecto=proyecto)
+    if request.method == 'POST' and form.is_valid():
+        datos = form.cleaned_data
+        try:
+            ejecucion = motor.ejecutar(
+                proyecto, request.user, list(datos['fuentes']), datos['modelo_lenguaje'],
+                filtrar_ruido=datos['filtrar_ruido'], segmentar_oraciones=datos['segmentar_oraciones'],
+                detectar_actores=datos['detectar_actores'])
+        except motor.ErrorPipeline as error:
+            messages.error(request, str(error))
+            return redirect('proyectos:pipeline', pk=pk)
+        if ejecucion.estado == EstadoEjecucion.FALLIDA:
+            messages.error(request, 'El pipeline falló: ' + ejecucion.fases.first().resumen_resultado)
+        else:
+            nuevos = Requisito.objects.filter(fragmentos__ejecucion_pipeline=ejecucion).distinct().count()
+            registrar(request.user, proyecto, 'ejecutar_pipeline',
+                      f'Ejecutó el pipeline (fases 1–3) sobre {len(datos["fuentes"])} texto(s)')
+            messages.success(request, f'Pipeline ejecutado: {nuevos} requisitos candidatos generados.')
+        return redirect('proyectos:pipeline', pk=pk)
+
+    ultima = proyecto.ejecuciones.select_related('modelo_lenguaje', 'ejecutado_por').first()
+    fragmentos_por_fuente = {}
+    if ultima:
+        for f in ultima.fragmentos.select_related('fuente_texto').prefetch_related('requisitos'):
+            fragmentos_por_fuente.setdefault(f.fuente_texto, []).append(f)
     return render(request, 'proyectos/pipeline.html', {
         'proyecto': proyecto,
-        'fases': FASES_PIPELINE,
-        'texto': TEXTO_ORIGEN,
-        'requisitos': REQUISITOS,
+        'form': form,
+        'fases': avance_pipeline(proyecto),
+        'ultima': ultima,
+        'fragmentos_por_fuente': fragmentos_por_fuente,
+        'requisitos': proyecto.requisitos.select_related(
+            'actor', 'subcaracteristica_calidad__caracteristica_calidad', 'patron_ears'
+        ).prefetch_related('defectos__tipo_defecto'),
+        'puede_reprocesar': ultima is not None and motor.puede_reprocesar(proyecto),
     })
+
+
+@acceso('pipeline')
+@require_POST
+def reprocesar(request, pk):
+    """Borra los resultados y vuelve a procesar todos los textos con las opciones por defecto."""
+    proyecto = obtener_proyecto(request, pk)
+    if not motor.puede_reprocesar(proyecto):
+        messages.error(request, 'No se puede reprocesar: hay requisitos que ya pasaron a revisión o fueron aprobados.')
+        return redirect('proyectos:pipeline', pk=pk)
+    anterior = proyecto.ejecuciones.first()
+    modelo = anterior.modelo_lenguaje if anterior else ModeloLenguaje.objects.filter(activo=True).first()
+    if modelo is None:
+        messages.error(request, 'No hay modelos de lenguaje activos. Activa uno en Catálogos.')
+        return redirect('proyectos:pipeline', pk=pk)
+    motor.limpiar_resultados(proyecto)
+    ejecucion = motor.ejecutar(proyecto, request.user, list(proyecto.fuentes.all()), modelo)
+    registrar(request.user, proyecto, 'reprocesar_pipeline', 'Reprocesó todos los textos del proyecto')
+    if ejecucion.estado == EstadoEjecucion.FALLIDA:
+        messages.error(request, 'El pipeline falló: ' + ejecucion.fases.first().resumen_resultado)
+    else:
+        messages.success(request, 'Se reprocesaron todos los textos del proyecto.')
+    return redirect('proyectos:pipeline', pk=pk)

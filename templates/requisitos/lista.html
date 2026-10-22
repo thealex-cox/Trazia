@@ -9,9 +9,8 @@
     <p>Especificación normalizada en EARS, priorizada con MoSCoW y agrupada por módulos.</p>
   </div>
   <div class="d-flex gap-2">
-    {% if puede.ingesta %}
-    <button class="btn btn-light border"><i class="bi bi-plus-lg me-1"></i> Requisito manual</button>
-    <button class="btn btn-primary"><i class="bi bi-send me-1"></i> Enviar a revisión</button>
+    {% if puede.pipeline %}
+    <a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>
     {% elif puede.revision %}
     <a href="{% url 'revision:bandeja' %}" class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i> Ir a la bandeja de revisión</a>
     {% endif %}
@@ -19,41 +18,50 @@
 </div>
 
 <div class="d-flex flex-wrap gap-2 mb-3">
-  {% for estado, color in estados.items %}
-  <span class="badge badge-soft-{{ color }} px-3 py-2">{{ estado }}</span>
+  {% for valor, etiqueta, total in estados %}
+  <a href="?estado={% if filtros.estado != valor %}{{ valor }}{% endif %}" class="badge badge-soft-{{ valor|color_estado }} px-3 py-2 text-decoration-none{% if filtros.estado == valor %} border border-2{% endif %}">{{ etiqueta }} · {{ total }}</a>
   {% endfor %}
 </div>
 
 <div class="card">
-  <div class="card-header flex-wrap">
+  <form method="get" class="card-header flex-wrap">
     <div class="d-flex flex-wrap gap-2">
-      <div class="input-group input-group-sm" style="width:240px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input class="form-control" placeholder="Buscar requisito"></div>
-      <select class="form-select form-select-sm" style="width:150px"><option>Todos los tipos</option><option>Funcional</option><option>No funcional</option></select>
-      <select class="form-select form-select-sm" style="width:160px"><option>Todos los módulos</option><option>Agendamiento</option><option>Agenda médica</option><option>Notificaciones</option><option>Seguridad</option><option>Reportes</option></select>
-      <select class="form-select form-select-sm" style="width:140px"><option>MoSCoW</option><option>Must</option><option>Should</option><option>Could</option><option>Won't</option></select>
+      <input type="hidden" name="estado" value="{{ filtros.estado }}">
+      <div class="input-group input-group-sm" style="width:240px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input name="q" value="{{ filtros.q }}" class="form-control" placeholder="Buscar por código o texto"></div>
+      <select name="tipo" class="form-select form-select-sm" style="width:150px" onchange="this.form.submit()"><option value="">Todos los tipos</option>{% for v, e in tipos %}<option value="{{ v }}" {% if filtros.tipo == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      <select name="modulo" class="form-select form-select-sm" style="width:160px" onchange="this.form.submit()"><option value="">Todos los módulos</option>{% for m in modulos %}<option value="{{ m.pk }}" {% if filtros.modulo == m.pk|stringformat:'s' %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+      <select name="prioridad" class="form-select form-select-sm" style="width:140px" onchange="this.form.submit()"><option value="">MoSCoW</option>{% for v, e in prioridades %}<option value="{{ v }}" {% if filtros.prioridad == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
     </div>
-    <span class="small text-muted fw-normal">{{ requisitos|length }} requisitos</span>
-  </div>
+    <span class="small text-muted fw-normal">{{ requisitos|length }} requisito{{ requisitos|length|pluralize }}</span>
+  </form>
+  {% if requisitos %}
   <div class="table-responsive">
     <table class="table table-hover">
-      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado (EARS)</th><th>Módulo</th><th>Tipo / ISO 25010</th><th>MoSCoW</th><th>Calidad</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado</th><th>Módulo</th><th>Tipo / ISO 25010</th><th>MoSCoW</th><th>Calidad</th><th>Estado</th><th></th></tr></thead>
       <tbody>
       {% for r in requisitos %}
       <tr>
-        <td><a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="req-id">{{ r.id }}</a></td>
-        <td class="small">{{ r.ears }}<div class="text-muted mt-1"><i class="bi bi-braces"></i> {{ r.patron }}</div></td>
-        <td class="small">{{ r.modulo }}</td>
-        <td class="small">{{ r.tipo }}<div class="text-muted">{{ r.categoria }}</div></td>
-        <td><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.prioridad }}</span></td>
-        <td>{% if r.defectos %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" title="{% for d in r.defectos %}{{ d.tipo }}: «{{ d.termino }}» {% endfor %}"><i class="bi bi-exclamation-triangle"></i> {{ r.defectos|length }}</span>{% else %}<span class="badge badge-soft-success"><i class="bi bi-check2"></i> OK</span>{% endif %}</td>
-        <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span></td>
-        <td class="text-end text-nowrap">
-          <a href="{% url 'requisitos:detalle' proyecto.id r.id %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
+        <td><a href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}" class="req-id">{{ r.codigo }}</a></td>
+        <td class="small">
+          {% if r.enunciado_final %}{{ r.enunciado_final }}{% if r.patron_ears %}<div class="text-muted mt-1"><i class="bi bi-braces"></i> {{ r.patron_ears }}</div>{% endif %}
+          {% else %}{% for f in r.fragmentos.all|slice:":1" %}<span class="fst-italic">“{{ f.texto }}”</span>{% endfor %}<div class="text-muted mt-1"><i class="bi bi-hourglass-split"></i> Pendiente de normalizar en EARS</div>{% endif %}
         </td>
+        <td class="small">{{ r.modulo|default:"—" }}</td>
+        <td class="small">{{ r.get_tipo_display }}<div class="text-muted">{{ r.subcaracteristica_calidad.caracteristica_calidad|default:"" }}</div></td>
+        <td>{% if r.prioridad %}<span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.get_prioridad_display }}</span>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
+        <td>{% with total=r.defectos.all|length %}{% if total %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" title="{% for d in r.defectos.all %}{{ d.tipo_defecto }}: «{{ d.termino }}» {% endfor %}"><i class="bi bi-exclamation-triangle"></i> {{ total }}</span>{% else %}<span class="badge badge-soft-success"><i class="bi bi-check2"></i> OK</span>{% endif %}{% endwith %}</td>
+        <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.get_estado_display }}</span></td>
+        <td class="text-end text-nowrap"><a href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}" class="btn btn-sm btn-light border" title="Abrir"><i class="bi bi-pencil"></i></a></td>
       </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
+  {% else %}
+  <div class="card-body text-center text-muted small py-5">
+    {% if filtros.q or filtros.tipo or filtros.modulo or filtros.prioridad or filtros.estado %}Ningún requisito coincide con los filtros. <a href="{% url 'requisitos:lista' proyecto.pk %}">Limpiar filtros</a>
+    {% else %}Aún no hay requisitos. Se generan al ejecutar el pipeline sobre los textos cargados.{% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
