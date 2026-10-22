@@ -87,7 +87,8 @@ def con_articulo(sustantivo):
     primera = sustantivo.split()[0].lower()
     if primera in ('el', 'la', 'los', 'las', 'un', 'una', 'su', 'sus'):
         return sustantivo
-    if primera.endswith('as'):
+    # Plurales femeninos: -as y los que vienen de -ión, -dad, -tud o -se (clases, reservaciones)
+    if primera.endswith(('as', 'iones', 'dades', 'tudes', 'ses')):
         return f'las {sustantivo}'
     if primera.endswith(('os', 'es')):
         return f'los {sustantivo}'

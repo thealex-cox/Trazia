@@ -38,7 +38,9 @@ PALABRAS_RUIDO = ('interrupción', 'se retoma', 'receso', 'pausa', 'café', 'alm
 ACTORES_CONOCIDOS = {'paciente', 'médico', 'doctor', 'doctora', 'enfermero', 'enfermera', 'recepcionista',
                      'usuario', 'cliente', 'administrador', 'estudiante', 'docente', 'profesor', 'secretaria',
                      'cajero', 'cajera', 'repartidor', 'vendedor', 'proveedor', 'gerente', 'supervisor',
-                     'operador', 'empleado', 'analista', 'auditor', 'invitado', 'mesero', 'conductor'}
+                     'operador', 'empleado', 'analista', 'auditor', 'invitado', 'mesero', 'conductor',
+                     'socio', 'socia', 'instructor', 'instructora', 'entrenador', 'miembro', 'afiliado',
+                     'alumno', 'alumna', 'tutor', 'huésped', 'ciudadano', 'comprador', 'jefe', 'coordinador'}
 TERMINACIONES_ACTOR = ('ista', 'dor', 'dora', 'ente', 'ante', 'ario', 'aria')
 NO_ACTORES = {'servidor', 'computador', 'ordenador', 'navegador', 'indicador', 'contenedor', 'buscador',
               'componente', 'ambiente', 'restaurante', 'expediente', 'accidente', 'incidente', 'calendario',

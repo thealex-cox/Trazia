@@ -135,6 +135,22 @@ class OrganizacionTests(SimpleTestCase):
         self.assertEqual((c.cuando, c.entonces), ('el paciente agende', 'el sistema debe enviar el correo'))
 
 
+class CasosGimnasioTests(SimpleTestCase):
+    """Casos del ejemplo del gimnasio (guía de uso)."""
+
+    def test_reconoce_socio_e_instructor_como_actores(self):
+        socio = [e for e in analizador.analizar('Los socios puedan reservar clases desde la app.') if not e.es_ruido][0]
+        self.assertEqual(socio.actor, 'Socio')
+        instructor = [e for e in analizador.analizar('El instructor tiene que poder ver la lista de inscritos.')
+                      if not e.es_ruido][0]
+        self.assertEqual(instructor.actor, 'Instructor')
+
+    def test_articulo_de_plurales_femeninos(self):
+        from .ears import con_articulo
+        self.assertEqual([con_articulo(x) for x in ('clases', 'reservaciones', 'horarios', 'reportes')],
+                         ['las clases', 'las reservaciones', 'los horarios', 'los reportes'])
+
+
 class CasosEntrevistaTests(SimpleTestCase):
     """Casos encontrados con la entrevista de la recepcionista (Parte 9)."""
 
