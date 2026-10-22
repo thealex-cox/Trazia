@@ -30,7 +30,8 @@ MINUTA = (
 ENTREVISTA = "La recepcionista necesita registrar a los pacientes que llaman por teléfono."
 
 
-class PipelineTests(TestCase):
+class BasePipeline(TestCase):
+    """Proyecto con analista y revisor, catálogos cargados y el modelo simulado."""
 
     @classmethod
     def setUpTestData(cls):
@@ -55,6 +56,9 @@ class PipelineTests(TestCase):
 
     def ejecutar(self, *fuentes):
         return pipeline.ejecutar(self.proyecto, self.analista, list(fuentes), self.modelo)
+
+
+class PipelineTests(BasePipeline):
 
     # --- Orquestador ---
 
@@ -124,3 +128,61 @@ class PipelineTests(TestCase):
         self.assertEqual(self.client.get(reverse('proyectos:pipeline', args=[self.proyecto.pk])).status_code, 403)
         lista = self.client.get(reverse('requisitos:lista', args=[self.proyecto.pk]), {'tipo': 'no_funcional'})
         self.assertEqual([r.codigo for r in lista.context['requisitos']], ['RNF-001'])
+
+
+class PipelineConClaudeTests(BasePipeline):
+    """Fases 2 y 4 con Claude (API simulada con un mock: sin costo)."""
+
+    def test_ejecuta_con_claude_en_dos_llamadas(self):
+        import json
+        import os
+        from types import SimpleNamespace
+
+        from apps.nlp import claude
+        from apps.requisitos.models import SugerenciaEars
+
+        def responder(**peticion):
+            llamadas.append(peticion)
+            if 'clasificaciones' in peticion['output_config']['format']['schema']['properties']:
+                datos = {'clasificaciones': [
+                    {'indice': i, 'tipo': 'funcional', 'caracteristica': 'Adecuación funcional',
+                     'subcaracteristica': 'Corrección funcional', 'justificacion': 'Función.'} for i in range(3)]}
+            else:
+                datos = {'propuestas': [{'indice': i, 'patron': 'Ubicuo', 'texto': f'El sistema deberá hacer {i}.'}
+                                        for i in range(3)]}
+            return SimpleNamespace(stop_reason='end_turn',
+                                   content=[SimpleNamespace(type='text', text=json.dumps(datos))])
+
+        llamadas = []
+        cliente = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=responder)))
+        modelo = ModeloLenguaje.objects.get(proveedor='Anthropic')
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'clave-de-prueba'}), \
+                mock.patch.object(claude, '_cliente', return_value=cliente):
+            ejecucion = pipeline.ejecutar(self.proyecto, self.analista, [self.fuente(MINUTA)], modelo)
+
+        self.assertEqual(ejecucion.estado, EstadoEjecucion.EN_CURSO)
+        self.assertEqual(len(llamadas), 2)                                  # fase 2 + fase 4, por lotes
+        self.assertEqual(set(Requisito.objects.values_list('subcaracteristica_calidad__nombre', flat=True)),
+                         {'Corrección funcional'})
+        self.assertEqual(SugerenciaEars.objects.filter(modelo_lenguaje=modelo).count(), 3)
+        self.assertIn('[0] ', llamadas[1]['messages'][0]['content'])
+
+    def test_sin_clave_avisa_y_no_crea_ejecucion(self):
+        import os
+        modelo = ModeloLenguaje.objects.get(proveedor='Anthropic')
+        fuente = self.fuente(MINUTA)
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': '', 'ANTHROPIC_AUTH_TOKEN': ''}):
+            respuesta = self.client.post(reverse('proyectos:pipeline', args=[self.proyecto.pk]), {
+                'fuentes': [fuente.pk], 'modelo_lenguaje': modelo.pk, 'filtrar_ruido': 'on',
+                'segmentar_oraciones': 'on', 'detectar_actores': 'on'}, follow=True)
+        self.assertContains(respuesta, 'ANTHROPIC_API_KEY')
+        self.assertFalse(self.proyecto.ejecuciones.exists())
+
+    def test_regenerar_con_claude_sin_clave_muestra_el_error(self):
+        import os
+        self.ejecutar(self.fuente(MINUTA))
+        self.proyecto.ejecuciones.update(modelo_lenguaje=ModeloLenguaje.objects.get(proveedor='Anthropic'))
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': '', 'ANTHROPIC_AUTH_TOKEN': ''}):
+            respuesta = self.client.post(reverse('requisitos:decision_ears', args=[self.proyecto.pk, 'RF-001']),
+                                         {'accion': 'regenerar'}, follow=True)
+        self.assertContains(respuesta, 'ANTHROPIC_API_KEY')

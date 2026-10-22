@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.catalogos.models import PatronEars
 from apps.core.actividad import registrar
 from apps.core.opciones import EstadoEjecucion
-from apps.nlp import ears
+from apps.nlp import ears, proveedores
 
 from .models import DecisionSugerencia, SugerenciaEars
 
@@ -31,17 +31,37 @@ def _datos(requisito):
         tipo=requisito.tipo, subcaracteristica=sub.nombre if sub else '',
         actor=requisito.actor.nombre if requisito.actor else '',
         accion=requisito.accion, objeto=requisito.objeto, condicion=requisito.condicion,
-        sistema_es_sujeto=bool(re.search(r'\bel sistema\b', origen, re.IGNORECASE)))
+        sistema_es_sujeto=bool(re.search(r'\bel sistema\b', origen, re.IGNORECASE)),
+        texto_origen=origen)
+
+
+def generar_sugerencias(requisitos, modelo_lenguaje, patron=None):
+    """
+    Crea una SugerenciaEars pendiente por requisito con el modelo elegido
+    (Claude o simulado; con Claude es UNA sola llamada para todos). Las
+    sugerencias pendientes anteriores quedan rechazadas.
+    """
+    requisitos = list(requisitos)
+    if not requisitos:
+        return []
+    catalogo = {p.nombre: p for p in PatronEars.objects.filter(activo=True)}
+    items = [(_datos(r), patron.nombre if patron else None) for r in requisitos]
+    propuestas = proveedores.proponer(items, modelo_lenguaje,
+                                      {nombre: p.plantilla for nombre, p in catalogo.items()})
+    creadas = []
+    for requisito, propuesta in zip(requisitos, propuestas):
+        requisito.sugerencias.filter(decision=DecisionSugerencia.PENDIENTE).update(
+            decision=DecisionSugerencia.RECHAZADA, decidido_en=timezone.now())
+        requisito.patron_ears = catalogo.get(propuesta.patron)
+        requisito.save(update_fields=['patron_ears', 'actualizado_en'])
+        creadas.append(SugerenciaEars.objects.create(
+            requisito=requisito, modelo_lenguaje=modelo_lenguaje, texto=propuesta.texto))
+    return creadas
 
 
 def generar_sugerencia(requisito, modelo_lenguaje, patron=None):
-    """Crea una SugerenciaEars pendiente. Las pendientes anteriores quedan rechazadas."""
-    requisito.sugerencias.filter(decision=DecisionSugerencia.PENDIENTE).update(
-        decision=DecisionSugerencia.RECHAZADA, decidido_en=timezone.now())
-    propuesta = ears.proponer(_datos(requisito), patron.nombre if patron else None)
-    requisito.patron_ears = PatronEars.objects.filter(nombre=propuesta.patron).first()
-    requisito.save(update_fields=['patron_ears', 'actualizado_en'])
-    return SugerenciaEars.objects.create(requisito=requisito, modelo_lenguaje=modelo_lenguaje, texto=propuesta.texto)
+    """Regenera la sugerencia de un solo requisito (botón «Regenerar»)."""
+    return generar_sugerencias([requisito], modelo_lenguaje, patron)[0]
 
 
 def sugerencia_vigente(requisito):

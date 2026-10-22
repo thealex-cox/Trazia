@@ -14,10 +14,10 @@ TIPOS_FUENTE = [
 ]
 
 # (nombre, proveedor, identificador_api, activo)
-# Por ahora solo el simulado está activo; los reales se activan cuando haya API key.
+# Claude necesita ANTHROPIC_API_KEY en .env; el simulado funciona sin conexión.
 MODELOS_LENGUAJE = [
     ('Simulado (reglas)', 'Local', 'simulado', True),
-    ('Claude (Anthropic)', 'Anthropic', 'claude-sonnet-5-5', False),
+    ('Claude (Anthropic)', 'Anthropic', 'claude-opus-5-5', True),
     ('GPT (OpenAI)', 'OpenAI', 'gpt', False),
 ]
 

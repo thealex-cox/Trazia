@@ -237,5 +237,14 @@ class EjecucionForm(forms.Form):
         pendientes = proyecto.fuentes.filter(ejecuciones__isnull=True).select_related('tipo_fuente')
         self.fields['fuentes'].queryset = pendientes
         self.fields['fuentes'].initial = list(pendientes.values_list('pk', flat=True))
-        self.fields['modelo_lenguaje'].queryset = ModeloLenguaje.objects.filter(activo=True)
-        self.fields['modelo_lenguaje'].widget.attrs['class'] = 'form-select form-select-sm'
+        from apps.nlp import claude, proveedores
+        modelos = ModeloLenguaje.objects.filter(activo=True)
+        campo = self.fields['modelo_lenguaje']
+        campo.queryset = modelos
+        campo.label_from_instance = lambda m: (
+            f'{m} — falta ANTHROPIC_API_KEY' if proveedores.es_claude(m) and not claude.disponible() else str(m))
+        # Claude por defecto cuando hay clave; si no, el simulado
+        preferido = next((m for m in modelos if proveedores.es_claude(m) and claude.disponible()), None)
+        campo.initial = (preferido or modelos.filter(identificador_api=proveedores.SIMULADO).first()
+                         or modelos.first())
+        campo.widget.attrs['class'] = 'form-select form-select-sm'

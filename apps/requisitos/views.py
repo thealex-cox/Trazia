@@ -13,6 +13,8 @@ from apps.core.actividad import registrar
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
 from apps.nlp import ears
+from apps.nlp.claude import ErrorClaude
+from apps.nlp.proveedores import ProveedorNoSoportado
 from apps.proyectos.permisos import obtener_proyecto
 from apps.revision import flujo
 from apps.revision.models import CategoriaObservacion
@@ -140,9 +142,13 @@ def decision_ears(request, pk, codigo):
     elif accion == 'regenerar':
         ejecucion = proyecto.ejecuciones.first()
         modelo = ejecucion.modelo_lenguaje if ejecucion else ModeloLenguaje.objects.filter(activo=True).first()
-        normalizacion.generar_sugerencia(requisito, modelo, patron)
+        try:
+            normalizacion.generar_sugerencia(requisito, modelo, patron)
+        except (ErrorClaude, ProveedorNoSoportado) as error:
+            messages.error(request, str(error))
+            return redirect('requisitos:detalle', pk=pk, codigo=codigo)
         registrar(request.user, proyecto, 'regenerar_ears', f'Regeneró la sugerencia EARS de {codigo}', requisito)
-        messages.success(request, 'Se generó una nueva sugerencia.')
+        messages.success(request, f'Se generó una nueva sugerencia con {modelo}.')
     elif accion == 'rechazar' and sugerencia:
         normalizacion.rechazar(requisito, request.user, sugerencia)
         messages.info(request, 'Sugerencia rechazada. Escribe el enunciado y pulsa «Guardar edición».')

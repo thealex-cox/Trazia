@@ -11,6 +11,9 @@ from apps.catalogos.models import ModeloLenguaje
 from apps.core.actividad import registrar
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo
 from apps.cuentas.roles import ANALISTA, acceso
+from apps.nlp import proveedores
+from apps.nlp.claude import ErrorClaude
+from apps.nlp.proveedores import ProveedorNoSoportado
 from apps.requisitos import organizacion
 from apps.requisitos.models import Requisito
 from apps.revision.models import EstadoObservacion, Observacion
@@ -216,7 +219,7 @@ def pipeline(request, pk):
                 proyecto, request.user, list(datos['fuentes']), datos['modelo_lenguaje'],
                 filtrar_ruido=datos['filtrar_ruido'], segmentar_oraciones=datos['segmentar_oraciones'],
                 detectar_actores=datos['detectar_actores'])
-        except motor.ErrorPipeline as error:
+        except (motor.ErrorPipeline, ErrorClaude, ProveedorNoSoportado) as error:
             messages.error(request, str(error))
             return redirect('proyectos:pipeline', pk=pk)
         if ejecucion.estado == EstadoEjecucion.FALLIDA:
@@ -261,6 +264,11 @@ def reprocesar(request, pk):
     modelo = anterior.modelo_lenguaje if anterior else ModeloLenguaje.objects.filter(activo=True).first()
     if modelo is None:
         messages.error(request, 'No hay modelos de lenguaje activos. Activa uno en Catálogos.')
+        return redirect('proyectos:pipeline', pk=pk)
+    try:
+        proveedores.validar(modelo)
+    except (ErrorClaude, ProveedorNoSoportado) as error:
+        messages.error(request, str(error))
         return redirect('proyectos:pipeline', pk=pk)
     motor.limpiar_resultados(proyecto)
     ejecucion = motor.ejecutar(proyecto, request.user, list(proyecto.fuentes.all()), modelo)

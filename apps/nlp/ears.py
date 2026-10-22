@@ -71,6 +71,7 @@ class DatosRequisito:
     objeto: str
     condicion: str
     sistema_es_sujeto: bool = False   # el texto original dice "el sistema <verbo>"
+    texto_origen: str = ''            # frase del interesado (contexto para Claude)
 
 
 @dataclass

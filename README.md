@@ -4,7 +4,7 @@ Plataforma web que transforma textos en lenguaje natural (minutas, entrevistas, 
 especificación de requisitos de software (SRS) conforme a ISO/IEC/IEEE 29148:2018, con
 validación humana en cada paso.
 
-**Stack:** Django 5.2 · PostgreSQL · spaCy 3.8 (`es_core_news_sm`) · python-docx · reportlab · Bootstrap 5 · Chart.js
+**Stack:** Django 5.2 · PostgreSQL · spaCy 3.8 (`es_core_news_sm`) · Claude API (`anthropic`) · python-docx · reportlab · Bootstrap 5 · Chart.js
 
 ## Instalación
 
@@ -63,8 +63,25 @@ proyectos de los que es miembro (`apps/proyectos/permisos.py`); el administrador
 
 - `apps/nlp/` es lógica pura (sin base de datos) y se prueba por separado.
 - `apps/proyectos/pipeline.py` orquesta las fases 1–4 y guarda cada resultado intermedio; si una fase falla, deshace los cambios y registra la ejecución como fallida.
-- Las fases 2 y 4 usan un modelo **simulado** basado en reglas. Para usar un LLM real basta con reemplazar
-  `clasificador.clasificar()` y `ears.proponer()` manteniendo lo que devuelven.
+- Las fases 2 y 4 pueden usar **Claude** (`apps/nlp/claude.py`, modelo `claude-opus-5-5`) o el modelo
+  **simulado** por reglas; se elige en la pantalla del pipeline. `apps/nlp/proveedores.py` decide cuál usar
+  según el catálogo de modelos de lenguaje.
+
+### Claude
+
+1. Crear una clave en <https://console.anthropic.com> y agregarla a `.env`: `ANTHROPIC_API_KEY=sk-ant-...`
+2. Reiniciar el servidor. En el pipeline aparecerá **Claude (Anthropic)** seleccionado por defecto.
+
+Detalles de la integración:
+- Una sola llamada por fase y ejecución (todos los enunciados en lote), con **salida estructurada**: el esquema
+  JSON solo admite las subcaracterísticas ISO 25010 y los patrones EARS del catálogo.
+- Claude no inventa cifras: deja `[marcadores]` que el analista completa, igual que el simulado.
+- `fallbacks: "default"`: si los filtros de seguridad rechazan una petición, la API la reintenta sola en el
+  modelo alternativo recomendado.
+- Los errores (sin clave, clave inválida, sin conexión, límite de uso) se muestran como mensajes y la
+  ejecución queda registrada como fallida, sin datos a medias.
+- Cada sugerencia guarda qué modelo la generó (`SugerenciaEars.modelo_lenguaje`), lo que permite comparar
+  Claude con el simulado.
 
 ## Módulos (apps)
 

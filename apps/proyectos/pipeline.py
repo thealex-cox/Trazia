@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from apps.catalogos.models import FasePipeline, ReglaLexica, SubcaracteristicaCalidad
 from apps.core.opciones import EstadoEjecucion
-from apps.nlp import analizador, clasificador, defectos
+from apps.nlp import analizador, defectos, proveedores
 from apps.requisitos import normalizacion
 from apps.requisitos.models import Defecto, FragmentoOrigen, Requisito, RequisitoFragmento, TipoRequisito
 
@@ -68,6 +68,7 @@ def ejecutar(proyecto, usuario, fuentes, modelo_lenguaje, filtrar_ruido=True,
     Ejecuta las fases 1-3. Devuelve la EjecucionPipeline creada. Si algo falla,
     se deshacen los datos parciales y se devuelve una ejecución 'fallida'.
     """
+    proveedores.validar(modelo_lenguaje)  # sin clave de API: error claro antes de empezar
     fases = {f.numero: f for f in FasePipeline.objects.all()}
     if len(fases) < 6:
         raise ErrorPipeline('Faltan las fases en el catálogo. Ejecuta: python manage.py cargar_catalogos')
@@ -118,8 +119,12 @@ def _ejecutar(proyecto, usuario, fuentes, modelo_lenguaje, fases, opciones):
         subcaracteristicas = {
             (s.caracteristica_calidad.nombre, s.nombre): s
             for s in SubcaracteristicaCalidad.objects.select_related('caracteristica_calidad')}
-        for fragmento, e in candidatos:
-            clasificacion = clasificador.clasificar(e.texto)
+        taxonomia = {}
+        for caracteristica, sub in subcaracteristicas:
+            taxonomia.setdefault(caracteristica, []).append(sub)
+        # Claude clasifica todos los enunciados en una sola llamada; el simulado, uno por uno
+        clasificaciones = proveedores.clasificar([e.texto for _, e in candidatos], modelo_lenguaje, taxonomia)
+        for (fragmento, e), clasificacion in zip(candidatos, clasificaciones):
             prefijo = PREFIJOS[clasificacion.tipo]
             contadores[prefijo] += 1
             actor = None
@@ -157,8 +162,7 @@ def _ejecutar(proyecto, usuario, fuentes, modelo_lenguaje, fases, opciones):
     # --- Fase 4: sugerencias EARS (la fase queda en curso hasta que el analista las valide) ---
     inicio = time.perf_counter()
     registros[4].iniciado_en = timezone.now()
-    for requisito, _ in requisitos:
-        normalizacion.generar_sugerencia(requisito, modelo_lenguaje)
+    normalizacion.generar_sugerencias([r for r, _ in requisitos], modelo_lenguaje)
     registros[4].estado = EstadoEjecucion.EN_CURSO
     registros[4].duracion_ms = round((time.perf_counter() - inicio) * 1000)
     registros[4].resumen_resultado = f'0 de {len(requisitos)} validados por el analista'
