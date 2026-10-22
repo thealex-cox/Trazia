@@ -223,7 +223,7 @@ def pipeline(request, pk):
         else:
             nuevos = Requisito.objects.filter(fragmentos__ejecucion_pipeline=ejecucion).distinct().count()
             registrar(request.user, proyecto, 'ejecutar_pipeline',
-                      f'Ejecutó el pipeline (fases 1–3) sobre {len(datos["fuentes"])} texto(s)')
+                      f'Ejecutó el pipeline sobre {len(datos["fuentes"])} texto(s)')
             messages.success(request, f'Pipeline ejecutado: {nuevos} requisitos candidatos generados.')
         return redirect('proyectos:pipeline', pk=pk)
 
@@ -242,6 +242,8 @@ def pipeline(request, pk):
             'actor', 'subcaracteristica_calidad__caracteristica_calidad', 'patron_ears'
         ).prefetch_related('defectos__tipo_defecto'),
         'puede_reprocesar': ultima is not None and motor.puede_reprocesar(proyecto),
+        'primer_pendiente': proyecto.requisitos.filter(enunciado_final='')
+                                     .values_list('codigo', flat=True).first(),
     })
 
 

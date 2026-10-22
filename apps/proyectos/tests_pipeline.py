@@ -58,11 +58,12 @@ class PipelineTests(TestCase):
 
     # --- Orquestador ---
 
-    def test_ejecuta_fases_1_a_3_y_deja_la_4_esperando(self):
+    def test_ejecuta_fases_1_a_4_y_la_4_espera_al_analista(self):
         ejecucion = self.ejecutar(self.fuente(MINUTA))
         self.assertEqual(ejecucion.estado, EstadoEjecucion.EN_CURSO)
         estados = list(ejecucion.fases.order_by('fase_pipeline__numero').values_list('estado', flat=True))
-        self.assertEqual(estados, ['completada'] * 3 + ['pendiente'] * 3)
+        self.assertEqual(estados, ['completada'] * 3 + ['en_curso'] + ['pendiente'] * 2)
+        self.assertEqual(ejecucion.fases.get(fase_pipeline__numero=4).resumen_resultado, '0 de 3 validados por el analista')
         self.assertEqual(FragmentoOrigen.objects.filter(es_ruido=True).count(), 2)
         codigos = sorted(Requisito.objects.values_list('codigo', flat=True))
         self.assertEqual(codigos, ['RF-001', 'RF-002', 'RNF-001'])

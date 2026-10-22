@@ -1,0 +1,161 @@
+"""
+Pruebas de la Parte 5: normalización EARS y validación del analista.
+
+Ejecutar:  python manage.py test apps.requisitos apps.nlp
+"""
+
+from io import StringIO
+
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+
+from apps.catalogos.models import ModeloLenguaje, PatronEars, TipoFuente
+from apps.core.opciones import EstadoEjecucion, EstadoFlujo
+from apps.cuentas.roles import ANALISTA, REVISOR
+from apps.nlp import ears
+from apps.proyectos import pipeline
+from apps.proyectos.models import Cliente, FuenteTexto, Proyecto, ProyectoMiembro, RolMiembro
+from apps.proyectos.tests import crear_usuario
+
+from .models import DecisionSugerencia, FragmentoOrigen, Requisito
+
+MINUTA = (
+    "Bueno, la idea es que los pacientes puedan sacar su cita desde el celular. "
+    "Que el sistema sea rápido, que no se demore mucho al cargar los horarios. "
+    "Cuando el paciente agende, le debería llegar un correo con la confirmación."
+)
+
+
+class GeneradorEarsTests(SimpleTestCase):
+
+    def datos(self, **cambios):
+        base = dict(tipo='funcional', subcaracteristica='Completitud funcional', actor='Paciente',
+                    accion='sacar', objeto='cita', condicion='')
+        return ears.DatosRequisito(**{**base, **cambios})
+
+    def test_patron_segun_la_condicion(self):
+        self.assertEqual(ears.detectar_patron(''), ears.UBICUO)
+        self.assertEqual(ears.detectar_patron('Cuando el paciente agende'), ears.EVENTO)
+        self.assertEqual(ears.detectar_patron('Si el pago falla'), ears.NO_DESEADO)
+        self.assertEqual(ears.detectar_patron('Mientras la cita esté pendiente'), ears.ESTADO)
+
+    def test_ubicuo_con_actor_y_verbo_normalizado(self):
+        p = ears.proponer(self.datos())
+        self.assertEqual(p.texto, 'El sistema deberá permitir al paciente registrar la cita.')
+
+    def test_evento_usa_la_condicion(self):
+        p = ears.proponer(self.datos(actor='Sistema', accion='llegar', objeto='correo',
+                                     condicion='Cuando el paciente agende'))
+        self.assertEqual(p.texto, 'Cuando el paciente agende, el sistema deberá enviar el correo.')
+
+    def test_no_funcional_deja_marcadores_medibles(self):
+        p = ears.proponer(self.datos(tipo='no_funcional', subcaracteristica='Comportamiento temporal',
+                                     actor='Sistema', accion='demorar', objeto='horarios'))
+        self.assertIn('[N] segundos', p.texto)
+        self.assertTrue(ears.tiene_marcadores(p.texto))
+
+    def test_patron_forzado_sin_condicion_usa_marcador(self):
+        p = ears.proponer(self.datos(), ears.EVENTO)
+        self.assertTrue(p.texto.startswith('Cuando [disparador], el sistema deberá'))
+
+
+class ValidacionAnalistaTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command('cargar_catalogos', stdout=StringIO())
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+        cls.revisor = crear_usuario('revisor', REVISOR, 'María')
+        cls.proyecto = Proyecto.objects.create(
+            codigo='PRY-001', nombre='Citas', cliente=Cliente.objects.create(nombre='Clínica'),
+            creado_por=cls.analista)
+        ProyectoMiembro.objects.create(proyecto=cls.proyecto, usuario=cls.analista, rol_en_proyecto=RolMiembro.ANALISTA)
+        ProyectoMiembro.objects.create(proyecto=cls.proyecto, usuario=cls.revisor, rol_en_proyecto=RolMiembro.REVISOR)
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+        self.client.force_login(self.analista)
+        fuente = FuenteTexto.objects.create(
+            proyecto=self.proyecto, tipo_fuente=TipoFuente.objects.first(), medio_carga='texto',
+            contenido=MINUTA, cargado_por=self.analista)
+        self.ejecucion = pipeline.ejecutar(self.proyecto, self.analista, [fuente],
+                                           ModeloLenguaje.objects.get(identificador_api='simulado'))
+
+    def url(self, codigo, nombre='decision_ears'):
+        return reverse(f'requisitos:{nombre}', args=[self.proyecto.pk, codigo])
+
+    def fase4(self):
+        return self.ejecucion.fases.get(fase_pipeline__numero=4)
+
+    def test_pipeline_genera_una_sugerencia_por_requisito(self):
+        for r in Requisito.objects.all():
+            self.assertEqual(r.sugerencias.filter(decision=DecisionSugerencia.PENDIENTE).count(), 1)
+        rf2 = Requisito.objects.get(codigo='RF-002')
+        self.assertEqual(rf2.patron_ears.nombre, 'Dirigido por evento')
+
+    def test_aceptar_fija_enunciado_y_resuelve_defectos(self):
+        self.client.post(self.url('RF-002'), {'accion': 'aceptar'})
+        rf2 = Requisito.objects.get(codigo='RF-002')
+        self.assertEqual(rf2.enunciado_final, 'Cuando el paciente agende, el sistema deberá enviar el correo.')
+        self.assertEqual(rf2.sugerencias.get().decision, DecisionSugerencia.ACEPTADA)
+        self.assertTrue(rf2.defectos.get(termino='debería').resuelto)  # «debería» ya no está
+        self.assertEqual(self.fase4().resumen_resultado, '1 de 3 validados por el analista')
+
+    def test_editar_valida_el_texto(self):
+        self.client.post(self.url('RF-001'), {'accion': 'editar', 'texto': 'Que se puedan sacar citas'})
+        self.assertEqual(Requisito.objects.get(codigo='RF-001').enunciado_final, '')
+        texto = 'El sistema deberá permitir al paciente registrar una cita desde su teléfono móvil.'
+        self.client.post(self.url('RF-001'), {'accion': 'editar', 'texto': texto})
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.assertEqual(rf1.enunciado_final, texto)
+        self.assertEqual(rf1.sugerencias.get().decision, DecisionSugerencia.EDITADA)
+
+    def test_regenerar_con_otro_patron(self):
+        evento = PatronEars.objects.get(nombre='Dirigido por evento')
+        self.client.post(self.url('RF-001'), {'accion': 'regenerar', 'patron': evento.pk})
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        decisiones = list(rf1.sugerencias.order_by('creado_en').values_list('decision', flat=True))
+        self.assertEqual(decisiones, [DecisionSugerencia.RECHAZADA, DecisionSugerencia.PENDIENTE])
+        self.assertTrue(rf1.sugerencias.first().texto.startswith('Cuando [disparador]'))
+        self.assertEqual(rf1.patron_ears, evento)
+
+    def test_rechazar_deja_el_requisito_sin_validar(self):
+        self.client.post(self.url('RF-001'), {'accion': 'rechazar'})
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.assertEqual(rf1.enunciado_final, '')
+        self.assertFalse(rf1.sugerencias.filter(decision=DecisionSugerencia.PENDIENTE).exists())
+
+    def test_validar_todos_completa_la_fase_4(self):
+        for codigo in ('RF-001', 'RF-002', 'RNF-001'):
+            self.client.post(self.url(codigo), {'accion': 'aceptar'})
+        self.assertEqual(self.fase4().estado, EstadoEjecucion.COMPLETADA)
+
+    def test_descartar_borra_y_marca_ruido(self):
+        self.client.post(self.url('RF-001', 'descartar'))
+        self.assertFalse(Requisito.objects.filter(codigo='RF-001').exists())
+        self.assertEqual(FragmentoOrigen.objects.filter(es_ruido=True).count(), 1)
+        self.assertEqual(self.fase4().resumen_resultado, '0 de 2 validados por el analista')
+
+    def test_atributos_crean_modulo_y_actor(self):
+        self.client.post(self.url('RF-001', 'atributos'), {
+            'tipo': 'funcional', 'accion': 'registrar', 'objeto': 'cita', 'condicion': '',
+            'prioridad': 'must', 'actor_nombre': 'paciente', 'modulo_nombre': 'Agendamiento'})
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.assertEqual((rf1.modulo.nombre, rf1.actor.nombre, rf1.prioridad), ('Agendamiento', 'Paciente', 'must'))
+
+    def test_continuar_salta_al_siguiente_pendiente(self):
+        respuesta = self.client.post(self.url('RF-001'), {'accion': 'aceptar', 'continuar': '1'})
+        self.assertRedirects(respuesta, reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-002']))
+
+    def test_revisor_ve_el_detalle_pero_no_edita(self):
+        self.client.force_login(self.revisor)
+        detalle = self.client.get(reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-001']))
+        self.assertEqual(detalle.status_code, 200)
+        self.assertFalse(detalle.context['editable'])
+        self.assertEqual(self.client.post(self.url('RF-001'), {'accion': 'aceptar'}).status_code, 403)
+
+    def test_requisito_en_revision_no_se_edita(self):
+        Requisito.objects.filter(codigo='RF-001').update(estado=EstadoFlujo.EN_REVISION)
+        self.client.post(self.url('RF-001'), {'accion': 'aceptar'})
+        self.assertEqual(Requisito.objects.get(codigo='RF-001').enunciado_final, '')

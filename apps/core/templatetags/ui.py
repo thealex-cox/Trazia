@@ -1,4 +1,8 @@
+import re
+
 from django import template
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
 
 register = template.Library()
 
@@ -46,3 +50,9 @@ def iniciales(usuario):
 @register.filter
 def nombre_usuario(usuario):
     return usuario.get_full_name() or usuario.get_username()
+
+
+@register.filter
+def resaltar_marcadores(texto):
+    """Resalta los [marcadores] que el analista debe completar. Escapa el resto del texto."""
+    return mark_safe(re.sub(r'(\[[^\]]+\])', r'<mark class="defecto">\1</mark>', escape(texto or '')))

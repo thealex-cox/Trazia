@@ -42,7 +42,9 @@ def avance_pipeline(proyecto):
     if ultima:
         estados = {f.fase_pipeline_id: f for f in ultima.fases.all()}
     fases = []
-    esperando = ultima is not None and ultima.estado == EstadoEjecucion.EN_CURSO
+    # Si ninguna fase está en curso, la siguiente pendiente es la que espera una acción del analista
+    esperando = (ultima is not None and ultima.estado == EstadoEjecucion.EN_CURSO
+                 and not ultima.fases.filter(estado=EstadoEjecucion.EN_CURSO).exists())
     for fase in FasePipeline.objects.all():
         ejecutada = estados.get(fase.pk)
         fases.append({
@@ -53,7 +55,7 @@ def avance_pipeline(proyecto):
         })
         # La primera fase pendiente de una ejecución en curso es la que espera al analista
         if esperando and fases[-1]['estado'] == EstadoEjecucion.PENDIENTE:
-            fases[-1].update(estado=EstadoEjecucion.EN_CURSO, resultado='Esperando la validación del analista')
+            fases[-1].update(estado=EstadoEjecucion.EN_CURSO, resultado='Lista para ejecutarse')
             esperando = False
     return fases
 

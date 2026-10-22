@@ -26,6 +26,7 @@ ACCESOS = {
     'ingesta': ('Ingesta de texto', [ADMINISTRADOR, ANALISTA]),
     'pipeline': ('Pipeline NLP', [ADMINISTRADOR, ANALISTA]),
     'requisitos': ('Requisitos', TODOS),
+    'editar_requisitos': ('Validar y editar requisitos (EARS)', [ADMINISTRADOR, ANALISTA]),
     'trazabilidad': ('Matriz de trazabilidad', TODOS),
     'srs': ('Documento SRS', TODOS),
     'revision': ('Bandeja de revisión', [ADMINISTRADOR, REVISOR]),

@@ -1,11 +1,19 @@
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from apps.core.datos_demo import ESTADOS, HISTORIAL, OBSERVACIONES, PLANTILLAS_EARS, PROYECTOS, REQUISITOS
+from apps.catalogos.models import ModeloLenguaje, PatronEars
+from apps.core.actividad import registrar
+from apps.core.datos_demo import PROYECTOS, REQUISITOS
 from apps.core.opciones import EstadoFlujo
-from apps.cuentas.roles import acceso
+from apps.cuentas.roles import acceso, tiene_acceso
+from apps.nlp import ears
 from apps.proyectos.permisos import obtener_proyecto
 
+from . import normalizacion
+from .forms import AtributosForm, DecisionEarsForm
 from .models import Prioridad, TipoRequisito
 
 
@@ -27,6 +35,7 @@ def lista(request, pk):
     if filtros['modulo'].isdigit():
         requisitos = requisitos.filter(modulo_id=filtros['modulo'])
 
+    sin_validar = proyecto.requisitos.filter(enunciado_final='', estado__in=ESTADOS_EDITABLES)
     conteo = dict(proyecto.requisitos.order_by().values_list('estado').annotate(n=Count('pk')))
     return render(request, 'requisitos/lista.html', {
         'proyecto': proyecto,
@@ -36,19 +45,133 @@ def lista(request, pk):
         'tipos': TipoRequisito.choices,
         'prioridades': Prioridad.choices,
         'modulos': proyecto.modulos.all(),
+        'primer_pendiente': sin_validar.values_list('codigo', flat=True).first(),
+        'pendientes': sin_validar.count(),
     })
+
+
+# --- Detalle y validación del analista (Parte 5) ---
+
+ESTADOS_EDITABLES = (EstadoFlujo.BORRADOR, EstadoFlujo.OBSERVADO)
+
+
+def _requisito(request, pk, codigo):
+    proyecto = obtener_proyecto(request, pk)
+    requisito = get_object_or_404(
+        proyecto.requisitos.select_related('actor', 'modulo', 'patron_ears',
+                                           'subcaracteristica_calidad__caracteristica_calidad'),
+        codigo=codigo)
+    return proyecto, requisito
+
+
+def _puede_editar(request, requisito):
+    return tiene_acceso(request.user, 'editar_requisitos') and requisito.estado in ESTADOS_EDITABLES
 
 
 @acceso('requisitos')
 def detalle(request, pk, codigo):
-    requisito = next((r for r in REQUISITOS if r['id'] == codigo), REQUISITOS[1])
+    proyecto, requisito = _requisito(request, pk, codigo)
+    editable = _puede_editar(request, requisito)
+    codigos = list(proyecto.requisitos.values_list('codigo', flat=True))
+    i = codigos.index(requisito.codigo)
     return render(request, 'requisitos/detalle.html', {
-        'proyecto': PROYECTOS[0],
+        'proyecto': proyecto,
         'requisito': requisito,
-        'plantillas': PLANTILLAS_EARS,
-        'observaciones': [o for o in OBSERVACIONES if o['requisito'] == requisito['id']],
-        'historial': HISTORIAL[:3],
+        'sugerencia': normalizacion.sugerencia_vigente(requisito),
+        'fragmentos': requisito.fragmentos.select_related('fuente_texto'),
+        'defectos': requisito.defectos.select_related('tipo_defecto', 'regla_lexica'),
+        'criterios': requisito.criterios.all(),
+        'observaciones': requisito.observaciones.select_related('autor'),
+        'historial': requisito.actividades.select_related('usuario')[:6],
+        'plantillas': PatronEars.objects.filter(activo=True),
+        'editable': editable,
+        'form_atributos': AtributosForm(instance=requisito) if editable else None,
+        'actores': proyecto.actores.all(),
+        'modulos': proyecto.modulos.all(),
+        'anterior': codigos[i - 1] if i > 0 else None,
+        'siguiente': codigos[i + 1] if i + 1 < len(codigos) else None,
+        'tiene_marcadores': ears.tiene_marcadores(requisito.enunciado_final),
     })
+
+
+def _bloquear_si_no_editable(request, requisito):
+    if not tiene_acceso(request.user, 'editar_requisitos'):
+        raise PermissionDenied('Validar y editar requisitos')
+    if requisito.estado not in ESTADOS_EDITABLES:
+        messages.error(request, f'{requisito.codigo} está {requisito.get_estado_display().lower()} '
+                                'y no se puede modificar.')
+        return True
+    return False
+
+
+@require_POST
+def decision_ears(request, pk, codigo):
+    proyecto, requisito = _requisito(request, pk, codigo)
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    form = DecisionEarsForm(request.POST)
+    if not form.is_valid():
+        for errores in form.errors.values():
+            messages.error(request, ' '.join(errores))
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+
+    accion, patron = form.cleaned_data['accion'], form.cleaned_data['patron']
+    sugerencia = normalizacion.sugerencia_vigente(requisito)
+    if accion == 'aceptar' and sugerencia:
+        normalizacion.aceptar(requisito, request.user, sugerencia, patron)
+        messages.success(request, f'Sugerencia aceptada para {codigo}.')
+    elif accion == 'editar':
+        normalizacion.guardar_edicion(requisito, request.user, form.cleaned_data['texto'], patron)
+        messages.success(request, f'Enunciado de {codigo} guardado.')
+    elif accion == 'regenerar':
+        ejecucion = proyecto.ejecuciones.first()
+        modelo = ejecucion.modelo_lenguaje if ejecucion else ModeloLenguaje.objects.filter(activo=True).first()
+        normalizacion.generar_sugerencia(requisito, modelo, patron)
+        registrar(request.user, proyecto, 'regenerar_ears', f'Regeneró la sugerencia EARS de {codigo}', requisito)
+        messages.success(request, 'Se generó una nueva sugerencia.')
+    elif accion == 'rechazar' and sugerencia:
+        normalizacion.rechazar(requisito, request.user, sugerencia)
+        messages.info(request, 'Sugerencia rechazada. Escribe el enunciado y pulsa «Guardar edición».')
+    else:
+        messages.error(request, 'No hay una sugerencia pendiente para esa acción.')
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+
+    requisito.refresh_from_db()
+    if accion in ('aceptar', 'editar') and ears.tiene_marcadores(requisito.enunciado_final):
+        messages.warning(request, 'El enunciado tiene [marcadores] sin completar. '
+                                  'Edítalo antes de enviarlo a revisión.')
+    # "Guardar y siguiente": salta al próximo requisito sin validar
+    if accion in ('aceptar', 'editar') and request.POST.get('continuar'):
+        pendiente = proyecto.requisitos.filter(enunciado_final='', estado__in=ESTADOS_EDITABLES).first()
+        if pendiente:
+            return redirect('requisitos:detalle', pk=pk, codigo=pendiente.codigo)
+    return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+
+
+@require_POST
+def atributos(request, pk, codigo):
+    proyecto, requisito = _requisito(request, pk, codigo)
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    form = AtributosForm(request.POST, instance=requisito)
+    if form.is_valid():
+        form.save()
+        registrar(request.user, proyecto, 'editar_atributos', f'Corrigió los atributos de {codigo}', requisito)
+        messages.success(request, 'Atributos actualizados.')
+    else:
+        errores = '; '.join(e for lista in form.errors.values() for e in lista)
+        messages.error(request, f'Revisa los atributos: {errores}')
+    return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+
+
+@require_POST
+def descartar(request, pk, codigo):
+    proyecto, requisito = _requisito(request, pk, codigo)
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    normalizacion.descartar(requisito, request.user)
+    messages.success(request, f'{codigo} se descartó: su texto de origen quedó marcado como ruido.')
+    return redirect('requisitos:lista', pk=pk)
 
 
 @acceso('trazabilidad')

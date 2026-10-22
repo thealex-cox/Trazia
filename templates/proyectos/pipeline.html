@@ -15,7 +15,8 @@
       <button class="btn btn-light border"><i class="bi bi-arrow-counterclockwise me-1"></i> Reprocesar todo</button>
     </form>
     {% endif %}
-    {% if requisitos %}<a href="{% url 'requisitos:lista' proyecto.pk %}" class="btn btn-primary"><i class="bi bi-list-check me-1"></i> Ver requisitos</a>{% endif %}
+    {% if primer_pendiente %}<a href="{% url 'requisitos:detalle' proyecto.pk primer_pendiente %}" class="btn btn-primary"><i class="bi bi-person-check me-1"></i> Validar sugerencias EARS</a>
+    {% elif requisitos %}<a href="{% url 'requisitos:lista' proyecto.pk %}" class="btn btn-primary"><i class="bi bi-list-check me-1"></i> Ver requisitos</a>{% endif %}
   </div>
 </div>
 
@@ -41,7 +42,7 @@
           <label class="form-label small mt-1" for="{{ form.modelo_lenguaje.id_for_label }}">{{ form.modelo_lenguaje.label }}</label>
           {{ form.modelo_lenguaje }}
           {% for e in form.modelo_lenguaje.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
-          <button class="btn btn-primary w-100 mt-3"><i class="bi bi-play-fill me-1"></i> Ejecutar fases 1–3</button>
+          <button class="btn btn-primary w-100 mt-3"><i class="bi bi-play-fill me-1"></i> Ejecutar pipeline</button>
         </form>
         {% else %}
         <p class="small text-muted mb-2">No hay textos pendientes: todos los textos cargados ya fueron procesados.</p>
@@ -74,7 +75,7 @@
     {% if not ultima %}
     <div class="card card-body text-center text-muted py-5">
       <i class="bi bi-cpu fs-1 mb-2"></i>
-      {% if form.fields.fuentes.queryset %}Elige los textos y pulsa <strong>Ejecutar fases 1–3</strong>.
+      {% if form.fields.fuentes.queryset %}Elige los textos y pulsa <strong>Ejecutar pipeline</strong>.
       {% else %}Primero carga un texto en <a href="{% url 'proyectos:ingesta' proyecto.pk %}">Ingesta de texto</a>.{% endif %}
     </div>
     {% else %}
@@ -95,10 +96,10 @@
     </div>
 
     <div class="card">
-      <div class="card-header">Fases 1–3 · Entidades, clasificación y defectos <span class="small fw-normal text-muted">{{ requisitos|length }} requisitos</span></div>
+      <div class="card-header">Fases 1–4 · Entidades, clasificación, defectos y EARS <span class="small fw-normal text-muted">{{ requisitos|length }} requisitos</span></div>
       <div class="table-responsive">
         <table class="table table-hover align-middle">
-          <thead><tr><th>ID</th><th>Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>Estado</th></tr></thead>
+          <thead><tr><th>ID</th><th>Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>EARS</th><th></th></tr></thead>
           <tbody>
           {% for r in requisitos %}
           <tr>
@@ -114,7 +115,11 @@
               {% if total %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" data-bs-html="false" title="{% for d in r.defectos.all %}{{ d.tipo_defecto }}: «{{ d.termino }}»{% if not forloop.last %} · {% endif %}{% endfor %}">{{ total }} defecto{{ total|pluralize }}</span>
               {% else %}<span class="badge badge-soft-success">Sin defectos</span>{% endif %}
             {% endwith %}</td>
-            <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.get_estado_display }}</span></td>
+            <td class="small">{{ r.patron_ears|default:"—" }}</td>
+            <td class="text-end">
+              {% if r.enunciado_final %}<i class="bi bi-check-circle-fill text-success" data-bs-toggle="tooltip" title="Validado por el analista"></i>
+              {% else %}<a href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}" class="btn btn-sm btn-outline-primary">Validar</a>{% endif %}
+            </td>
           </tr>
           {% endfor %}
           </tbody>

@@ -5,7 +5,8 @@ guarda cada resultado intermedio en la base de datos.
     Fase 1  FragmentoOrigen (enunciados y ruido) + Actor
     Fase 2  Requisito (tipo, ISO 25010, entidades) + RequisitoFragmento
     Fase 3  Defecto (según las reglas léxicas activas)
-    Fase 4+ quedan "pendientes": requieren la validación del analista.
+    Fase 4  SugerenciaEars por requisito; queda "en curso" hasta que el analista las valide
+    Fase 5+ pendientes.
 
 La lógica de lenguaje vive en apps/nlp; aquí solo se coordina y se persiste.
 """
@@ -19,11 +20,11 @@ from django.utils import timezone
 from apps.catalogos.models import FasePipeline, ReglaLexica, SubcaracteristicaCalidad
 from apps.core.opciones import EstadoEjecucion
 from apps.nlp import analizador, clasificador, defectos
+from apps.requisitos import normalizacion
 from apps.requisitos.models import Defecto, FragmentoOrigen, Requisito, RequisitoFragmento, TipoRequisito
 
 from .models import Actor, EjecucionFase, EjecucionPipeline
 
-ULTIMA_FASE_AUTOMATICA = 3
 PREFIJOS = {TipoRequisito.FUNCIONAL: 'RF', TipoRequisito.NO_FUNCIONAL: 'RNF'}
 
 
@@ -153,7 +154,19 @@ def _ejecutar(proyecto, usuario, fuentes, modelo_lenguaje, fases, opciones):
             afectados += bool(hallazgos)
         registros[3].resumen_resultado = f'{total} defectos en {afectados} requisitos'
 
-    # Las fases 4-6 quedan pendientes: la ejecución espera al analista
+    # --- Fase 4: sugerencias EARS (la fase queda en curso hasta que el analista las valide) ---
+    inicio = time.perf_counter()
+    registros[4].iniciado_en = timezone.now()
+    for requisito, _ in requisitos:
+        normalizacion.generar_sugerencia(requisito, modelo_lenguaje)
+    registros[4].estado = EstadoEjecucion.EN_CURSO
+    registros[4].duracion_ms = round((time.perf_counter() - inicio) * 1000)
+    registros[4].resumen_resultado = f'0 de {len(requisitos)} validados por el analista'
+    registros[4].save()
+    if not requisitos:  # nada que validar
+        normalizacion.actualizar_fase4(proyecto)
+
+    # Las fases 5 y 6 quedan pendientes
     return ejecucion
 
 

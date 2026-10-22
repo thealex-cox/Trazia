@@ -1,0 +1,74 @@
+from django import forms
+
+from apps.catalogos.models import PatronEars, SubcaracteristicaCalidad
+from apps.proyectos.models import Actor, Modulo
+
+from .models import Requisito
+
+
+class DecisionEarsForm(forms.Form):
+    """Botones de la tarjeta "Normalización EARS"."""
+    ACCIONES = [('aceptar', 'Aceptar'), ('editar', 'Guardar edición'),
+                ('regenerar', 'Regenerar'), ('rechazar', 'Rechazar')]
+
+    accion = forms.ChoiceField(choices=ACCIONES)
+    patron = forms.ModelChoiceField(queryset=PatronEars.objects.filter(activo=True), required=False)
+    texto = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 3, 'class': 'form-control'}))
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get('accion') == 'editar':
+            texto = (datos.get('texto') or '').strip()
+            if len(texto) < 15:
+                self.add_error('texto', 'Escribe el enunciado completo.')
+            elif 'deberá' not in texto.lower():
+                self.add_error('texto', 'Un requisito EARS debe incluir «deberá» (p. ej. «El sistema deberá…»).')
+        return datos
+
+
+class SubcaracteristicaField(forms.ModelChoiceField):
+    def label_from_instance(self, sub):
+        return sub.nombre
+
+
+class AtributosForm(forms.ModelForm):
+    """
+    Corrección manual de lo que extrajo y clasificó el pipeline. El actor y el
+    módulo se escriben como texto: si no existen en el proyecto, se crean.
+    """
+    subcaracteristica_calidad = SubcaracteristicaField(
+        label='Característica ISO/IEC 25010', required=False,
+        queryset=SubcaracteristicaCalidad.objects.select_related('caracteristica_calidad'))
+    actor_nombre = forms.CharField(label='Actor', max_length=80, required=False)
+    modulo_nombre = forms.CharField(label='Módulo', max_length=80, required=False)
+
+    class Meta:
+        model = Requisito
+        fields = ['tipo', 'subcaracteristica_calidad', 'accion', 'objeto', 'condicion', 'prioridad']
+        labels = {'accion': 'Acción', 'objeto': 'Objeto', 'condicion': 'Condición', 'prioridad': 'Prioridad MoSCoW'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        r = self.instance
+        self.fields['actor_nombre'].initial = r.actor.nombre if r.actor else ''
+        self.fields['modulo_nombre'].initial = r.modulo.nombre if r.modulo else ''
+        # Subcaracterísticas agrupadas por característica en el <select>
+        grupos = {}
+        for sub in self.fields['subcaracteristica_calidad'].queryset:
+            grupos.setdefault(sub.caracteristica_calidad.nombre, []).append((sub.pk, sub.nombre))
+        self.fields['subcaracteristica_calidad'].choices = [('', '—')] + list(grupos.items())
+        self.fields['prioridad'].choices = [('', 'Sin asignar')] + list(self.fields['prioridad'].choices)[1:]
+        for nombre, campo in self.fields.items():
+            es_select = isinstance(campo.widget, forms.Select)
+            campo.widget.attrs['class'] = 'form-select form-select-sm' if es_select else 'form-control form-control-sm'
+
+    def save(self, commit=True):
+        requisito = super().save(commit=False)
+        proyecto = requisito.proyecto
+        actor = self.cleaned_data['actor_nombre'].strip()
+        modulo = self.cleaned_data['modulo_nombre'].strip()
+        requisito.actor = Actor.objects.get_or_create(proyecto=proyecto, nombre=actor.capitalize())[0] if actor else None
+        requisito.modulo = Modulo.objects.get_or_create(proyecto=proyecto, nombre=modulo)[0] if modulo else None
+        if commit:
+            requisito.save()
+        return requisito
