@@ -11,7 +11,7 @@
 
 <div class="row g-3">
   <div class="col-lg-8">
-    <form method="post" enctype="multipart/form-data" class="card mb-3" id="formIngesta">{% csrf_token %}
+    <form method="post" enctype="multipart/form-data" class="card mb-3" id="formIngesta" data-procesando="Guardando y validando el texto…">{% csrf_token %}
       {{ form.medio_carga }}
       <div class="card-header p-0 px-3">
         <ul class="nav nav-tabs-clean" role="tablist">

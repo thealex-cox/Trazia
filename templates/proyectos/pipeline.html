@@ -11,6 +11,7 @@
   <div class="d-flex gap-2">
     {% if puede_reprocesar %}
     <form method="post" action="{% url 'proyectos:reprocesar' proyecto.pk %}" class="m-0"
+          data-procesando="Reprocesando todos los textos… Con Claude puede tardar unos 20 segundos o más. No cierres la página."
           onsubmit="return confirm('Se borrarán los requisitos en borrador y se volverán a procesar todos los textos. ¿Continuar?')">{% csrf_token %}
       <button class="btn btn-light border"><i class="bi bi-arrow-counterclockwise me-1"></i> Reprocesar todo</button>
     </form>
@@ -32,7 +33,7 @@
       <div class="card-header">Nueva ejecución</div>
       <div class="card-body">
         {% if form.fields.fuentes.queryset %}
-        <form method="post">{% csrf_token %}
+        <form method="post" data-procesando="Procesando los textos…" data-aviso-dinamico="avisoPipeline">{% csrf_token %}
           <label class="form-label small fw-semibold">Textos pendientes de procesar</label>
           {% for opcion in form.fuentes %}
           <div class="form-check small">{{ opcion.tag }}<label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label></div>
@@ -136,4 +137,19 @@
     {% endif %}
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Aviso según el modelo elegido: Claude tarda (llamadas a la API); el simulado es inmediato
+  function avisoPipeline(form) {
+    var select = form.querySelector('select[name="modelo_lenguaje"]');
+    var nombre = select && select.selectedOptions[0] ? select.selectedOptions[0].textContent : '';
+    if (nombre.indexOf('Claude') >= 0) {
+      return 'Procesando con Claude: clasificación (fase 2) y sugerencias EARS (fase 4). ' +
+             'Suele tardar entre 15 y 40 segundos según la cantidad de texto. No cierres la página.';
+    }
+    return 'Procesando los textos…';
+  }
+</script>
 {% endblock %}

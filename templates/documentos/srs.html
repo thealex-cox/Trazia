@@ -41,7 +41,7 @@
     </div>
 
     {% if puede.generar_srs and total %}
-    <form method="post" action="{% url 'documentos:generar' proyecto.pk %}" class="card mb-3">{% csrf_token %}
+    <form method="post" action="{% url 'documentos:generar' proyecto.pk %}" class="card mb-3" data-procesando="Generando el DOCX y el PDF…">{% csrf_token %}
       <div class="card-header">Nueva versión</div>
       <div class="card-body small">
         <input type="hidden" name="plantilla" value="{{ plantilla.pk }}">
