@@ -11,65 +11,136 @@
 
 <div class="row g-3">
   <div class="col-lg-8">
-    <div class="card">
+    <form method="post" enctype="multipart/form-data" class="card mb-3" id="formIngesta">{% csrf_token %}
+      {{ form.medio_carga }}
       <div class="card-header p-0 px-3">
         <ul class="nav nav-tabs-clean" role="tablist">
-          <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabTexto"><i class="bi bi-textarea-t me-1"></i> Texto directo</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabArchivo"><i class="bi bi-file-earmark-arrow-up me-1"></i> Archivo plano</button></li>
+          <li class="nav-item"><button type="button" class="nav-link {% if form.medio_carga.value != 'archivo' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabTexto" data-medio="texto"><i class="bi bi-textarea-t me-1"></i> Texto directo</button></li>
+          <li class="nav-item"><button type="button" class="nav-link {% if form.medio_carga.value == 'archivo' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabArchivo" data-medio="archivo"><i class="bi bi-file-earmark-arrow-up me-1"></i> Archivo plano</button></li>
         </ul>
       </div>
-      <div class="card-body tab-content">
-        <div class="tab-pane fade show active" id="tabTexto">
-          <div class="row g-2 mb-3">
-            <div class="col-md-6"><label class="form-label">Tipo de fuente</label><select class="form-select"><option>Minuta de reunión</option><option>Transcripción de entrevista</option><option>Notas del analista</option><option>Correo / mensaje</option></select></div>
-            <div class="col-md-6"><label class="form-label">Fecha de la fuente</label><input type="date" class="form-control" value="2026-09-28"></div>
-          </div>
-          <label class="form-label">Contenido</label>
-          <textarea class="form-control mb-2" rows="11">{{ texto }}</textarea>
-          <div class="d-flex justify-content-between small text-muted"><span>Idioma detectado: <strong>Español</strong></span><span>812 caracteres · 132 palabras</span></div>
+      <div class="card-body">
+        {% if form.non_field_errors %}<div class="alert alert-danger small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="row g-2">
+          <div class="col-md-6">{% include 'partials/campo.html' with campo=form.tipo_fuente %}</div>
+          <div class="col-md-6">{% include 'partials/campo.html' with campo=form.fecha_fuente %}</div>
         </div>
-        <div class="tab-pane fade" id="tabArchivo">
-          <label class="dropzone d-block">
-            <i class="bi bi-cloud-arrow-up"></i>
-            <div class="fw-semibold text-body mt-2">Arrastra tus archivos aquí o haz clic para seleccionarlos</div>
-            <div class="small">Formatos admitidos: .txt, .md · Máximo 5 MB</div>
-            <input type="file" class="d-none" accept=".txt,.md" multiple>
-          </label>
-          <ul class="list-group mt-3 small">
-            <li class="list-group-item d-flex justify-content-between align-items-center"><span><i class="bi bi-file-earmark-text text-primary me-1"></i> minuta_reunion_28-09.txt</span><span class="badge badge-soft-success">Listo</span></li>
-            <li class="list-group-item d-flex justify-content-between align-items-center"><span><i class="bi bi-file-earmark-text text-primary me-1"></i> entrevista_recepcion.txt</span><span class="badge badge-soft-success">Listo</span></li>
-          </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade {% if form.medio_carga.value != 'archivo' %}show active{% endif %}" id="tabTexto">
+            <label class="form-label" for="{{ form.contenido.id_for_label }}">Contenido</label>
+            {{ form.contenido }}
+            {% for e in form.contenido.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            <div class="d-flex justify-content-end small text-muted mt-2"><span id="contador">0 caracteres · 0 palabras</span></div>
+          </div>
+          <div class="tab-pane fade {% if form.medio_carga.value == 'archivo' %}show active{% endif %}" id="tabArchivo">
+            <label class="dropzone d-block" id="dropzone">
+              <i class="bi bi-cloud-arrow-up"></i>
+              <div class="fw-semibold text-body mt-2">Arrastra tus archivos aquí o haz clic para seleccionarlos</div>
+              <div class="small">Formatos admitidos: .txt, .md · Máximo 5 MB por archivo</div>
+              {{ form.archivos }}
+            </label>
+            {% for e in form.archivos.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            <ul class="list-group mt-3 small" id="listaArchivos"></ul>
+          </div>
         </div>
       </div>
       <div class="card-footer bg-white d-flex justify-content-end gap-2 py-3">
-        <button class="btn btn-light border">Guardar borrador</button>
-        <a href="{% url 'proyectos:pipeline' proyecto.id %}" class="btn btn-primary"><i class="bi bi-play-fill me-1"></i> Ejecutar pipeline</a>
+        <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar texto</button>
       </div>
+    </form>
+
+    <div class="card">
+      <div class="card-header">Textos cargados en el proyecto
+        {% if fuentes and puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-play-fill me-1"></i> Ir al pipeline</a>{% endif %}
+      </div>
+      {% if fuentes %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead><tr><th>Fuente</th><th>Tipo</th><th>Fecha</th><th>Tamaño</th><th>Cargado por</th><th></th></tr></thead>
+          <tbody>
+          {% for f in fuentes %}
+          <tr>
+            <td><a href="{% url 'proyectos:ver_fuente' proyecto.pk f.pk %}"><i class="bi {% if f.medio_carga == 'archivo' %}bi-file-earmark-text{% else %}bi-chat-left-text{% endif %} me-1"></i>{{ f }}</a>
+              {% if f.usos %}<span class="badge badge-soft-success ms-1">Procesada</span>{% endif %}</td>
+            <td class="small">{{ f.tipo_fuente }}</td>
+            <td class="small">{{ f.fecha_fuente|date:"d/m/Y"|default:"—" }}</td>
+            <td class="small">{{ f.tamano_bytes|filesizeformat }}</td>
+            <td class="small">{{ f.cargado_por.get_full_name|default:f.cargado_por.username }}<div class="text-muted">{{ f.creado_en|date:"d/m/Y H:i" }}</div></td>
+            <td class="text-end">
+              {% if not f.usos %}
+              <form method="post" action="{% url 'proyectos:eliminar_fuente' proyecto.pk f.pk %}" class="m-0" onsubmit="return confirm('¿Eliminar este texto? Esta acción no se puede deshacer.')">{% csrf_token %}
+                <button class="btn btn-sm btn-light border" title="Eliminar"><i class="bi bi-trash"></i></button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body small text-muted">Todavía no hay textos. Pega uno arriba o sube un archivo.</div>
+      {% endif %}
     </div>
   </div>
 
   <div class="col-lg-4">
-    <div class="card mb-3">
-      <div class="card-header">Opciones de preprocesamiento</div>
-      <div class="card-body">
-        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" checked id="o1"><label class="form-check-label" for="o1">Filtrar ruido conversacional</label></div>
-        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" checked id="o2"><label class="form-check-label" for="o2">Segmentar por oraciones</label></div>
-        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" checked id="o3"><label class="form-check-label" for="o3">Detectar actores del dominio</label></div>
-        <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="o4"><label class="form-check-label" for="o4">Ejecutar fases 1–6 sin pausas</label></div>
-        <label class="form-label small">Modelo de lenguaje</label>
-        <select class="form-select form-select-sm"><option>Claude (Anthropic)</option><option>GPT (OpenAI)</option></select>
-      </div>
-    </div>
-    <div class="card bg-primary-soft border-0">
+    <div class="card bg-primary-soft border-0 mb-3">
       <div class="card-body small">
         <strong class="d-block mb-2"><i class="bi bi-lightbulb me-1"></i> Recomendaciones</strong>
         <ul class="mb-0 ps-3">
           <li>El texto debe estar en español.</li>
           <li>No se procesa audio: carga la transcripción.</li>
-          <li>Cada fase guarda su resultado para que puedas revisarlo antes de continuar.</li>
+          <li>Puedes cargar varios textos; luego eliges cuáles procesar en el pipeline.</li>
+          <li>Un texto ya procesado no se puede eliminar, para conservar la trazabilidad.</li>
         </ul>
       </div>
     </div>
+    <div class="card">
+      <div class="card-header">Modelo de lenguaje disponible</div>
+      <ul class="list-group list-group-flush small">
+        {% for m in modelos %}<li class="list-group-item"><i class="bi bi-cpu me-1"></i> {{ m.nombre }} <span class="text-muted">· {{ m.proveedor }}</span></li>
+        {% empty %}<li class="list-group-item text-muted">No hay modelos activos. Actívalos en Catálogos.</li>{% endfor %}
+      </ul>
+    </div>
   </div>
 </div>
+
+<script>
+(function () {
+  var form = document.getElementById('formIngesta');
+  var medio = form.querySelector('input[name="medio_carga"]');
+  // La pestaña activa define si se envía el texto o los archivos
+  form.querySelectorAll('[data-medio]').forEach(function (tab) {
+    tab.addEventListener('shown.bs.tab', function () { medio.value = tab.dataset.medio; });
+  });
+
+  var area = form.querySelector('textarea[name="contenido"]');
+  var contador = document.getElementById('contador');
+  function contar() {
+    var t = area.value.trim();
+    contador.textContent = t.length + ' caracteres · ' + (t ? t.split(/\s+/).length : 0) + ' palabras';
+  }
+  area.addEventListener('input', contar); contar();
+
+  var input = form.querySelector('input[name="archivos"]');
+  var lista = document.getElementById('listaArchivos');
+  var zona = document.getElementById('dropzone');
+  function mostrar() {
+    lista.innerHTML = '';
+    Array.from(input.files).forEach(function (f) {
+      var li = document.createElement('li');
+      li.className = 'list-group-item d-flex justify-content-between align-items-center';
+      li.innerHTML = '<span><i class="bi bi-file-earmark-text text-primary me-1"></i></span><span class="text-muted"></span>';
+      li.firstChild.appendChild(document.createTextNode(f.name));
+      li.lastChild.textContent = (f.size / 1024).toFixed(1) + ' KB';
+      lista.appendChild(li);
+    });
+  }
+  input.addEventListener('change', mostrar);
+  ['dragover', 'dragenter'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('border-primary'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { zona.addEventListener(ev, function () { zona.classList.remove('border-primary'); }); });
+  zona.addEventListener('drop', function (e) { e.preventDefault(); input.files = e.dataTransfer.files; mostrar(); });
+})();
+</script>
 {% endblock %}

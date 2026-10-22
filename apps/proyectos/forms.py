@@ -1,10 +1,15 @@
+from pathlib import Path
+
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.db import transaction
 
+from apps.catalogos.models import TipoFuente
 from apps.cuentas.roles import ANALISTA, REVISOR
 
-from .models import Cliente, Proyecto, ProyectoMiembro, RolMiembro
+from . import texto as utilidades_texto
+from .models import Cliente, FuenteTexto, MedioCarga, Proyecto, ProyectoMiembro, RolMiembro
 
 
 def usuarios_con_rol(rol):
@@ -95,3 +100,113 @@ class MiembroForm(forms.Form):
         return ProyectoMiembro.objects.create(
             proyecto=self.proyecto, usuario=usuario,
             rol_en_proyecto=RolMiembro.ANALISTA if es_analista else RolMiembro.REVISOR)
+
+
+# --- Ingesta de texto (Parte 3) ---
+
+EXTENSIONES_PERMITIDAS = ('.txt', '.md')
+TAMANO_MAXIMO = 5 * 1024 * 1024  # 5 MB por archivo
+
+
+class VariosArchivosInput(forms.ClearableFileInput):
+    """Permite seleccionar varios archivos en un mismo campo."""
+    allow_multiple_selected = True
+
+
+class VariosArchivosField(forms.FileField):
+    widget = VariosArchivosInput
+
+    def clean(self, data, initial=None):
+        if not data:
+            return []
+        lista = data if isinstance(data, (list, tuple)) else [data]
+        return [super(VariosArchivosField, self).clean(a, initial) for a in lista]
+
+
+class IngestaForm(forms.Form):
+    """
+    Carga de texto no estructurado. La pestaña elegida llega en `medio_carga`:
+      - 'texto':   se usa el campo `contenido`.
+      - 'archivo': se usan los archivos de `archivos` (cada uno será una fuente).
+    """
+    medio_carga = forms.ChoiceField(choices=MedioCarga.choices, widget=forms.HiddenInput,
+                                    initial=MedioCarga.TEXTO)
+    tipo_fuente = forms.ModelChoiceField(label='Tipo de fuente', queryset=TipoFuente.objects.none(),
+                                         empty_label=None)
+    fecha_fuente = forms.DateField(label='Fecha de la fuente', required=False,
+                                   widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
+    contenido = forms.CharField(label='Contenido', required=False, strip=False,
+                                widget=forms.Textarea(attrs={'rows': 11, 'placeholder':
+                                    'Pega aquí la minuta, la transcripción o tus notas...'}))
+    archivos = VariosArchivosField(label='Archivos', required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['tipo_fuente'].queryset = TipoFuente.objects.filter(activo=True)
+        self.fields['tipo_fuente'].widget.attrs['class'] = 'form-select'
+        self.fields['fecha_fuente'].widget.attrs['class'] = 'form-control'
+        self.fields['contenido'].widget.attrs['class'] = 'form-control'
+        self.fields['archivos'].widget.attrs.update({'accept': ','.join(EXTENSIONES_PERMITIDAS), 'class': 'd-none'})
+
+    def _validar_texto(self, contenido, nombre='El texto'):
+        """Devuelve (texto limpio, idioma) o lanza ValidationError."""
+        limpio = utilidades_texto.limpiar(contenido)
+        if len(limpio) < utilidades_texto.MIN_CARACTERES:
+            raise forms.ValidationError(
+                f'{nombre} está vacío o es demasiado corto (mínimo {utilidades_texto.MIN_CARACTERES} caracteres).')
+        idioma = utilidades_texto.detectar_idioma(limpio)
+        if idioma and idioma != 'es':
+            raise forms.ValidationError(f'{nombre} no parece estar en español. La plataforma solo procesa textos en español.')
+        return limpio, idioma or 'es'
+
+    def clean(self):
+        datos = super().clean()
+        medio = datos.get('medio_carga')
+        self.fuentes = []  # lista de dicts listos para crear FuenteTexto
+        if medio == MedioCarga.TEXTO:
+            try:
+                limpio, idioma = self._validar_texto(datos.get('contenido') or '')
+            except forms.ValidationError as error:
+                self.add_error('contenido', error)
+                return datos
+            self.fuentes.append({'contenido': limpio, 'idioma': idioma, 'nombre_archivo': '', 'archivo': None})
+        elif medio == MedioCarga.ARCHIVO:
+            archivos = datos.get('archivos') or []
+            if not archivos:
+                self.add_error('archivos', 'Selecciona al menos un archivo.')
+            for archivo in archivos:
+                if Path(archivo.name).suffix.lower() not in EXTENSIONES_PERMITIDAS:
+                    self.add_error('archivos', f'{archivo.name}: formato no admitido (solo .txt o .md).')
+                    continue
+                if archivo.size > TAMANO_MAXIMO:
+                    self.add_error('archivos', f'{archivo.name}: supera el máximo de 5 MB.')
+                    continue
+                bruto = archivo.read()
+                try:
+                    limpio, idioma = self._validar_texto(utilidades_texto.decodificar(bruto), archivo.name)
+                except forms.ValidationError as error:
+                    self.add_error('archivos', error)
+                    continue
+                self.fuentes.append({'contenido': limpio, 'idioma': idioma,
+                                     'nombre_archivo': archivo.name[:150], 'archivo': (archivo.name, bruto)})
+        return datos
+
+    @transaction.atomic
+    def save(self, proyecto, usuario):
+        creadas = []
+        for datos in self.fuentes:
+            fuente = FuenteTexto(
+                proyecto=proyecto, cargado_por=usuario,
+                tipo_fuente=self.cleaned_data['tipo_fuente'],
+                fecha_fuente=self.cleaned_data.get('fecha_fuente'),
+                medio_carga=self.cleaned_data['medio_carga'],
+                nombre_archivo=datos['nombre_archivo'],
+                contenido=datos['contenido'], idioma=datos['idioma'],
+                tamano_bytes=len(datos['contenido'].encode('utf-8')),
+            )
+            if datos['archivo']:
+                nombre, bruto = datos['archivo']
+                fuente.archivo.save(nombre, ContentFile(bruto), save=False)  # copia original en media/fuentes/
+            fuente.save()
+            creadas.append(fuente)
+        return creadas

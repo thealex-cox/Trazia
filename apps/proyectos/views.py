@@ -1,19 +1,24 @@
+from pathlib import Path
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from apps.catalogos.models import ModeloLenguaje
 from apps.core.actividad import registrar
 from apps.core.datos_demo import FASES_PIPELINE, REQUISITOS, TEXTO_ORIGEN
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import ANALISTA, acceso
 from apps.revision.models import EstadoObservacion, Observacion
 
-from .forms import MiembroForm, ProyectoForm, usuarios_con_rol
+from .forms import IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
 from .models import ProyectoMiembro, RolMiembro
 from .permisos import obtener_proyecto, proyectos_visibles, puede_gestionar
 from .servicios import avance_pipeline, con_resumen
+from .texto import estadisticas
 
 
 @acceso('proyectos')
@@ -132,13 +137,71 @@ def quitar_miembro(request, pk, miembro_pk):
     return redirect('proyectos:detalle', pk=pk)
 
 
-# --- Pantallas que se completan en las partes 3 y 4 (aún con datos de demostración) ---
+# --- Ingesta de texto (Parte 3) ---
 
 @acceso('ingesta')
 def ingesta(request, pk):
     proyecto = obtener_proyecto(request, pk)
-    return render(request, 'proyectos/ingesta.html', {'proyecto': proyecto, 'texto': TEXTO_ORIGEN})
+    if request.method == 'POST':
+        form = IngestaForm(request.POST, request.FILES)
+        if form.is_valid():
+            fuentes = form.save(proyecto, request.user)
+            for fuente in fuentes:
+                registrar(request.user, proyecto, 'cargar_fuente', f'Cargó {fuente}')
+            if len(fuentes) == 1:
+                messages.success(request, f'Se guardó «{fuentes[0]}».')
+            else:
+                messages.success(request, f'Se guardaron {len(fuentes)} archivos.')
+            return redirect('proyectos:ingesta', pk=pk)
+    else:
+        form = IngestaForm()
+    return render(request, 'proyectos/ingesta.html', {
+        'proyecto': proyecto,
+        'form': form,
+        'fuentes': proyecto.fuentes.select_related('tipo_fuente', 'cargado_por').annotate(
+            usos=Count('ejecuciones')),
+        'modelos': ModeloLenguaje.objects.filter(activo=True),
+    })
 
+
+@acceso('proyectos')
+def ver_fuente(request, pk, fuente_pk):
+    proyecto = obtener_proyecto(request, pk)
+    fuente = get_object_or_404(proyecto.fuentes.select_related('tipo_fuente', 'cargado_por'), pk=fuente_pk)
+    return render(request, 'proyectos/fuente.html', {
+        'proyecto': proyecto, 'fuente': fuente, 'stats': estadisticas(fuente.contenido)})
+
+
+@acceso('proyectos')
+def descargar_fuente(request, pk, fuente_pk):
+    """Entrega el archivo original solo a quien puede ver el proyecto (no se expone /media/)."""
+    proyecto = obtener_proyecto(request, pk)
+    fuente = get_object_or_404(proyecto.fuentes, pk=fuente_pk)
+    if not fuente.archivo:
+        raise Http404('La fuente no tiene archivo original.')
+    return FileResponse(fuente.archivo.open('rb'), as_attachment=True,
+                        filename=fuente.nombre_archivo or Path(fuente.archivo.name).name)
+
+
+@acceso('ingesta')
+@require_POST
+def eliminar_fuente(request, pk, fuente_pk):
+    proyecto = obtener_proyecto(request, pk)
+    fuente = get_object_or_404(proyecto.fuentes, pk=fuente_pk)
+    if fuente.ejecuciones.exists():
+        # Borrarla eliminaría en cascada los fragmentos y rompería la trazabilidad
+        messages.error(request, f'«{fuente}» ya fue procesada por el pipeline y no se puede eliminar.')
+        return redirect('proyectos:ingesta', pk=pk)
+    nombre = str(fuente)
+    if fuente.archivo:
+        fuente.archivo.delete(save=False)
+    fuente.delete()
+    registrar(request.user, proyecto, 'eliminar_fuente', f'Eliminó {nombre}')
+    messages.success(request, f'Se eliminó «{nombre}».')
+    return redirect('proyectos:ingesta', pk=pk)
+
+
+# --- Pantalla que se completa en la Parte 4 (aún con datos de demostración) ---
 
 @acceso('pipeline')
 def pipeline(request, pk):

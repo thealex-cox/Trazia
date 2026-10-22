@@ -87,7 +87,7 @@
       <div class="card-header">Textos de origen</div>
       <ul class="list-group list-group-flush small">
         {% for f in fuentes %}
-        <li class="list-group-item d-flex justify-content-between"><span><i class="bi {% if f.medio_carga == 'archivo' %}bi-file-earmark-text{% else %}bi-chat-left-text{% endif %} text-primary me-1"></i> {{ f }}</span><span class="text-muted">{{ f.tamano_bytes|filesizeformat }}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><a href="{% url 'proyectos:ver_fuente' proyecto.pk f.pk %}"><i class="bi {% if f.medio_carga == 'archivo' %}bi-file-earmark-text{% else %}bi-chat-left-text{% endif %} text-primary me-1"></i> {{ f }}</a><span class="text-muted">{{ f.tamano_bytes|filesizeformat }}</span></li>
         {% empty %}
         <li class="list-group-item text-muted">Aún no se ha cargado ningún texto.</li>
         {% endfor %}
