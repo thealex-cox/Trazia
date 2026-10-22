@@ -1,15 +1,17 @@
 from django.shortcuts import render
 
 from apps.cuentas.roles import ACCESOS, ROLES, acceso, rol_de
+from apps.proyectos.permisos import proyectos_visibles
+from apps.proyectos.servicios import con_resumen
 
-from .datos_demo import HISTORIAL, METRICAS, PROYECTOS
+from .datos_demo import HISTORIAL, METRICAS
 
 
 @acceso('dashboard')
 def dashboard(request):
     return render(request, 'core/dashboard.html', {
         'metricas': METRICAS,
-        'proyectos': PROYECTOS,
+        'proyectos': con_resumen(proyectos_visibles(request.user).order_by('-actualizado_en'), limite=5),
         'historial': HISTORIAL,
     })
 

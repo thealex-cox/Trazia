@@ -1,11 +1,19 @@
 from django import template
 
-from apps.core.datos_demo import ESTADOS
-
 register = template.Library()
 
-PRIORIDADES = {'Must': 'danger', 'Should': 'warning', 'Could': 'info', "Won't": 'secondary'}
-SEVERIDADES = {'Alta': 'danger', 'Media': 'warning', 'Baja': 'secondary'}
+# Se aceptan tanto el valor guardado en la BD ('en_revision') como la etiqueta ('En revisión')
+ESTADOS = {
+    'borrador': 'secondary', 'Borrador': 'secondary',
+    'en_revision': 'info', 'En revisión': 'info',
+    'observado': 'warning', 'Observado': 'warning',
+    'aprobado': 'success', 'Aprobado': 'success',
+    'completada': 'success', 'en_curso': 'primary', 'pendiente': 'secondary', 'fallida': 'danger',
+}
+PRIORIDADES = {'Must': 'danger', 'Should': 'warning', 'Could': 'info', "Won't": 'secondary',
+               'must': 'danger', 'should': 'warning', 'could': 'info', 'wont': 'secondary'}
+SEVERIDADES = {'Alta': 'danger', 'Media': 'warning', 'Baja': 'secondary',
+               'alta': 'danger', 'media': 'warning', 'baja': 'secondary'}
 
 
 @register.filter
@@ -26,3 +34,15 @@ def color_severidad(severidad):
 @register.filter
 def porcentaje(parte, total):
     return round(parte * 100 / total) if total else 0
+
+
+@register.filter
+def iniciales(usuario):
+    """Iniciales para el avatar: 'Daniela Torres' -> 'DT'."""
+    nombre = usuario.get_full_name() or usuario.get_username()
+    return ''.join(p[0] for p in nombre.split()[:2]).upper()
+
+
+@register.filter
+def nombre_usuario(usuario):
+    return usuario.get_full_name() or usuario.get_username()

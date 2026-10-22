@@ -5,28 +5,28 @@
 <div class="page-header">
   <div>
     {% include 'proyectos/_cabecera.html' %}
-    <h1>{{ proyecto.nombre }} <span class="badge badge-soft-{{ proyecto.estado|color_estado }} fs-6 align-middle">{{ proyecto.estado }}</span></h1>
-    <p>{{ proyecto.codigo }} · {{ proyecto.cliente }} · {{ proyecto.descripcion }}</p>
+    <h1>{{ proyecto.nombre }} <span class="badge badge-soft-{{ proyecto.estado|color_estado }} fs-6 align-middle">{{ proyecto.get_estado_display }}</span></h1>
+    <p>{{ proyecto.codigo }} · {{ proyecto.cliente }}{% if proyecto.descripcion %} · {{ proyecto.descripcion }}{% endif %}</p>
   </div>
   <div class="d-flex gap-2 flex-wrap">
-    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto.id %}" class="btn btn-light border"><i class="bi bi-cloud-upload me-1"></i> Cargar texto</a>{% endif %}
-    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.id %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>{% endif %}
-    {% if puede.srs %}<a href="{% url 'documentos:srs' proyecto.id %}" class="btn btn-primary"><i class="bi bi-file-earmark-text me-1"></i> Documento SRS</a>{% endif %}
-    {% if puede.usuarios %}<button class="btn btn-primary"><i class="bi bi-person-plus me-1"></i> Asignar equipo</button>{% endif %}
+    {% if puede_gestionar %}<button class="btn btn-light border" data-bs-toggle="modal" data-bs-target="#modalEditar"><i class="bi bi-pencil me-1"></i> Editar</button>{% endif %}
+    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cloud-upload me-1"></i> Cargar texto</a>{% endif %}
+    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>{% endif %}
+    {% if puede.srs %}<a href="{% url 'documentos:srs' proyecto.pk %}" class="btn btn-primary"><i class="bi bi-file-earmark-text me-1"></i> Documento SRS</a>{% endif %}
   </div>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Requisitos</div><div class="stat-value">{{ proyecto.requisitos }}</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Aprobados</div><div class="stat-value text-success">{{ proyecto.aprobados }}</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Observaciones abiertas</div><div class="stat-value text-warning">2</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Textos de origen</div><div class="stat-value">3</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Requisitos</div><div class="stat-value">{{ resumen.total_requisitos }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Aprobados</div><div class="stat-value text-success">{{ resumen.aprobados }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Observaciones abiertas</div><div class="stat-value text-warning">{{ observaciones_abiertas }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Textos de origen</div><div class="stat-value">{{ fuentes|length }}</div></div></div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="card mb-3">
-      <div class="card-header">Avance del pipeline <a href="{% url 'proyectos:pipeline' proyecto.id %}" class="small fw-normal">Ver detalle</a></div>
+      <div class="card-header">Avance del pipeline {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="small fw-normal">Ver detalle</a>{% endif %}</div>
       <div class="card-body">
         <div class="row g-2 text-center">
           {% for f in fases %}
@@ -34,49 +34,101 @@
             <div class="step {{ f.estado }} p-0 d-block"><div class="step-icon mx-auto mb-2"><i class="bi {{ f.icono }}"></i></div></div>
             <div class="small fw-medium lh-sm">{{ f.nombre }}</div>
           </div>
+          {% empty %}
+          <div class="col-12 small text-muted">No hay fases en el catálogo. Ejecuta <code>python manage.py cargar_catalogos</code>.</div>
           {% endfor %}
         </div>
       </div>
     </div>
     <div class="card">
-      <div class="card-header">Requisitos recientes <a href="{% url 'requisitos:lista' proyecto.id %}" class="small fw-normal">Ver los {{ proyecto.requisitos }}</a></div>
+      <div class="card-header">Requisitos recientes {% if resumen.total_requisitos %}<a href="{% url 'requisitos:lista' proyecto.pk %}" class="small fw-normal">Ver los {{ resumen.total_requisitos }}</a>{% endif %}</div>
+      {% if requisitos %}
       <div class="table-responsive">
         <table class="table table-hover">
           <thead><tr><th>ID</th><th>Enunciado</th><th>Prioridad</th><th>Estado</th></tr></thead>
           <tbody>
           {% for r in requisitos %}
           <tr>
-            <td><a class="req-id" href="{% url 'requisitos:detalle' proyecto.id r.id %}">{{ r.id }}</a></td>
-            <td class="small">{{ r.ears|truncatechars:90 }}</td>
-            <td><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.prioridad }}</span></td>
-            <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.estado }}</span></td>
+            <td><a class="req-id" href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}">{{ r.codigo }}</a></td>
+            <td class="small">{{ r.enunciado_final|default:"(sin normalizar)"|truncatechars:90 }}</td>
+            <td>{% if r.prioridad %}<span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.get_prioridad_display }}</span>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
+            <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.get_estado_display }}</span></td>
           </tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
+      {% else %}
+      <div class="card-body small text-muted">Todavía no hay requisitos. Se generan al cargar un texto y ejecutar el pipeline.</div>
+      {% endif %}
     </div>
   </div>
+
   <div class="col-lg-4">
     <div class="card mb-3">
-      <div class="card-header">Equipo</div>
-      <div class="card-body d-flex flex-column gap-3">
-        <div class="d-flex gap-2 align-items-center"><span class="avatar">DT</span><div><strong class="d-block">{{ proyecto.analista }}</strong><small class="text-muted">Analista de requisitos</small></div></div>
-        <div class="d-flex gap-2 align-items-center"><span class="avatar">ML</span><div><strong class="d-block">{{ proyecto.revisor }}</strong><small class="text-muted">Revisor / Interesado</small></div></div>
-      </div>
+      <div class="card-header">Equipo {% if puede_gestionar and form_miembro.fields.usuario.queryset.exists %}<button class="btn btn-sm btn-link p-0" data-bs-toggle="modal" data-bs-target="#modalMiembro"><i class="bi bi-person-plus"></i> Agregar</button>{% endif %}</div>
+      <ul class="list-group list-group-flush">
+        {% for m in equipo %}
+        <li class="list-group-item d-flex gap-2 align-items-center">
+          <span class="avatar">{{ m.usuario|iniciales }}</span>
+          <div class="flex-grow-1"><strong class="d-block">{{ m.usuario|nombre_usuario }}</strong><small class="text-muted">{{ m.get_rol_en_proyecto_display }}</small></div>
+          {% if puede_gestionar %}
+          <form method="post" action="{% url 'proyectos:quitar_miembro' proyecto.pk m.pk %}" class="m-0">{% csrf_token %}
+            <button class="btn btn-sm btn-light border" title="Quitar del equipo"><i class="bi bi-x-lg"></i></button>
+          </form>
+          {% endif %}
+        </li>
+        {% empty %}
+        <li class="list-group-item small text-muted">Sin miembros asignados.</li>
+        {% endfor %}
+      </ul>
     </div>
     <div class="card mb-3">
       <div class="card-header">Textos de origen</div>
       <ul class="list-group list-group-flush small">
-        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-file-earmark-text text-primary me-1"></i> minuta_reunion_28-09.txt</span><span class="text-muted">2.1 KB</span></li>
-        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-file-earmark-text text-primary me-1"></i> entrevista_recepcion.txt</span><span class="text-muted">3.4 KB</span></li>
-        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-chat-left-text text-primary me-1"></i> Texto directo (notas)</span><span class="text-muted">0.6 KB</span></li>
+        {% for f in fuentes %}
+        <li class="list-group-item d-flex justify-content-between"><span><i class="bi {% if f.medio_carga == 'archivo' %}bi-file-earmark-text{% else %}bi-chat-left-text{% endif %} text-primary me-1"></i> {{ f }}</span><span class="text-muted">{{ f.tamano_bytes|filesizeformat }}</span></li>
+        {% empty %}
+        <li class="list-group-item text-muted">Aún no se ha cargado ningún texto.</li>
+        {% endfor %}
       </ul>
     </div>
     <div class="card">
       <div class="card-header">Historial de cambios</div>
-      <div class="card-body"><ul class="timeline">{% for h in historial %}<li><strong>{{ h.usuario }}</strong> · {{ h.accion }}<div class="text-muted small">{{ h.fecha }}</div></li>{% endfor %}</ul></div>
+      <div class="card-body">
+        {% if historial %}
+        <ul class="timeline">{% for h in historial %}<li><strong>{{ h.usuario|nombre_usuario }}</strong> · {{ h.descripcion }}<div class="text-muted small">{{ h.creado_en|date:"d/m/Y H:i" }}</div></li>{% endfor %}</ul>
+        {% else %}<span class="small text-muted">Sin actividad registrada.</span>{% endif %}
+      </div>
     </div>
   </div>
 </div>
+
+{% if puede_gestionar %}
+<div class="modal fade" id="modalEditar" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'proyectos:editar' proyecto.pk %}" class="modal-content">{% csrf_token %}
+      <div class="modal-header"><h5 class="modal-title">Editar proyecto</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        {% include 'partials/campo.html' with campo=form_editar.nombre %}
+        {% include 'partials/campo.html' with campo=form_editar.cliente_nombre %}
+        {% include 'partials/campo.html' with campo=form_editar.descripcion %}
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>
+    </form>
+  </div>
+</div>
+<div class="modal fade" id="modalMiembro" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'proyectos:agregar_miembro' proyecto.pk %}" class="modal-content">{% csrf_token %}
+      <div class="modal-header"><h5 class="modal-title">Agregar al equipo</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        {% include 'partials/campo.html' with campo=form_miembro.usuario %}
+        <div class="form-text">El rol en el proyecto (analista o revisor) se toma del rol del usuario en la plataforma.</div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Agregar</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

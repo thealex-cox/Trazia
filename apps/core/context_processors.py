@@ -18,4 +18,14 @@ def plataforma(request):
             'rol': rol or 'Sin rol asignado',
         }
         contexto['puede'] = {modulo: rol in roles for modulo, (_, roles) in ACCESOS.items()}
+        contexto['proyecto_actual'] = _proyecto_actual(request)
     return contexto
+
+
+def _proyecto_actual(request):
+    """Último proyecto abierto en la sesión (lo guarda permisos.obtener_proyecto). Alimenta el menú lateral."""
+    pk = request.session.get('proyecto_actual')
+    if not pk:
+        return None
+    from apps.proyectos.permisos import proyectos_visibles  # import local: evita ciclo al cargar apps
+    return proyectos_visibles(request.user).filter(pk=pk).first()

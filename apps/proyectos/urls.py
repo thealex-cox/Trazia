@@ -6,7 +6,11 @@ app_name = 'proyectos'
 
 urlpatterns = [
     path('', views.lista, name='lista'),
+    path('nuevo/', views.crear, name='crear'),
     path('<int:pk>/', views.detalle, name='detalle'),
+    path('<int:pk>/editar/', views.editar, name='editar'),
+    path('<int:pk>/equipo/agregar/', views.agregar_miembro, name='agregar_miembro'),
+    path('<int:pk>/equipo/<int:miembro_pk>/quitar/', views.quitar_miembro, name='quitar_miembro'),
     path('<int:pk>/ingesta/', views.ingesta, name='ingesta'),
     path('<int:pk>/pipeline/', views.pipeline, name='pipeline'),
 ]

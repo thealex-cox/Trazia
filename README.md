@@ -16,6 +16,12 @@ python manage.py runserver 127.0.0.1:8080
 
 Configuración de la base de datos en `.env` (copiar de `.env.example`).
 
+Pruebas automáticas (crean una BD temporal y la borran al terminar):
+
+```powershell
+python manage.py test apps
+```
+
 ## Cuentas y roles
 
 Los roles son grupos de Django. Para crear (o restablecer) los grupos y las cuentas de demostración:

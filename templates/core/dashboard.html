@@ -9,7 +9,7 @@
   </div>
   <div class="d-flex gap-2">
     <a href="{% url 'proyectos:lista' %}" class="btn btn-light border"><i class="bi bi-folder2-open me-1"></i> Ver proyectos</a>
-    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' 1 %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nueva ingesta</a>{% endif %}
+    {% if puede.gestion_proyectos %}<a href="{% url 'proyectos:lista' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nuevo proyecto</a>{% endif %}
     {% if puede.revision %}<a href="{% url 'revision:bandeja' %}" class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i> Ir a revisión</a>{% endif %}
     {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="btn btn-primary"><i class="bi bi-people me-1"></i> Gestionar usuarios</a>{% endif %}
   </div>
@@ -59,14 +59,16 @@
           <tbody>
           {% for p in proyectos %}
             <tr>
-              <td><a href="{% url 'proyectos:detalle' p.id %}" class="fw-semibold text-body">{{ p.nombre }}</a><div class="small text-muted">{{ p.cliente }}</div></td>
+              <td><a href="{% url 'proyectos:detalle' p.pk %}" class="fw-semibold text-body">{{ p.nombre }}</a><div class="small text-muted">{{ p.cliente }}</div></td>
               <td style="min-width:150px">
-                <div class="pipeline-mini">{% for i in "123456" %}<span class="{% if forloop.counter < p.fase %}done{% elif forloop.counter == p.fase %}current{% endif %}"></span>{% endfor %}</div>
-                <small class="text-muted">Fase {{ p.fase }} de 6</small>
+                <div class="pipeline-mini">{% for i in "123456" %}<span class="{% if forloop.counter <= p.fase %}done{% endif %}"></span>{% endfor %}</div>
+                <small class="text-muted">{% if p.fase %}{{ p.fase }} de 6 fases{% else %}Sin ejecutar{% endif %}</small>
               </td>
-              <td>{{ p.aprobados }}/{{ p.requisitos }}</td>
-              <td><span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.estado }}</span></td>
+              <td>{{ p.aprobados }}/{{ p.total_requisitos }}</td>
+              <td><span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.get_estado_display }}</span></td>
             </tr>
+          {% empty %}
+            <tr><td colspan="4" class="text-center text-muted small py-4">No tienes proyectos todavía.</td></tr>
           {% endfor %}
           </tbody>
         </table>

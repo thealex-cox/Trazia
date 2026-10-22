@@ -21,6 +21,7 @@ TODOS = ROLES
 ACCESOS = {
     'dashboard': ('Panel de métricas', TODOS),
     'proyectos': ('Proyectos', TODOS),
+    'gestion_proyectos': ('Crear proyectos y asignar equipo', [ADMINISTRADOR, ANALISTA]),
     'ayuda': ('Ayuda: roles y flujo', TODOS),
     'ingesta': ('Ingesta de texto', [ADMINISTRADOR, ANALISTA]),
     'pipeline': ('Pipeline NLP', [ADMINISTRADOR, ANALISTA]),
