@@ -6,84 +6,152 @@
   <div>
     {% with seccion='Documento SRS' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
     <h1>Compilación del documento SRS</h1>
-    <p>Vista previa conforme a ISO/IEC/IEEE 29148:2018. La exportación definitiva requiere la aprobación del revisor.</p>
-  </div>
-  <div class="d-flex gap-2">
-    <button class="btn btn-light border"><i class="bi bi-file-earmark-word me-1 text-primary"></i> Exportar DOCX</button>
-    <button class="btn btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i> Exportar PDF</button>
+    <p>Vista previa conforme a ISO/IEC/IEEE 29148:2018. Cada versión generada guarda su DOCX y su PDF.</p>
   </div>
 </div>
 
 <div class="row g-3">
   <div class="col-xl-3">
-    <div class="card mb-3">
-      <div class="card-header">Secciones a incluir</div>
+    <form method="get" class="card mb-3">
+      <div class="card-header">Contenido</div>
       <div class="card-body small">
-        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 1. Introducción</div>
-        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 2. Descripción general</div>
-        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 3. Requisitos funcionales</div>
-        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 4. Requisitos no funcionales</div>
-        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" checked> 5. Matriz de trazabilidad</div>
-        <div class="form-check mb-3"><input class="form-check-input" type="checkbox" checked> 6. Glosario</div>
-        <label class="form-label">Versión</label>
-        <input class="form-control form-control-sm mb-2" value="1.0">
         <label class="form-label">Plantilla</label>
-        <select class="form-select form-select-sm"><option>ISO/IEC/IEEE 29148 – Completa</option><option>ISO/IEC/IEEE 29148 – Resumida</option></select>
+        <select name="plantilla" id="plantilla" class="form-select form-select-sm mb-3">
+          {% for p in plantillas %}<option value="{{ p.pk }}" {% if p == plantilla %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+        </select>
+        <label class="form-label">Secciones a incluir</label>
+        {% for s in todas_secciones %}
+        <div class="form-check mb-1"><input class="form-check-input seccion" type="checkbox" name="secciones" value="{{ s.numero }}" id="s{{ s.numero }}" {% if s.numero in elegidas %}checked{% endif %}><label class="form-check-label" for="s{{ s.numero }}">{{ s.numero }}. {{ s.titulo }}</label></div>
+        {% endfor %}
+        <button class="btn btn-sm btn-light border w-100 mt-2"><i class="bi bi-eye me-1"></i> Actualizar vista previa</button>
       </div>
-    </div>
-    <div class="card">
+    </form>
+
+    <div class="card mb-3">
       <div class="card-header">Estado de aprobación</div>
       <div class="card-body small">
-        <div class="d-flex justify-content-between mb-1"><span>Aprobados</span><strong>{{ aprobados }} / {{ total }}</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span>Requisitos aprobados</span><strong>{{ aprobados }} / {{ total }}</strong></div>
         <div class="progress mb-3" style="height:6px"><div class="progress-bar bg-success" style="width:{{ aprobados|porcentaje:total }}%"></div></div>
-        <div class="alert alert-warning small py-2 mb-0"><i class="bi bi-exclamation-triangle me-1"></i> Hay requisitos sin aprobar. Se exportará como <strong>borrador</strong>.</div>
+        {% if documento.es_borrador %}
+        <div class="alert alert-warning small py-2 mb-0"><i class="bi bi-exclamation-triangle me-1"></i> {% if total %}Hay requisitos sin aprobar: la versión se generará como <strong>borrador</strong>.{% else %}Aún no hay requisitos.{% endif %}</div>
+        {% else %}
+        <div class="alert alert-success small py-2 mb-0"><i class="bi bi-patch-check me-1"></i> Todos los requisitos están aprobados: la versión será <strong>definitiva</strong>.</div>
+        {% endif %}
       </div>
     </div>
+
+    {% if puede.generar_srs and total %}
+    <form method="post" action="{% url 'documentos:generar' proyecto.pk %}" class="card mb-3">{% csrf_token %}
+      <div class="card-header">Nueva versión</div>
+      <div class="card-body small">
+        <input type="hidden" name="plantilla" value="{{ plantilla.pk }}">
+        {% for n in elegidas %}<input type="hidden" name="secciones" value="{{ n }}">{% endfor %}
+        <label class="form-label" for="numero">Número de versión</label>
+        <input name="numero" id="numero" value="{{ siguiente_numero }}" class="form-control form-control-sm mb-2" pattern="\d+\.\d+" required>
+        <div class="form-text mb-2">Se usará el contenido de la vista previa ({{ elegidas|length }} secciones, {{ plantilla.nombre }}).</div>
+        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-file-earmark-plus me-1"></i> Generar DOCX y PDF</button>
+      </div>
+    </form>
+    {% endif %}
   </div>
 
   <div class="col-xl-9">
-    <div class="doc-preview">
+    <div class="card mb-3">
+      <div class="card-header">Versiones generadas</div>
+      {% if versiones %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Versión</th><th>Tipo</th><th>Generada</th><th>Aprobación</th><th class="text-end">Descargar</th></tr></thead>
+          <tbody>
+          {% for v in versiones %}
+          <tr>
+            <td class="fw-semibold">v{{ v.numero_version }}<div class="small text-muted fw-normal">{{ v.plantilla_srs }}</div></td>
+            <td>{% if v.es_borrador %}<span class="badge badge-soft-warning">Borrador</span>{% else %}<span class="badge badge-soft-success">Definitiva</span>{% endif %}</td>
+            <td class="small">{{ v.generado_en|date:"d/m/Y H:i" }}<div class="text-muted">{{ v.generado_por|nombre_usuario }}</div></td>
+            <td class="small">
+              {% if v.aprobado_por %}<span class="badge badge-soft-success"><i class="bi bi-patch-check"></i> Aprobada</span><div class="text-muted">{{ v.aprobado_por|nombre_usuario }} · {{ v.aprobado_en|date:"d/m/Y" }}</div>
+              {% elif not v.es_borrador and puede.aprobar_srs %}
+              <form method="post" action="{% url 'documentos:aprobar' proyecto.pk v.pk %}" class="m-0" onsubmit="return confirm('¿Aprobar la versión {{ v.numero_version }} del SRS?')">{% csrf_token %}<button class="btn btn-sm btn-success"><i class="bi bi-patch-check me-1"></i> Aprobar SRS</button></form>
+              {% else %}<span class="text-muted">—</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {% for e in v.exportaciones.all %}<a href="{% url 'documentos:descargar' proyecto.pk v.pk e.formato %}" class="btn btn-sm btn-light border"><i class="bi {% if e.formato == 'pdf' %}bi-file-earmark-pdf text-danger{% else %}bi-file-earmark-word text-primary{% endif %}"></i> {{ e.get_formato_display }}</a> {% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body small text-muted">Todavía no se ha generado ninguna versión.</div>
+      {% endif %}
+    </div>
+
+    <div class="doc-preview mb-3">
       <div class="text-center mb-4">
         <div class="small text-muted text-uppercase" style="letter-spacing:.1em">Especificación de Requisitos de Software</div>
-        <h1 class="h3 fw-bold mt-2" style="font-family:Inter">{{ proyecto.nombre }}</h1>
-        <div class="text-muted">{{ proyecto.cliente }} · Versión 1.0 (borrador) · 06/10/2026</div>
+        <h1 class="h3 fw-bold mt-2" style="font-family:Inter">{{ documento.titulo }}</h1>
+        <div class="text-muted">{{ documento.cliente }} · {% if documento.es_borrador %}Borrador{% else %}Versión definitiva{% endif %} · {{ documento.fecha }}</div>
         <div class="text-muted small">Conforme a ISO/IEC/IEEE 29148:2018</div>
       </div>
-
-      <h2>1. Introducción</h2>
-      <h3>1.1 Propósito</h3>
-      <p>Este documento especifica los requisitos del {{ proyecto.nombre|lower }} de {{ proyecto.cliente }}, obtenidos a partir de minutas y entrevistas procesadas mediante el pipeline de formalización asistida.</p>
-      <h3>1.2 Alcance</h3>
-      <p>{{ proyecto.descripcion }}</p>
-
-      <h2>2. Descripción general</h2>
-      <p>Actores identificados: Paciente, Médico, Recepcionista y Administrador.</p>
-
-      <h2>3. Requisitos funcionales</h2>
-      {% for r in funcionales %}
-      <h3>{{ r.id }} – {{ r.modulo }}</h3>
-      <p class="mb-1">{{ r.ears }}</p>
-      <p class="small text-muted mb-0">Prioridad: {{ r.prioridad }} · Patrón EARS: {{ r.patron }} · Estado: {{ r.estado }}</p>
+      {% for s in documento.secciones %}
+      <h2>{{ s.numero }}. {{ s.titulo }}</h2>
+      {% for b in s.bloques %}
+        {% if b.tipo == 'subtitulo' %}<h3>{{ b.texto }}</h3>
+        {% elif b.tipo == 'parrafo' %}<p>{{ b.texto }}</p>
+        {% elif b.tipo == 'lista' %}<ul>{% for x in b.elementos %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% elif b.tipo == 'requisito' %}
+          <p class="mb-1"><strong>{{ b.codigo }}</strong> {{ b.enunciado|resaltar_marcadores }}</p>
+          <p class="small text-muted mb-1">{{ b.detalles }}</p>
+          {% if b.criterios %}<ul class="small mb-3">{% for d, c, t in b.criterios %}<li><b>Dado</b> {{ d }}, <b>cuando</b> {{ c }}, <b>entonces</b> {{ t }}</li>{% endfor %}</ul>{% else %}<p class="small text-warning mb-3">Sin criterios de aceptación.</p>{% endif %}
+        {% elif b.tipo == 'tabla' %}
+          <table class="table table-sm table-bordered small">
+            <thead><tr>{% for h in b.encabezados %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for fila in b.filas %}<tr>{% for c in fila %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+          </table>
+        {% endif %}
       {% endfor %}
-
-      <h2>4. Requisitos no funcionales</h2>
-      {% for r in no_funcionales %}
-      <h3>{{ r.id }} – {{ r.categoria }}</h3>
-      <p class="mb-1">{{ r.ears }}</p>
-      <p class="small text-muted mb-0">Prioridad: {{ r.prioridad }} · Estado: {{ r.estado }}</p>
+      {% empty %}
+      <p class="text-muted">Selecciona al menos una sección.</p>
       {% endfor %}
+    </div>
 
-      <h2>5. Matriz de trazabilidad</h2>
-      <table class="table table-sm table-bordered">
-        <thead><tr><th>ID</th><th>Origen</th><th>Módulo</th><th>Estado</th></tr></thead>
-        <tbody>{% for r in requisitos %}<tr><td>{{ r.id }}</td><td class="fst-italic">“{{ r.origen|truncatechars:60 }}”</td><td>{{ r.modulo }}</td><td>{{ r.estado }}</td></tr>{% endfor %}</tbody>
-      </table>
-
-      <h2>6. Glosario</h2>
-      <table class="table table-sm table-bordered">
-        <tbody>{% for g in glosario %}<tr><th style="width:30%">{{ g.termino }}</th><td>{{ g.definicion }}</td></tr>{% endfor %}</tbody>
-      </table>
+    <div class="card" id="glosario">
+      <div class="card-header">Glosario del proyecto</div>
+      <div class="card-body">
+        {% if glosario %}
+        <table class="table table-sm small">
+          <tbody>{% for t in glosario %}<tr><th style="width:28%">{{ t.termino }}</th><td>{{ t.definicion }}</td>
+            <td class="text-end">{% if puede.generar_srs %}<form method="post" action="{% url 'documentos:eliminar_termino' proyecto.pk t.pk %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-light border" title="Quitar"><i class="bi bi-x-lg"></i></button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+        </table>
+        {% else %}<p class="small text-muted">Sin términos definidos.</p>{% endif %}
+        {% if puede.generar_srs %}
+        {% if candidatos %}<div class="small mb-2">Sugeridos: {% for c in candidatos %}<button type="button" class="chip border-0 sugerencia">{{ c }}</button> {% endfor %}</div>{% endif %}
+        <form method="post" action="{% url 'documentos:agregar_termino' proyecto.pk %}" class="row g-2">{% csrf_token %}
+          <div class="col-md-3"><input name="termino" id="termino" class="form-control form-control-sm" placeholder="Término" maxlength="80" required></div>
+          <div class="col-md-7"><input name="definicion" class="form-control form-control-sm" placeholder="Definición" required minlength="5"></div>
+          <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Agregar</button></div>
+        </form>
+        {% endif %}
+      </div>
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  // La plantilla «Resumida» marca solo introducción y requisitos
+  var resumida = {{ resumida|safe }};
+  var select = document.getElementById('plantilla');
+  select.addEventListener('change', function () {
+    var esResumida = select.selectedOptions[0].textContent.toLowerCase().indexOf('resumida') >= 0;
+    document.querySelectorAll('.seccion').forEach(function (c) {
+      c.checked = !esResumida || resumida.indexOf(parseInt(c.value, 10)) >= 0;
+    });
+  });
+  document.querySelectorAll('.sugerencia').forEach(function (b) {
+    b.addEventListener('click', function () { var t = document.getElementById('termino'); t.value = b.textContent; t.focus(); });
+  });
+})();
+</script>
 {% endblock %}

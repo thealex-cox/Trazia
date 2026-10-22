@@ -16,26 +16,12 @@ from apps.requisitos.tests import BaseRequisitos
 from . import flujo
 from .models import DecisionDictamen, EstadoObservacion
 
-COMPLETO = 'El sistema deberá responder a la consulta de los horarios en un tiempo máximo de 2 segundos.'
-
 
 class FlujoRevisionTests(BaseRequisitos):
     """Parte de un proyecto con RF-001, RF-002 y RNF-001 recién generados por el pipeline."""
 
-    def preparar(self):
-        """Valida los EARS, organiza (fase 5) y completa los [marcadores] de RNF-001."""
-        for codigo in ('RF-001', 'RF-002', 'RNF-001'):
-            self.client.post(self.url(codigo), {'accion': 'aceptar'})
-        self.client.post(reverse('proyectos:organizar', args=[self.proyecto.pk]))
-        self.client.post(self.url('RNF-001'), {'accion': 'editar', 'texto': COMPLETO})
-        Requisito.objects.get(codigo='RNF-001').criterios.update(
-            dado='hay 50 usuarios conectados', entonces='la respuesta llega en 2 segundos o menos')
-
     def r(self, codigo):
         return Requisito.objects.get(codigo=codigo)
-
-    def enviar_todos(self):
-        return self.client.post(reverse('revision:enviar_listos', args=[self.proyecto.pk]))
 
     def como_revisor(self):
         self.client.force_login(self.revisor)

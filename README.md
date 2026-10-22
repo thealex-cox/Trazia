@@ -59,6 +59,9 @@ La matriz de acceso por módulo está en `apps/cuentas/roles.py` (`ACCESOS`). La
 | 1 | `apps/nlp/analizador.py` | Segmenta con spaCy, descarta ruido y extrae actor, acción, objeto y condición |
 | 2 | `apps/nlp/clasificador.py` | Funcional / no funcional + ISO/IEC 25010 (modelo **simulado** con palabras clave) |
 | 3 | `apps/nlp/defectos.py` | Aplica las reglas léxicas activas del catálogo |
-| 4–6 | — | Pendientes de la validación del analista |
+| 4 | `apps/nlp/ears.py` + `apps/requisitos/normalizacion.py` | Sugerencia EARS; el analista acepta, edita, regenera o rechaza |
+| 5 | `apps/nlp/organizacion.py` + `apps/requisitos/organizacion.py` | Módulos, MoSCoW y criterios Given-When-Then (solo completa lo vacío) |
+| 6 | `apps/documentos/srs.py` + `exportar.py` + `versiones.py` | SRS por versiones con DOCX y PDF |
 
-`apps/proyectos/pipeline.py` orquesta las fases y guarda cada resultado intermedio.
+`apps/proyectos/pipeline.py` orquesta las fases 1–4 y guarda cada resultado intermedio.
+El flujo de revisión (enviar → observar/aprobar) está en `apps/revision/flujo.py`.

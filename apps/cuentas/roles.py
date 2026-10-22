@@ -29,6 +29,8 @@ ACCESOS = {
     'editar_requisitos': ('Validar y editar requisitos (EARS)', [ADMINISTRADOR, ANALISTA]),
     'trazabilidad': ('Matriz de trazabilidad', TODOS),
     'srs': ('Documento SRS', TODOS),
+    'generar_srs': ('Generar versiones del SRS y editar el glosario', [ADMINISTRADOR, ANALISTA]),
+    'aprobar_srs': ('Aprobar la versión final del SRS', [ADMINISTRADOR, REVISOR]),
     'revision': ('Bandeja de revisión', [ADMINISTRADOR, REVISOR]),
     'usuarios': ('Usuarios y roles', [ADMINISTRADOR]),
     'catalogos': ('Catálogos', [ADMINISTRADOR]),

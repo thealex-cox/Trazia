@@ -20,6 +20,8 @@ from apps.proyectos.tests import crear_usuario
 
 from .models import DecisionSugerencia, FragmentoOrigen, Requisito
 
+COMPLETO = 'El sistema deberá responder a la consulta de los horarios en un tiempo máximo de 2 segundos.'
+
 MINUTA = (
     "Bueno, la idea es que los pacientes puedan sacar su cita desde el celular. "
     "Que el sistema sea rápido, que no se demore mucho al cargar los horarios. "
@@ -88,6 +90,18 @@ class BaseRequisitos(TestCase):
 
     def fase4(self):
         return self.ejecucion.fases.get(fase_pipeline__numero=4)
+
+    def preparar(self):
+        """Deja los 3 requisitos listos para revisión: EARS validado, fase 5 y sin [marcadores]."""
+        for codigo in ('RF-001', 'RF-002', 'RNF-001'):
+            self.client.post(self.url(codigo), {'accion': 'aceptar'})
+        self.client.post(reverse('proyectos:organizar', args=[self.proyecto.pk]))
+        self.client.post(self.url('RNF-001'), {'accion': 'editar', 'texto': COMPLETO})
+        Requisito.objects.get(codigo='RNF-001').criterios.update(
+            dado='hay 50 usuarios conectados', entonces='la respuesta llega en 2 segundos o menos')
+
+    def enviar_todos(self):
+        return self.client.post(reverse('revision:enviar_listos', args=[self.proyecto.pk]))
 
 
 class ValidacionAnalistaTests(BaseRequisitos):
