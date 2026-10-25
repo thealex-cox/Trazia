@@ -19,7 +19,7 @@ from apps.proyectos.permisos import obtener_proyecto
 from apps.revision import flujo
 from apps.revision.models import CategoriaObservacion
 
-from . import normalizacion, organizacion
+from . import marcadores, normalizacion, organizacion
 from .forms import AtributosForm, CriterioForm, DecisionEarsForm
 from .models import Prioridad, TipoRequisito
 
@@ -82,6 +82,12 @@ def _puede_editar(request, requisito):
 def detalle(request, pk, codigo):
     proyecto, requisito = _requisito(request, pk, codigo)
     editable = _puede_editar(request, requisito)
+    form_atributos = AtributosForm(instance=requisito) if editable else None
+    # «Sugerir con IA» de módulo y prioridad: rellena el formulario una vez; se guarda con «Guardar atributos»
+    organizacion_sugerida = request.session.pop(f'organizacion_sugerida_{requisito.pk}', None) if editable else None
+    if organizacion_sugerida:
+        form_atributos.initial.update(modulo_nombre=organizacion_sugerida['modulo'],
+                                      prioridad=organizacion_sugerida['prioridad'])
     codigos = list(proyecto.requisitos.values_list('codigo', flat=True))
     i = codigos.index(requisito.codigo)
     return render(request, 'requisitos/detalle.html', {
@@ -92,11 +98,15 @@ def detalle(request, pk, codigo):
         'defectos': requisito.defectos.select_related('tipo_defecto', 'regla_lexica'),
         'criterios': requisito.criterios.all(),
         'form_criterio': CriterioForm() if editable else None,
+        'criterios_sugeridos': _sugeridos(request, requisito) if editable else None,
         'observaciones': requisito.observaciones.select_related('autor', 'resuelta_por'),
         'historial': requisito.actividades.select_related('usuario')[:6],
         'plantillas': PatronEars.objects.filter(activo=True),
         'editable': editable,
-        'form_atributos': AtributosForm(instance=requisito) if editable else None,
+        'form_atributos': form_atributos,
+        'organizacion_sugerida': organizacion_sugerida,
+        'valores_propuestos': request.session.get(f'valores_propuestos_{requisito.pk}') if editable else None,
+        'marcadores_criterios': editable and bool(marcadores.pendientes(requisito, marcadores.CRITERIOS)),
         'actores': proyecto.actores.all(),
         'modulos': proyecto.modulos.all(),
         'anterior': codigos[i - 1] if i > 0 else None,
@@ -212,11 +222,167 @@ def guardar_criterio(request, pk, codigo, criterio_pk=None):
             nuevo.orden = organizacion.siguiente_orden(requisito)
         nuevo.save()
         verbo = 'Editó' if criterio else 'Agregó'
+        _quitar_sugerido(request, requisito, request.POST.get('sugerencia'))
+        if request.POST.get('sugerencia') is not None:
+            verbo = 'Agregó (sugerido por IA)'
         registrar(request.user, proyecto, 'criterio', f'{verbo} un criterio de aceptación de {codigo}', requisito)
         messages.success(request, 'Criterio de aceptación guardado.')
     else:
         messages.error(request, 'Completa Dado, Cuando y Entonces.')
     return redirect(f"{reverse('requisitos:detalle', args=[pk, codigo])}#criterios")
+
+
+# Las sugerencias viven en la sesión hasta que el analista las agrega o las descarta
+def _clave_sugeridos(requisito):
+    return f'criterios_sugeridos_{requisito.pk}'
+
+
+def _sugeridos(request, requisito):
+    datos = request.session.get(_clave_sugeridos(requisito))
+    if not datos:
+        return None
+    notas = datos.get('notas', {})
+    lista = [(i, c, notas.get(str(i), [])) for i, c in enumerate(datos['lista'])]
+    return {'modelo': datos['modelo'], 'valores_de': datos.get('valores_de'), 'lista': lista,
+            'con_marcadores': any(c and ears.tiene_marcadores(' '.join(c.values())) for _, c, _ in lista)}
+
+
+def _quitar_sugerido(request, requisito, indice):
+    datos = request.session.get(_clave_sugeridos(requisito))
+    if not datos or indice is None or not str(indice).isdigit() or int(indice) >= len(datos['lista']):
+        return
+    datos['lista'][int(indice)] = None  # se conserva la posición de las demás
+    if any(datos['lista']):
+        request.session[_clave_sugeridos(requisito)] = datos
+    else:
+        request.session.pop(_clave_sugeridos(requisito))
+
+
+@require_POST
+def sugerir_criterios(request, pk, codigo):
+    """Pide criterios Given-When-Then a la IA (o a las reglas) y los muestra para revisar."""
+    proyecto, requisito = _requisito(request, pk, codigo)
+    destino = f"{reverse('requisitos:detalle', args=[pk, codigo])}#criterios"
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect(destino)
+    if request.POST.get('accion') == 'descartar':
+        request.session.pop(_clave_sugeridos(requisito), None)
+        return redirect(destino)
+    if not requisito.enunciado_final:
+        messages.error(request, 'Primero valida el enunciado EARS: los criterios se proponen a partir de él.')
+        return redirect(destino)
+    modelo = organizacion.modelo_para_criterios()
+    if modelo is None:
+        messages.error(request, 'No hay modelos de lenguaje activos. Activa uno en Catálogos.')
+        return redirect(destino)
+    try:
+        lista = organizacion.sugerir_criterios(requisito, modelo)
+    except (ErrorClaude, ProveedorNoSoportado) as error:
+        messages.error(request, str(error))
+        return redirect(destino)
+    if not lista:
+        messages.info(request, 'No hay criterios nuevos que sugerir: los propuestos ya están agregados.')
+        return redirect(destino)
+    request.session[_clave_sugeridos(requisito)] = {'modelo': str(modelo), 'lista': lista}
+    return redirect(destino)
+
+
+@require_POST
+def sugerir_organizacion(request, pk, codigo):
+    """Propone módulo y prioridad MoSCoW para este requisito (sin guardarlos)."""
+    proyecto, requisito = _requisito(request, pk, codigo)
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    if not requisito.enunciado_final:
+        messages.error(request, 'Primero valida el enunciado EARS: el módulo y la prioridad se proponen a partir de él.')
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    modelo = organizacion.modelo_para_criterios()
+    if modelo is None:
+        messages.error(request, 'No hay modelos de lenguaje activos. Activa uno en Catálogos.')
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    try:
+        request.session[f'organizacion_sugerida_{requisito.pk}'] = organizacion.sugerir_organizacion(requisito, modelo)
+    except (ErrorClaude, ProveedorNoSoportado) as error:
+        messages.error(request, str(error))
+    return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+
+
+@require_POST
+def proponer_valores(request, pk, codigo):
+    """La IA propone un valor para cada [marcador]; el analista los confirma con «Aplicar valores»."""
+    proyecto, requisito = _requisito(request, pk, codigo)
+    clave = f'valores_propuestos_{requisito.pk}'
+    if _bloquear_si_no_editable(request, requisito):
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+    accion = request.POST.get('accion')
+    ambito = request.POST.get('ambito')
+    if ambito not in (marcadores.ENUNCIADO, marcadores.CRITERIOS, 'sugeridos'):
+        ambito = (request.session.get(clave) or {}).get('ambito', marcadores.ENUNCIADO)
+    destino = reverse('requisitos:detalle', args=[pk, codigo]) + (
+        '#valores' if ambito == marcadores.ENUNCIADO else '#criterios')
+    if accion == 'descartar':
+        request.session.pop(clave, None)
+    elif ambito == 'sugeridos':
+        return _valores_para_sugeridos(request, requisito, destino)
+    elif accion == 'aplicar':
+        datos = request.session.get(clave)
+        if not datos:
+            messages.error(request, 'No hay valores propuestos. Pulsa «Proponer valores».')
+            return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+        valores = [request.POST.get(f'valor_{i}', '') for i in range(len(datos['items']))]
+        try:
+            total = marcadores.aplicar(requisito, request.user, datos['items'], valores, datos['modelo'])
+        except marcadores.TextoCambiado as error:
+            request.session.pop(clave, None)
+            messages.error(request, str(error))
+            return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+        request.session.pop(clave, None)
+        if total:
+            faltan = len(marcadores.pendientes(requisito))
+            messages.success(request, f'Se completaron {total} marcador(es).'
+                             + (f' Quedan {faltan} sin completar.' if faltan else ''))
+        else:
+            messages.info(request, 'No se completó ningún marcador: todos los valores estaban vacíos.')
+    else:
+        modelo = organizacion.modelo_para_criterios()
+        if modelo is None:
+            messages.error(request, 'No hay modelos de lenguaje activos. Activa uno en Catálogos.')
+            return redirect('requisitos:detalle', pk=pk, codigo=codigo)
+        try:
+            items = marcadores.proponer(requisito, modelo, ambito)
+        except (ErrorClaude, ProveedorNoSoportado) as error:
+            messages.error(request, str(error))
+            return redirect(destino)
+        if items:
+            request.session[clave] = {'modelo': str(modelo), 'items': items, 'ambito': ambito}
+        else:
+            messages.info(request, 'No hay marcadores pendientes.')
+    return redirect(destino)
+
+
+def _valores_para_sugeridos(request, requisito, destino):
+    """Completa los marcadores de los criterios sugeridos que todavía no se agregaron."""
+    clave = _clave_sugeridos(requisito)
+    datos = request.session.get(clave)
+    if not datos:
+        messages.error(request, 'Ya no hay criterios sugeridos. Pulsa «Sugerir con IA».')
+        return redirect(destino)
+    modelo = organizacion.modelo_para_criterios()
+    if modelo is None:
+        messages.error(request, 'No hay modelos de lenguaje activos. Activa uno en Catálogos.')
+        return redirect(destino)
+    try:
+        lista, notas, total = marcadores.completar_sugeridos(requisito, datos['lista'], modelo)
+    except (ErrorClaude, ProveedorNoSoportado) as error:
+        messages.error(request, str(error))
+        return redirect(destino)
+    if not total:
+        messages.info(request, 'No se propusieron valores: escríbelos tú en cada criterio sugerido.')
+        return redirect(destino)
+    datos.update(lista=lista, notas={str(i): n for i, n in notas.items()}, valores_de=str(modelo))
+    request.session[clave] = datos
+    messages.success(request, f'Se propusieron {total} valor(es). Revísalos y agrega los criterios que sirvan.')
+    return redirect(destino)
 
 
 @require_POST

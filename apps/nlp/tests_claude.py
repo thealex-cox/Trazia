@@ -119,3 +119,42 @@ class ClaudeTests(SimpleTestCase):
             with self.assertRaisesMessage(claude.ErrorClaude, 'ANTHROPIC_API_KEY'):
                 claude.clasificar_lote(['Texto.'], 'claude-opus-5-5', TAXONOMIA)
             cliente.assert_not_called()
+
+    # --- Criterios de aceptación ---
+
+    def test_propone_criterios_sin_repetir_los_existentes(self):
+        cliente = self.usar(respuesta({'criterios': [
+            {'dado': 'el paciente inició sesión', 'cuando': 'confirma la cita', 'entonces': 'la cita queda registrada.'},
+            {'dado': 'el horario ya está ocupado', 'cuando': 'intenta reservarlo', 'entonces': 've [mensaje de error]'},
+        ]}))
+        datos = DatosRequisito('funcional', 'Completitud funcional', 'Paciente', 'reservar', 'cita', '',
+                               texto_origen='Que el paciente saque la cita desde el celular.')
+        criterios = claude.proponer_criterios('El sistema deberá permitir al paciente reservar la cita.', datos,
+                                              [('a', 'b', 'c')], 'claude-opus-5-5')
+        self.assertEqual([(c.cuando, c.entonces) for c in criterios],
+                         [('confirma la cita', 'la cita queda registrada'), ('intenta reservarlo', 've [mensaje de error]')])
+        contenido = cliente.peticiones[0]['messages'][0]['content']
+        self.assertIn('reservar la cita', contenido)
+        self.assertIn('Dado a, cuando b, entonces c', contenido)  # se le pasan los que ya existen
+
+    def test_propone_modulo_y_reutiliza_el_existente(self):
+        cliente = self.usar(respuesta({'modulo': 'gestión de citas', 'prioridad': 'must',
+                                       'justificacion': 'El interesado dijo «tiene que».'}))
+        datos = DatosRequisito('funcional', 'Completitud funcional', 'Paciente', 'reservar', 'cita', '',
+                               texto_origen='El paciente tiene que poder sacar la cita.')
+        resultado = claude.proponer_organizacion('El sistema deberá permitir al paciente reservar la cita.', datos,
+                                                 ['Gestión de citas', 'Pagos'], 'claude-opus-5-5')
+        self.assertEqual(resultado[:2], ('Gestión de citas', 'must'))   # mismo nombre que el existente
+        self.assertIn('Gestión de citas, Pagos', cliente.peticiones[0]['messages'][0]['content'])
+
+    def test_propone_valores_para_los_marcadores(self):
+        cliente = self.usar(respuesta({'valores': [
+            {'indice': 1, 'valor': '95', 'motivo': 'Percentil habitual.'},
+            {'indice': 0, 'valor': '2', 'motivo': 'Práctica común en apps web.'},
+        ]}))
+        datos = DatosRequisito('no_funcional', 'Comportamiento temporal', '', '', '', '',
+                               texto_origen='Que la app sea rápida.')
+        valores = claude.proponer_valores('El sistema deberá responder en [N] segundos para el [P] %.', datos,
+                                          [('Enunciado', '[N]', 'x'), ('Enunciado', '[P]', 'x')], 'claude-opus-5-5')
+        self.assertEqual(valores, [('2', 'Práctica común en apps web.'), ('95', 'Percentil habitual.')])
+        self.assertIn('[1] [P] en Enunciado', cliente.peticiones[0]['messages'][0]['content'])

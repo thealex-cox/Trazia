@@ -8,7 +8,7 @@ Las dos rutas devuelven los mismos objetos, así que el resto del pipeline no
 sabe (ni necesita saber) cuál se usó.
 """
 
-from . import claude, clasificador, ears
+from . import claude, clasificador, ears, organizacion
 
 SIMULADO = 'simulado'
 
@@ -46,6 +46,35 @@ def proponer(items, modelo_lenguaje, patrones):
     if es_claude(modelo_lenguaje):
         return claude.proponer_lote(items, modelo_lenguaje.identificador_api, patrones)
     return [ears.proponer(datos, patron) for datos, patron in items]
+
+
+def sugerir_criterios(enunciado, datos, existentes, modelo_lenguaje):
+    """Criterios Given-When-Then para un requisito: Claude propone varios; las reglas, uno."""
+    validar(modelo_lenguaje)
+    if es_claude(modelo_lenguaje):
+        return claude.proponer_criterios(enunciado, datos, existentes, modelo_lenguaje.identificador_api)
+    return [organizacion.criterio_para(datos.tipo, datos.subcaracteristica, datos.actor, datos.accion,
+                                       datos.objeto, datos.condicion, enunciado)]
+
+
+def sugerir_organizacion(enunciado, datos, caracteristica, modulos_existentes, modelo_lenguaje):
+    """Módulo y prioridad MoSCoW de un requisito: (modulo, prioridad, justificacion)."""
+    validar(modelo_lenguaje)
+    if es_claude(modelo_lenguaje):
+        return claude.proponer_organizacion(enunciado, datos, modulos_existentes, modelo_lenguaje.identificador_api)
+    modulo = organizacion.modulo_para(datos.tipo, caracteristica, datos.accion, datos.objeto, enunciado)
+    prioridad = organizacion.prioridad_para(datos.texto_origen, datos.tipo)
+    motivo = (f'El interesado dijo «{prioridad.evidencia}».' if prioridad.evidencia
+              else 'Sin expresiones de prioridad en el texto: valor por defecto según el tipo de requisito.')
+    return modulo, prioridad.valor, motivo
+
+
+def proponer_valores(enunciado, datos, items, modelo_lenguaje, sistema=''):
+    """Valores para los [marcadores]. Las reglas no pueden inventarlos: dejan el campo vacío."""
+    validar(modelo_lenguaje)
+    if es_claude(modelo_lenguaje):
+        return claude.proponer_valores(enunciado, datos, items, modelo_lenguaje.identificador_api, sistema)
+    return [('', 'El modelo simulado no propone valores: escríbelo tú.') for _ in items]
 
 
 def mensaje_de_error(error):

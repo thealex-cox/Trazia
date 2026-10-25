@@ -113,6 +113,65 @@ def _sin_conector(condicion):
     return texto[:1].lower() + texto[1:]
 
 
+# Prueba típica de cada subcaracterística ISO/IEC 25010: (dado, cuando, qué se mide + verbo)
+PRUEBAS_NO_FUNCIONALES = {
+    'Comportamiento temporal': ('el sistema opera con la carga de usuarios prevista en el entorno de pruebas',
+                                'se miden los tiempos de respuesta durante una prueba de carga',
+                                'los tiempos medidos cumplen'),
+    'Capacidad': ('el sistema está desplegado en el entorno de pruebas',
+                  'se incrementa la carga hasta el volumen previsto',
+                  'el volumen soportado sin errores cumple'),
+    'Utilización de recursos': ('el sistema opera con la carga prevista',
+                                'se monitorea el consumo de CPU, memoria y red durante la prueba',
+                                'el consumo medido cumple'),
+    'Disponibilidad': ('el sistema está en producción y se monitorea durante un mes',
+                       'se calcula el tiempo en servicio, excluyendo los mantenimientos programados',
+                       'la disponibilidad medida cumple'),
+    'Tolerancia a fallos': ('el sistema está en operación',
+                            'se simula la falla de uno de sus componentes',
+                            'el comportamiento del sistema cumple'),
+    'Recuperabilidad': ('el sistema sufrió una interrupción',
+                        'se ejecuta el procedimiento de recuperación',
+                        'el tiempo de recuperación y los datos restaurados cumplen'),
+    'Madurez': ('el sistema está en operación normal', 'se registran las fallas durante el periodo de observación',
+                'la frecuencia de fallas cumple'),
+    'Confidencialidad': ('un usuario sin permisos para esos datos ha iniciado sesión',
+                         'intenta consultar la información protegida',
+                         None),
+    'Integridad': ('un usuario sin permisos ha iniciado sesión', 'intenta modificar la información protegida', None),
+    'Autenticidad': ('una persona no registrada', 'intenta ingresar con credenciales inválidas', None),
+    'Accesibilidad': ('un grupo de usuarios representativos del perfil indicado, sin capacitación previa',
+                      'realizan las tareas del requisito durante una prueba de usabilidad',
+                      'los resultados de la prueba cumplen'),
+    'Operabilidad': ('un grupo de usuarios representativos sin capacitación previa',
+                     'realizan las tareas del requisito durante una prueba de usabilidad',
+                     'los resultados de la prueba cumplen'),
+    'Aprendizaje': ('un usuario nuevo sin capacitación', 'usa el sistema por primera vez', 'su desempeño cumple'),
+    'Interoperabilidad': ('el sistema está conectado con el sistema externo', 'se intercambian datos entre ambos',
+                          'los datos intercambiados cumplen'),
+}
+RESULTADO_SEGURIDAD = 'el sistema rechaza la operación y registra el intento'
+
+
+def criterio_no_funcional(subcaracteristica, enunciado):
+    """
+    Prueba de una cualidad. Si el enunciado ya es concreto (sin [marcadores]),
+    el «entonces» lo cita; si no, remite a los valores del requisito para no
+    repetir sus marcadores: se completan una sola vez, en el enunciado.
+    """
+    resto = _resto(enunciado)
+    dado, cuando, medido = PRUEBAS_NO_FUNCIONALES.get(subcaracteristica, (
+        'el sistema está desplegado en el entorno de pruebas',
+        f'se ejecuta la prueba de {subcaracteristica.lower() or "calidad"}',
+        'los resultados de la prueba cumplen'))
+    if medido is None:  # seguridad: el resultado esperado es siempre el rechazo
+        return Criterio(dado, cuando, RESULTADO_SEGURIDAD)
+    concreto = resto and not re.search(r'\[[^\]]+\]', resto) and len(resto) <= 160
+    entonces = (f'se comprueba que el sistema logra {resto}' if concreto
+                else f'{medido} los valores exigidos en el enunciado del requisito')
+    return Criterio(dado, cuando, entonces)
+
+
 def criterio_para(tipo, subcaracteristica, actor, accion, objeto, condicion, enunciado):
     actor_persona = actor and actor.lower() != 'sistema'
     dado = (f'el {actor.lower()} ha iniciado sesión en el sistema' if actor_persona
@@ -120,10 +179,7 @@ def criterio_para(tipo, subcaracteristica, actor, accion, objeto, condicion, enu
     resto = _resto(enunciado) or '[resultado esperado]'
 
     if tipo == 'no_funcional':
-        return Criterio(
-            dado='[condiciones de la prueba: carga, datos, entorno]',
-            cuando=f'se ejecuta la prueba de {subcaracteristica.lower() or "calidad"}',
-            entonces=f'se verifica que el sistema logra {resto}')
+        return criterio_no_funcional(subcaracteristica, enunciado)
 
     if condicion:
         return Criterio(dado=dado, cuando=_sin_conector(condicion), entonces=f'el sistema debe {resto}')

@@ -135,6 +135,24 @@ class OrganizacionTests(SimpleTestCase):
         self.assertEqual((c.cuando, c.entonces), ('el paciente agende', 'el sistema debe enviar el correo'))
 
 
+    def test_criterio_no_funcional_no_repite_marcadores(self):
+        from .organizacion import criterio_para
+        c = criterio_para('no_funcional', 'Accesibilidad', 'Sistema', '', '', '',
+                          'El sistema deberá permitir completar [tarea] en un máximo de [M] pasos.')
+        self.assertNotIn('[', c.dado + c.cuando + c.entonces)    # los marcadores se completan solo en el enunciado
+        self.assertIn('prueba de usabilidad', c.cuando)
+        self.assertEqual(c.entonces, 'los resultados de la prueba cumplen los valores exigidos en el enunciado del requisito')
+
+    def test_criterio_no_funcional_concreto_cita_el_enunciado(self):
+        from .organizacion import criterio_para
+        c = criterio_para('no_funcional', 'Comportamiento temporal', 'Sistema', '', '', '',
+                          'El sistema deberá mostrar los horarios en 2 segundos o menos.')
+        self.assertEqual(c.entonces, 'se comprueba que el sistema logra mostrar los horarios en 2 segundos o menos')
+        c = criterio_para('no_funcional', 'Confidencialidad', 'Sistema', '', '', '',
+                          'El sistema deberá cifrar los datos de pago.')
+        self.assertEqual(c.entonces, 'el sistema rechaza la operación y registra el intento')
+
+
 class CasosGimnasioTests(SimpleTestCase):
     """Casos del ejemplo del gimnasio (guía de uso)."""
 

@@ -91,3 +91,45 @@ def ejecutar_fase5(proyecto, usuario):
 def siguiente_orden(requisito):
     ultimo = requisito.criterios.order_by('-orden').values_list('orden', flat=True).first()
     return (ultimo or 0) + 1
+
+
+# --- Criterios sugeridos (botón «Sugerir con IA» del detalle) ---
+
+def modelo_para_criterios():
+    """Para las sugerencias del detalle (criterios, módulo y prioridad): Claude si hay clave y está activo en el catálogo; si no, el modelo simulado (reglas)."""
+    from apps.catalogos.models import ModeloLenguaje
+    from apps.nlp import claude, proveedores
+    modelos = list(ModeloLenguaje.objects.filter(activo=True))
+    if claude.disponible():
+        preferido = next((m for m in modelos if proveedores.es_claude(m)), None)
+        if preferido:
+            return preferido
+    return next((m for m in modelos if m.identificador_api == proveedores.SIMULADO), None)
+
+
+def sugerir_criterios(requisito, modelo_lenguaje):
+    """
+    Propuestas Given-When-Then para el requisito; NO se guardan: el analista
+    revisa cada una y agrega las que quiera. Devuelve una lista de dicts.
+    """
+    from apps.nlp import proveedores
+    from .normalizacion import _datos
+    existentes = list(requisito.criterios.values_list('dado', 'cuando', 'entonces'))
+    criterios = proveedores.sugerir_criterios(requisito.enunciado_final, _datos(requisito), existentes,
+                                              modelo_lenguaje)
+    repetidos = {tuple(t.strip().lower() for t in e) for e in existentes}
+    return [{'dado': c.dado, 'cuando': c.cuando, 'entonces': c.entonces} for c in criterios
+            if (c.dado.strip().lower(), c.cuando.strip().lower(), c.entonces.strip().lower()) not in repetidos]
+
+
+def sugerir_organizacion(requisito, modelo_lenguaje):
+    """Módulo y prioridad propuestos para UN requisito (no se guardan: rellenan el formulario)."""
+    from apps.nlp import proveedores
+    from .normalizacion import _datos
+    sub = requisito.subcaracteristica_calidad
+    modulos = list(requisito.proyecto.modulos.values_list('nombre', flat=True))
+    modulo, prioridad, justificacion = proveedores.sugerir_organizacion(
+        requisito.enunciado_final, _datos(requisito), sub.caracteristica_calidad.nombre if sub else '',
+        modulos, modelo_lenguaje)
+    return {'modulo': modulo, 'prioridad': prioridad, 'justificacion': justificacion,
+            'modulo_nuevo': modulo not in modulos, 'modelo': str(modelo_lenguaje)}

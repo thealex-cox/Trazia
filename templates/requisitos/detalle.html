@@ -27,7 +27,7 @@
 {% if editable and problemas_envio and requisito.enunciado_final %}
 <div class="alert alert-warning small"><strong><i class="bi bi-list-check me-1"></i> Antes de enviar a revisión:</strong>
   <ul class="mb-0">{% for p in problemas_envio %}<li>{{ p }}</li>{% endfor %}</ul>
-  {% if not requisito.modulo_id or not requisito.prioridad or not criterios %}<div class="mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>El módulo, la prioridad y los criterios de aceptación se completan solos con <strong>Fase 5: organizar requisitos</strong> en el Pipeline, cuando todos los enunciados estén validados. También puedes ponerlos a mano.</div>{% endif %}</div>
+  {% if not requisito.modulo_id or not requisito.prioridad or not criterios %}<div class="mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>Usa <strong><i class="bi bi-stars"></i> Sugerir con IA</strong> en <em>Atributos</em> (módulo y prioridad) y en <em>Criterios de aceptación</em>, o <strong>Fase 5: organizar requisitos</strong> en el Pipeline, que los completa para todos cuando estén validados. También puedes ponerlos a mano.</div>{% endif %}</div>
 {% endif %}
 
 {% if puede_revisar %}
@@ -76,8 +76,9 @@
         {% if requisito.enunciado_final %}
         <label class="form-label small text-muted fw-semibold">ENUNCIADO FINAL</label>
         <div class="text-ears mb-3"><i class="bi bi-check2-circle me-1"></i> {{ requisito.enunciado_final|resaltar_marcadores }}</div>
-        {% if tiene_marcadores %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i> Completa los <mark class="defecto">[marcadores]</mark> con valores concretos antes de enviar a revisión.</div>{% endif %}
+        {% if tiene_marcadores %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i> Completa los <mark class="defecto">[marcadores]</mark> con valores concretos antes de enviar a revisión.{% if editable and valores_propuestos.ambito != 'enunciado' %} <form method="post" action="{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}" class="d-inline m-0" data-espera>{% csrf_token %}<input type="hidden" name="ambito" value="enunciado"><button class="btn btn-sm btn-outline-primary py-0 ms-1"><i class="bi bi-stars"></i> Proponer valores</button></form>{% endif %}</div>{% endif %}
         {% endif %}
+        {% if valores_propuestos.ambito == 'enunciado' %}{% include 'requisitos/_valores_propuestos.html' %}{% endif %}
 
         {% if sugerencia %}
         <label class="form-label small text-muted fw-semibold">SUGERENCIA DEL SISTEMA <span class="fw-normal">· {{ sugerencia.modelo_lenguaje }}</span></label>
@@ -116,9 +117,42 @@
 
     <div class="card mb-3" id="criterios">
       <div class="card-header">Criterios de aceptación (Given-When-Then)
-        {% if form_criterio %}<button class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#nuevoCriterio"><i class="bi bi-plus-lg"></i> Agregar</button>{% endif %}
+        {% if form_criterio %}<div class="d-flex gap-1">
+          <form method="post" action="{% url 'requisitos:sugerir_criterios' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
+            <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% endif %}><i class="bi bi-stars"></i> <span>Sugerir con IA</span></button>
+          </form>
+          <button class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#nuevoCriterio"><i class="bi bi-plus-lg"></i> Agregar</button>
+        </div>{% endif %}
       </div>
       <div class="card-body">
+        {% if criterios_sugeridos %}
+        <div class="border border-primary-subtle bg-primary-subtle bg-opacity-25 rounded p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="small"><i class="bi bi-stars text-primary me-1"></i><strong>Criterios sugeridos</strong>
+              <span class="text-muted">· {{ criterios_sugeridos.modelo }} · revísalos, edítalos si hace falta y agrega los que sirvan</span></div>
+            <form method="post" action="{% url 'requisitos:sugerir_criterios' proyecto.pk requisito.codigo %}" class="m-0">{% csrf_token %}
+              <button name="accion" value="descartar" class="btn btn-sm btn-link text-muted p-0">Descartar todos</button>
+            </form>
+          </div>
+          {% for i, c, notas in criterios_sugeridos.lista %}{% if c %}
+          <form method="post" action="{% url 'requisitos:nuevo_criterio' proyecto.pk requisito.codigo %}" class="bg-body border rounded p-2 mb-2">{% csrf_token %}
+            <input type="hidden" name="sugerencia" value="{{ i }}">
+            <div class="row g-2">
+              <div class="col-md-4"><label class="form-label small mb-0"><b>Dado</b></label><textarea name="dado" rows="2" class="form-control form-control-sm" required>{{ c.dado }}</textarea></div>
+              <div class="col-md-4"><label class="form-label small mb-0"><b>Cuando</b></label><textarea name="cuando" rows="2" class="form-control form-control-sm" required>{{ c.cuando }}</textarea></div>
+              <div class="col-md-4"><label class="form-label small mb-0"><b>Entonces</b></label><textarea name="entonces" rows="2" class="form-control form-control-sm" required>{{ c.entonces }}</textarea></div>
+            </div>
+            {% if notas %}<div class="small text-muted mt-1">{% for n in notas %}<div><i class="bi bi-lightbulb me-1"></i>{{ n }}</div>{% endfor %}</div>{% endif %}
+            <button class="btn btn-sm btn-primary mt-2"><i class="bi bi-plus-lg"></i> Agregar este criterio</button>
+          </form>
+          {% endif %}{% endfor %}
+          {% if criterios_sugeridos.con_marcadores %}
+          <div class="small text-muted"><i class="bi bi-info-circle me-1"></i>Los textos entre [corchetes] son datos que la IA no conoce: complétalos antes de agregar. <form method="post" action="{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}" class="d-inline m-0" data-espera>{% csrf_token %}<input type="hidden" name="ambito" value="sugeridos"><button class="btn btn-sm btn-outline-primary py-0 ms-1"><i class="bi bi-stars"></i> Proponer valores</button></form></div>
+          {% elif criterios_sugeridos.valores_de %}
+          <div class="small text-muted"><i class="bi bi-info-circle me-1"></i>Valores propuestos por {{ criterios_sugeridos.valores_de }}: son de referencia, confírmalos con el cliente.</div>
+          {% endif %}
+        </div>
+        {% endif %}
         {% for c in criterios %}
         <div class="gwt border rounded p-3 mb-2">
           <div class="d-flex gap-2">
@@ -147,6 +181,10 @@
           </form>
           {% endif %}
         </div>
+        {% if forloop.last %}
+        {% if valores_propuestos.ambito == 'criterios' %}<div class="mt-2">{% include 'requisitos/_valores_propuestos.html' %}</div>
+        {% elif marcadores_criterios %}<div class="alert alert-warning small py-2 mb-0 mt-2"><i class="bi bi-exclamation-triangle me-1"></i> Hay criterios con <mark class="defecto">[marcadores]</mark> sin completar. <form method="post" action="{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}" class="d-inline m-0" data-espera>{% csrf_token %}<input type="hidden" name="ambito" value="criterios"><button class="btn btn-sm btn-outline-primary py-0 ms-1"><i class="bi bi-stars"></i> Proponer valores</button></form></div>{% endif %}
+        {% endif %}
         {% empty %}
         <p class="text-muted small mb-0"><i class="bi bi-info-circle"></i> Aún no hay criterios de aceptación. Se proponen en la fase 5 (organización modular) o puedes agregarlos tú. El requisito no podrá aprobarse sin al menos uno.</p>
         {% endfor %}
@@ -197,9 +235,24 @@
 
   <div class="col-lg-4">
     <div class="card mb-3">
-      <div class="card-header">Atributos y entidades</div>
+      <div class="card-header">Atributos y entidades
+        {% if form_atributos %}
+        <form method="post" action="{% url 'requisitos:sugerir_organizacion' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
+          <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% else %}title="Proponer módulo y prioridad MoSCoW"{% endif %}><i class="bi bi-stars"></i> Sugerir con IA</button>
+        </form>
+        {% endif %}
+      </div>
       {% if form_atributos %}
       <form method="post" action="{% url 'requisitos:atributos' proyecto.pk requisito.codigo %}" class="card-body">{% csrf_token %}
+        {% if organizacion_sugerida %}
+        <div class="border border-primary-subtle bg-primary-subtle bg-opacity-25 rounded p-2 mb-3 small">
+          <div><i class="bi bi-stars text-primary me-1"></i><strong>Sugerencia</strong> <span class="text-muted">· {{ organizacion_sugerida.modelo }}</span></div>
+          <div class="mt-1">Módulo: <strong>{{ organizacion_sugerida.modulo }}</strong>{% if organizacion_sugerida.modulo_nuevo %} <span class="badge badge-soft-info">nuevo</span>{% endif %}
+            · Prioridad: <strong>{{ organizacion_sugerida.prioridad|capfirst }}</strong></div>
+          <div class="text-muted mt-1">{{ organizacion_sugerida.justificacion }}</div>
+          <div class="mt-1">Ya está en el formulario: revisa y pulsa <strong>Guardar atributos</strong>.</div>
+        </div>
+        {% endif %}
         {% with f=form_atributos %}
         <div class="mb-2"><label class="form-label small">{{ f.tipo.label }}</label>{{ f.tipo }}</div>
         <div class="mb-2"><label class="form-label small">{{ f.subcaracteristica_calidad.label }}</label>{{ f.subcaracteristica_calidad }}</div>
@@ -243,16 +296,52 @@
       </div>
     </div>
     {% if editable %}
-    <form method="post" action="{% url 'requisitos:descartar' proyecto.pk requisito.codigo %}"
-          onsubmit="return confirm('¿Descartar {{ requisito.codigo }}? Se eliminará y su texto de origen quedará marcado como ruido.')">{% csrf_token %}
-      <button class="btn btn-sm btn-outline-danger w-100"><i class="bi bi-trash me-1"></i> No es un requisito: descartar</button>
-    </form>
+    <button type="button" class="btn btn-sm btn-outline-danger w-100" data-bs-toggle="modal" data-bs-target="#modalDescartar"><i class="bi bi-trash me-1"></i> No es un requisito: descartar</button>
     {% endif %}
   </div>
 </div>
 
 {% if editable %}
+<div class="modal fade" id="modalDescartar" tabindex="-1" aria-labelledby="modalDescartarTitulo">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'requisitos:descartar' proyecto.pk requisito.codigo %}" class="modal-content">{% csrf_token %}
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title" id="modalDescartarTitulo">
+          <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger-subtle text-danger me-2" style="width:2.25rem;height:2.25rem"><i class="bi bi-trash"></i></span>
+          Descartar <span class="req-id">{{ requisito.codigo }}</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">Este enunciado no es un requisito. Al descartarlo:</p>
+        <ul class="small mb-3">
+          <li>Se elimina <strong>{{ requisito.codigo }}</strong> con su sugerencia EARS, defectos y criterios.</li>
+          <li>Su texto de origen queda marcado como <strong>ruido</strong> en la minuta.</li>        </ul>
+        {% if fragmentos %}
+        <div class="small text-muted mb-1">Texto de origen</div>
+        {% for f in fragmentos %}<blockquote class="border-start border-3 border-danger-subtle bg-body-tertiary rounded-end px-3 py-2 small mb-2">«{{ f.texto }}»</blockquote>{% endfor %}
+        {% endif %}
+        <div class="small text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Esta acción no se puede deshacer.</div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-danger"><i class="bi bi-trash me-1"></i> Sí, descartar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if editable %}
 <script>
+// «Sugerir con IA» puede tardar unos segundos: se muestra que está trabajando
+document.querySelectorAll('form[data-espera]').forEach(function (form) {
+  form.addEventListener('submit', function () {
+    var boton = form.querySelector('button');
+    boton.disabled = true;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Generando…';
+  });
+});
 (function () {
   var select = document.getElementById('patron'), plantilla = document.getElementById('plantilla');
   function mostrar() { plantilla.textContent = select.selectedOptions[0] ? select.selectedOptions[0].dataset.plantilla : ''; }

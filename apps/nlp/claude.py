@@ -209,3 +209,135 @@ def proponer_lote(items, modelo=MODELO_POR_DEFECTO, patrones=None):
     for (_, patron), r in zip(items, _por_indice(datos['propuestas'], len(items), 'sugerencia')):
         resultado.append(ears.Propuesta(patron or r['patron'], ' '.join(r['texto'].split())))
     return resultado
+
+
+# --------------------------------------------------------------- Criterios de aceptación
+
+SISTEMA_CRITERIOS = """Eres un analista de QA experto en ISO/IEC/IEEE 29148. Escribes criterios de aceptación
+Given-When-Then en español para un requisito ya validado (enunciado EARS).
+
+Reglas:
+1. Propón entre 2 y 3 criterios: el caso principal y casos alternativos o de error que el requisito implique
+   (por ejemplo, el dato no existe, se superó un límite, el usuario no tiene permiso). No inventes funciones
+   que el requisito no menciona.
+2. Cada criterio debe ser verificable por un tester: un resultado observable, no una intención.
+3. "dado" es el contexto previo, "cuando" la acción o evento, "entonces" el resultado esperado. Escribe cada
+   parte en minúscula inicial, sin las palabras "Dado", "Cuando" ni "Entonces" y sin punto final.
+4. NO inventes cifras, umbrales ni datos que el requisito no da: usa un marcador entre corchetes para que el
+   analista lo complete, por ejemplo "[N] segundos", "[mensaje de error]".
+5. Para requisitos no funcionales, describe la prueba que mide la cualidad (condiciones, medición y umbral).
+6. No repitas los criterios que el requisito ya tiene."""
+
+
+def proponer_criterios(enunciado, datos, existentes=(), modelo=MODELO_POR_DEFECTO):
+    """
+    Propone criterios Given-When-Then para un requisito. `datos` es un
+    ears.DatosRequisito; `existentes` son (dado, cuando, entonces) ya guardados.
+    """
+    from .organizacion import Criterio  # import local: organizacion no depende de Claude
+
+    esquema = {
+        'type': 'object',
+        'properties': {'criterios': {'type': 'array', 'items': {
+            'type': 'object',
+            'properties': {'dado': {'type': 'string'}, 'cuando': {'type': 'string'}, 'entonces': {'type': 'string'}},
+            'required': ['dado', 'cuando', 'entonces'],
+            'additionalProperties': False,
+        }}},
+        'required': ['criterios'],
+        'additionalProperties': False,
+    }
+    contenido = (
+        f'Requisito: {enunciado}\n'
+        f'Texto original del interesado: «{datos.texto_origen or "(no disponible)"}»\n'
+        f'Tipo: {datos.tipo} · ISO 25010: {datos.subcaracteristica or "—"} · Actor: {datos.actor or "—"}')
+    if existentes:
+        contenido += '\n\nCriterios que ya tiene (no los repitas):\n' + '\n'.join(
+            f'- Dado {d}, cuando {c}, entonces {e}' for d, c, e in existentes)
+    datos_json = _pedir_json(modelo, SISTEMA_CRITERIOS, contenido, esquema, esfuerzo='medium', max_tokens=4000)
+    limpiar = lambda t: ' '.join(t.split()).rstrip('.')
+    return [Criterio(limpiar(c['dado']), limpiar(c['cuando']), limpiar(c['entonces']))
+            for c in datos_json['criterios'] if c['dado'].strip() and c['cuando'].strip() and c['entonces'].strip()][:3]
+
+
+# --------------------------------------------------------------- Módulo y prioridad
+
+SISTEMA_ORGANIZACION = """Eres un analista de requisitos de software. Para un requisito ya validado propones:
+- modulo: el módulo funcional del sistema al que pertenece. Si alguno de los módulos existentes del proyecto
+  encaja, usa ese nombre EXACTO; si no, crea uno breve en español (2 a 4 palabras, por ejemplo
+  "Gestión de reservas", "Pagos", "Notificaciones"). Los no funcionales se agrupan por su cualidad
+  ("Rendimiento", "Seguridad", "Usabilidad", "Disponibilidad y continuidad").
+- prioridad MoSCoW: "must" (imprescindible para que el sistema cumpla su objetivo), "should" (importante pero
+  no bloqueante), "could" (deseable) o "wont" (fuera de esta versión). Básate en cómo lo expresó el interesado
+  ("tiene que", "debería", "sería bueno", "más adelante") y en su peso para el negocio.
+- justificacion: una frase breve en español que cite la expresión o la razón que motivó la prioridad."""
+
+
+def proponer_organizacion(enunciado, datos, modulos_existentes=(), modelo=MODELO_POR_DEFECTO):
+    """Módulo y prioridad MoSCoW para un requisito. Devuelve (modulo, prioridad, justificacion)."""
+    esquema = {
+        'type': 'object',
+        'properties': {
+            'modulo': {'type': 'string'},
+            'prioridad': {'type': 'string', 'enum': ['must', 'should', 'could', 'wont']},
+            'justificacion': {'type': 'string'},
+        },
+        'required': ['modulo', 'prioridad', 'justificacion'],
+        'additionalProperties': False,
+    }
+    contenido = (
+        f'Requisito: {enunciado}\n'
+        f'Texto original del interesado: «{datos.texto_origen or "(no disponible)"}»\n'
+        f'Tipo: {datos.tipo} · ISO 25010: {datos.subcaracteristica or "—"} · Actor: {datos.actor or "—"}\n'
+        f'Módulos existentes del proyecto: {", ".join(modulos_existentes) or "(ninguno todavía)"}')
+    r = _pedir_json(modelo, SISTEMA_ORGANIZACION, contenido, esquema, esfuerzo='low', max_tokens=2000)
+    modulo = ' '.join(r['modulo'].split()).rstrip('.')[:80]
+    # Si coincide con uno existente salvo mayúsculas, se usa el existente (no se duplica el módulo)
+    modulo = next((m for m in modulos_existentes if m.lower() == modulo.lower()), modulo)
+    return modulo, r['prioridad'], ' '.join(r['justificacion'].split())
+
+
+# --------------------------------------------------------------- Valores para [marcadores]
+
+SISTEMA_VALORES = """Eres un analista de requisitos de software. Un requisito tiene [marcadores] que el
+interesado todavía no definió. Para cada marcador propones un valor de referencia razonable para el dominio
+del sistema, que el analista confirmará con el cliente.
+
+Reglas:
+1. El valor REEMPLAZA al marcador completo, corchetes incluidos: escribe solo lo que va en su lugar y que la
+   frase quede bien escrita en español. Si después del marcador ya dice "segundos" o "%", da solo el número.
+2. Valores concretos y verificables (números, nombres de roles, mensajes, condiciones), sin rangos ni "aprox.".
+3. Si el texto original del interesado da una pista, úsala. Si no, usa referencias habituales de la industria
+   para ese tipo de sistema.
+4. motivo: una frase breve en español que explique de dónde sale el valor (pista del texto, estándar o práctica
+   común), para que el analista pueda defenderlo ante el cliente."""
+
+
+def proponer_valores(enunciado, datos, items, modelo=MODELO_POR_DEFECTO, sistema=''):
+    """
+    Un valor por marcador. `items` = [(etiqueta, marcador, texto donde aparece)].
+    Devuelve [(valor, motivo)] en el mismo orden.
+    """
+    if not items:
+        return []
+    esquema = {
+        'type': 'object',
+        'properties': {'valores': {'type': 'array', 'items': {
+            'type': 'object',
+            'properties': {'indice': {'type': 'integer'}, 'valor': {'type': 'string'}, 'motivo': {'type': 'string'}},
+            'required': ['indice', 'valor', 'motivo'],
+            'additionalProperties': False,
+        }}},
+        'required': ['valores'],
+        'additionalProperties': False,
+    }
+    contenido = (
+        f'Sistema: {sistema or "(no indicado)"}\n'
+        f'Requisito: {enunciado}\n'
+        f'Texto original del interesado: «{datos.texto_origen or "(no disponible)"}»\n'
+        f'Tipo: {datos.tipo} · ISO 25010: {datos.subcaracteristica or "—"} · Actor: {datos.actor or "—"}\n\n'
+        'Propón un valor para cada marcador (usa el mismo índice):\n' + '\n'.join(
+            f'[{i}] {marcador} en {etiqueta}: «{texto}»' for i, (etiqueta, marcador, texto) in enumerate(items)))
+    datos_json = _pedir_json(modelo, SISTEMA_VALORES, contenido, esquema, esfuerzo='medium', max_tokens=4000)
+    return [(' '.join(r['valor'].split()), ' '.join(r['motivo'].split()))
+            for r in _por_indice(datos_json['valores'], len(items), 'valor')]

@@ -5,6 +5,7 @@ Ejecutar:  python manage.py test apps.requisitos apps.nlp
 """
 
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
@@ -236,6 +237,131 @@ class OrganizacionModularTests(BaseRequisitos):
         respuesta = self.client.post(reverse('requisitos:nuevo_criterio', args=[self.proyecto.pk, 'RF-001']),
                                      {'dado': 'a', 'cuando': 'b', 'entonces': 'c'})
         self.assertEqual(respuesta.status_code, 403)
+
+
+@mock.patch('apps.nlp.claude.disponible', return_value=False)  # sin clave: se usan las reglas
+class CriteriosSugeridosTests(BaseRequisitos):
+    """Botón «Sugerir con IA»: propone criterios que el analista revisa antes de agregarlos."""
+
+    def sugerir(self, codigo='RF-001', **datos):
+        return self.client.post(self.url(codigo, 'sugerir_criterios'), datos)
+
+    def sugeridos(self, codigo='RF-001'):
+        return self.client.get(self.url(codigo, 'detalle')).context['criterios_sugeridos']
+
+    def test_requiere_el_enunciado_validado(self, _):
+        self.sugerir()
+        self.assertIsNone(self.sugeridos())
+
+    def test_sugiere_sin_guardar_y_el_analista_agrega(self, _):
+        self.client.post(self.url('RF-001'), {'accion': 'aceptar'})
+        self.sugerir()
+        sugeridos = self.sugeridos()
+        self.assertEqual(sugeridos['modelo'], 'Simulado (reglas)')
+        _, propuesta, _ = sugeridos['lista'][0]
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.assertEqual(rf1.criterios.count(), 0)          # nada se guarda solo
+        self.client.post(self.url('RF-001', 'nuevo_criterio'), {**propuesta, 'sugerencia': '0'})
+        self.assertEqual(rf1.criterios.count(), 1)
+        self.assertIsNone(self.sugeridos())                  # la sugerencia usada desaparece
+        self.sugerir()                                       # la misma propuesta ya no se repite
+        self.assertIsNone(self.sugeridos())
+
+    def test_descartar_sugerencias(self, _):
+        self.client.post(self.url('RF-001'), {'accion': 'aceptar'})
+        self.sugerir()
+        self.sugerir(accion='descartar')
+        self.assertIsNone(self.sugeridos())
+
+    def test_revisor_no_pide_sugerencias(self, _):
+        self.client.force_login(self.revisor)
+        self.assertEqual(self.sugerir().status_code, 403)
+
+
+@mock.patch('apps.nlp.claude.disponible', return_value=False)  # sin clave: se usan las reglas
+class OrganizacionSugeridaTests(BaseRequisitos):
+    """«Sugerir con IA» de módulo y prioridad: rellena el formulario sin guardar."""
+
+    def test_rellena_el_formulario_sin_guardar(self, _):
+        self.client.post(self.url('RF-002'), {'accion': 'aceptar'})
+        self.client.post(self.url('RF-002', 'sugerir_organizacion'))
+        contexto = self.client.get(self.url('RF-002', 'detalle')).context
+        sugerida = contexto['organizacion_sugerida']
+        self.assertEqual((sugerida['modulo'], sugerida['prioridad']), ('Notificaciones', 'should'))
+        self.assertIn('debería', sugerida['justificacion'])
+        self.assertEqual(contexto['form_atributos']['modulo_nombre'].value(), 'Notificaciones')
+        rf2 = Requisito.objects.get(codigo='RF-002')
+        self.assertIsNone(rf2.modulo)                       # no se guarda hasta «Guardar atributos»
+        self.assertIsNone(self.client.get(self.url('RF-002', 'detalle')).context['organizacion_sugerida'])
+
+    def test_requiere_el_enunciado_validado(self, _):
+        self.client.post(self.url('RF-002', 'sugerir_organizacion'))
+        self.assertIsNone(self.client.get(self.url('RF-002', 'detalle')).context['organizacion_sugerida'])
+
+
+class ProponerValoresTests(BaseRequisitos):
+    """«Proponer valores»: la IA sugiere, el analista confirma o cambia cada valor."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.post(self.url('RNF-001'), {'accion': 'editar', 'texto':
+                         'El sistema deberá responder en [N] segundos para el [P] % de las solicitudes.'})
+        self.rnf = Requisito.objects.get(codigo='RNF-001')
+        self.rnf.criterios.create(orden=1, dado='hay [N] usuarios', cuando='se consulta', entonces='responde')
+
+    def proponer(self, valores, **datos):
+        with mock.patch('apps.nlp.claude.disponible', return_value=True),              mock.patch('apps.nlp.claude.proponer_valores', return_value=valores) as llamada:
+            self.client.post(self.url('RNF-001', 'proponer_valores'), datos)
+        return llamada
+
+    def detalle(self):
+        return self.client.get(self.url('RNF-001', 'detalle')).context
+
+    def test_enunciado_propone_aplica_y_registra_quien_decidio(self):
+        llamada = self.proponer([('2', 'Práctica común.'), ('95', 'Percentil habitual.')], ambito='enunciado')
+        self.assertEqual([m for _, m, _ in llamada.call_args.args[2]], ['[N]', '[P]'])  # solo el enunciado
+        self.assertEqual(self.rnf.enunciado_final.count('['), 2)        # todavía no se cambia nada
+        self.client.post(self.url('RNF-001', 'proponer_valores'), {'accion': 'aplicar', 'valor_0': '2', 'valor_1': '99'})
+        self.rnf.refresh_from_db()
+        self.assertEqual(self.rnf.enunciado_final,
+                         'El sistema deberá responder en 2 segundos para el 99 % de las solicitudes.')
+        self.assertEqual(self.rnf.criterios.get().dado, 'hay [N] usuarios')   # los criterios no se tocan
+        historial = self.rnf.actividades.first().descripcion
+        self.assertIn('1 propuesto por', historial)
+        self.assertIn('1 escrito por el analista', historial)
+
+    def test_criterios_guardados(self):
+        llamada = self.proponer([('50', 'Carga típica.')], ambito='criterios')
+        self.assertEqual([e for e, _, _ in llamada.call_args.args[2]], ['Criterio 1 · Dado'])
+        self.assertEqual(self.detalle()['valores_propuestos']['ambito'], 'criterios')
+        self.client.post(self.url('RNF-001', 'proponer_valores'), {'accion': 'aplicar', 'valor_0': '50'})
+        self.assertEqual(self.rnf.criterios.get().dado, 'hay 50 usuarios')
+        self.assertFalse(self.detalle()['marcadores_criterios'])
+
+    def test_criterios_sugeridos_sin_agregar(self):
+        sesion = self.client.session
+        sesion[f'criterios_sugeridos_{self.rnf.pk}'] = {'modelo': 'Claude', 'lista': [
+            {'dado': 'hay [N] socios conectados', 'cuando': 'se consulta', 'entonces': 'responde en [T] s'}, None]}
+        sesion.save()
+        self.proponer([('100', 'Carga de un gimnasio mediano.'), ('2', 'Igual al requisito.')], ambito='sugeridos')
+        sugeridos = self.detalle()['criterios_sugeridos']
+        _, criterio, notas = sugeridos['lista'][0]
+        self.assertEqual((criterio['dado'], criterio['entonces']), ('hay 100 socios conectados', 'responde en 2 s'))
+        self.assertEqual(notas[0], '[N] → 100: Carga de un gimnasio mediano.')
+        self.assertFalse(sugeridos['con_marcadores'])
+        self.assertEqual(self.rnf.criterios.count(), 1)                 # sigue sin agregarse nada
+
+    def test_si_el_texto_cambio_no_aplica(self):
+        self.proponer([('2', 'a'), ('95', 'b')], ambito='enunciado')
+        Requisito.objects.filter(pk=self.rnf.pk).update(enunciado_final='El sistema deberá responder en [N] s.')
+        self.client.post(self.url('RNF-001', 'proponer_valores'), {'accion': 'aplicar', 'valor_0': '2'})
+        self.rnf.refresh_from_db()
+        self.assertEqual(self.rnf.enunciado_final, 'El sistema deberá responder en [N] s.')
+
+    @mock.patch('apps.nlp.claude.disponible', return_value=False)
+    def test_sin_ia_muestra_los_campos_vacios(self, _):
+        self.client.post(self.url('RNF-001', 'proponer_valores'), {'ambito': 'enunciado'})
+        self.assertEqual([v['valor'] for v in self.detalle()['valores_propuestos']['items']], ['', ''])
 
 
 class EdicionSinCambiosTests(BaseRequisitos):
