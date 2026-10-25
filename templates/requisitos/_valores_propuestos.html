@@ -1,0 +1,19 @@
+{# Recuadro «Valores propuestos» para los [marcadores] del enunciado o de los criterios #}
+<form method="post" action="{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}" id="valores"
+      class="border border-primary-subtle bg-primary-subtle bg-opacity-25 rounded p-3 mb-3">{% csrf_token %}
+  <input type="hidden" name="ambito" value="{{ valores_propuestos.ambito }}">
+  <div class="small mb-2"><i class="bi bi-stars text-primary me-1"></i><strong>Valores propuestos</strong>
+    <span class="text-muted">· {{ valores_propuestos.modelo }} · son valores de referencia: confírmalos con el cliente</span></div>
+  {% for v in valores_propuestos.items %}
+  <div class="bg-body border rounded p-2 mb-2">
+    <div class="small text-muted">{{ v.etiqueta }} · <mark class="defecto">{{ v.marcador }}</mark></div>
+    <input name="valor_{{ forloop.counter0 }}" value="{{ v.valor }}" class="form-control form-control-sm my-1" placeholder="Escribe el valor">
+    <div class="small text-muted"><i class="bi bi-lightbulb me-1"></i>{{ v.motivo }}</div>
+  </div>
+  {% endfor %}
+  <div class="d-flex gap-2">
+    <button name="accion" value="aplicar" class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i> Aplicar valores</button>
+    <button name="accion" value="descartar" class="btn btn-sm btn-light border">Descartar</button>
+  </div>
+  <div class="form-text">Los campos vacíos dejan su marcador sin cambios.</div>
+</form>
