@@ -33,7 +33,7 @@
   <header id="inicio" class="landing-hero">
     <div class="container">
       {% if diapositivas %}
-      <div id="carruselPortada" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6500" data-bs-pause="hover">
+      <div id="carruselPortada" class="carousel slide landing-carrusel inicial" data-bs-ride="carousel" data-bs-interval="6500" data-bs-pause="hover" style="--intervalo: 6500ms">
         {% if diapositivas|length > 1 %}
         <div class="carousel-indicators landing-indicadores">
           {% for d in diapositivas %}<button type="button" data-bs-target="#carruselPortada" data-bs-slide-to="{{ forloop.counter0 }}"{% if forloop.first %} class="active" aria-current="true"{% endif %} aria-label="{{ d.titulo }}"></button>{% endfor %}
@@ -44,19 +44,19 @@
           <div class="carousel-item{% if forloop.first %} active{% endif %}">
             <div class="row align-items-center g-4 g-lg-5">
               <div class="col-lg-6">
-                <span class="auth-pill"><i class="bi bi-stars me-1"></i> Formalización asistida de requisitos</span>
-                {% if forloop.first %}<h1 class="landing-titulo">{{ d.titulo }}</h1>{% else %}<h2 class="landing-titulo">{{ d.titulo }}</h2>{% endif %}
-                <p class="landing-lead">{{ d.texto }}</p>
-                <div class="d-flex flex-wrap gap-2">
+                <span class="auth-pill anima" style="--i: 0"><i class="bi bi-stars me-1"></i> Formalización asistida de requisitos</span>
+                {% if forloop.first %}<h1 class="landing-titulo anima" style="--i: 1">{{ d.titulo }}</h1>{% else %}<h2 class="landing-titulo anima" style="--i: 1">{{ d.titulo }}</h2>{% endif %}
+                <p class="landing-lead anima" style="--i: 2">{{ d.texto }}</p>
+                <div class="d-flex flex-wrap gap-2 anima" style="--i: 3">
                   {% if d.boton_texto %}<a href="{{ d.boton_enlace }}" class="btn btn-primary btn-lg">{{ d.boton_texto }} <i class="bi bi-arrow-right ms-1"></i></a>{% endif %}
                   {% if d.boton_enlace != '/cuentas/login/' %}<a href="{% url 'cuentas:login' %}" class="btn btn-light border btn-lg">Iniciar sesión</a>{% endif %}
                 </div>
               </div>
               <div class="col-lg-6">
                 {% if d.imagen %}
-                <img src="{% url 'portada:imagen' d.pk %}" class="landing-imagen" alt="{{ d.titulo }}"{% if not forloop.first %} loading="lazy"{% endif %}>
+                <img src="{% url 'portada:imagen' d.pk %}" class="landing-imagen anima-imagen" alt="{{ d.titulo }}">
                 {% else %}
-                <div class="landing-visual" aria-hidden="true"><i class="bi {{ d.icono }}"></i></div>
+                <div class="landing-visual anima-imagen" aria-hidden="true"><i class="bi {{ d.icono }}"></i></div>
                 {% endif %}
               </div>
             </div>
@@ -226,6 +226,23 @@
 {% block scripts %}
 <script>
 (function () {
+  // Carrusel: la barra de progreso del indicador activo se reinicia en cada cambio y al quitar el mouse
+  // (Bootstrap también reinicia su temporizador en ese momento, así quedan sincronizados)
+  const carrusel = document.getElementById('carruselPortada');
+  if (carrusel) {
+    const reiniciar = function () {
+      const activo = carrusel.querySelector('.landing-indicadores .active');
+      if (!activo) return;
+      activo.classList.remove('corriendo');
+      void activo.offsetWidth;  // fuerza a reiniciar la animación
+      activo.classList.add('corriendo');
+    };
+    carrusel.addEventListener('slide.bs.carousel', function () { carrusel.classList.remove('inicial'); }, { once: true });
+    carrusel.addEventListener('slid.bs.carousel', reiniciar);
+    carrusel.addEventListener('mouseleave', reiniciar);
+    reiniciar();
+  }
+
   // La barra superior gana fondo y sombra al bajar
   const nav = document.getElementById('landingNav');
   const fondo = function () { nav.classList.toggle('con-fondo', window.scrollY > 20); };

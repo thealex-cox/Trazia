@@ -21,10 +21,72 @@ html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .landing-visual { aspect-ratio: 16 / 11; border-radius: 28px; display: grid; place-items: center; background: var(--primary-grad); color: #fff; font-size: clamp(5rem, 11vw, 8.5rem); box-shadow: 0 30px 60px rgba(16, 163, 127, .25); position: relative; overflow: hidden; }
 .landing-visual::after { content: ""; position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, .12); right: -20%; top: -25%; }
 .landing-imagen { width: 100%; aspect-ratio: 16 / 11; object-fit: cover; border-radius: 28px; box-shadow: 0 30px 60px rgba(45, 42, 64, .18); }
-#carruselPortada .carousel-item { padding-bottom: 3.5rem; }
-.landing-indicadores { margin: 0; justify-content: flex-start; }
-.landing-indicadores [data-bs-target] { width: 28px; height: 6px; border-radius: 3px; border: 0; background: var(--primary-200); opacity: .5; }
-.landing-indicadores .active { background: var(--primary); opacity: 1; }
+/* Carrusel: transición propia en lugar del deslizamiento o el fundido de Bootstrap.
+   1) Todas las diapositivas ocupan la misma celda de una cuadrícula: el alto es el de la más alta (nada salta).
+   2) La que se va sube un poco y se desvanece rápido; la que llega entra después, por partes (.anima, con --i
+      para el orden) y la imagen con un zoom suave. Así los dos títulos nunca se ven encimados.
+   Bootstrap espera lo que dura la transición de la diapositiva que se va (--salida) antes de cambiar de clase. */
+.landing-carrusel { --salida: .38s; --entrada: .8s; --espera: .3s; --curva: cubic-bezier(.22, .8, .25, 1); --curva-salida: cubic-bezier(.3, 0, .5, 1); }
+.landing-carrusel .carousel-inner { display: grid; overflow: visible; }
+.landing-carrusel .carousel-item {
+  display: block; grid-area: 1 / 1; float: none; margin: 0; width: 100%; padding-bottom: 3.5rem;
+  transform: none !important; opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity var(--salida) ease, visibility 0s linear var(--salida);
+}
+.landing-carrusel .carousel-item.active,
+.landing-carrusel .carousel-item-next,
+.landing-carrusel .carousel-item-prev { visibility: visible; transition: opacity var(--salida) ease; }
+.landing-carrusel .carousel-item.active { opacity: 1; pointer-events: auto; }
+/* Durante el cambio: la que llega aparece; la que se va desaparece */
+.landing-carrusel .carousel-item-next.carousel-item-start,
+.landing-carrusel .carousel-item-prev.carousel-item-end { opacity: 1; transition: opacity .2s ease calc(var(--espera) - 50ms); }
+.landing-carrusel .carousel-item.active.carousel-item-start,
+.landing-carrusel .carousel-item.active.carousel-item-end { opacity: 0; transition: opacity var(--salida) var(--curva-salida); }
+
+/* Contenido de cada diapositiva */
+.landing-carrusel .anima, .landing-carrusel .anima-imagen {
+  transition: opacity var(--entrada) var(--curva), transform var(--entrada) var(--curva);
+  transition-delay: calc(var(--i, 0) * 90ms + var(--espera));
+}
+.landing-carrusel .carousel-item:not(.active) .anima { opacity: 0; transform: translateY(18px); }
+.landing-carrusel .carousel-item:not(.active) .anima-imagen { opacity: 0; transform: scale(.94) translateY(10px); }
+.landing-carrusel .anima-imagen { transition-delay: calc(var(--espera) + 50ms); }
+/* La que llega: sus partes entran escalonadas */
+.landing-carrusel .carousel-item-next.carousel-item-start .anima,
+.landing-carrusel .carousel-item-prev.carousel-item-end .anima,
+.landing-carrusel .carousel-item-next.carousel-item-start .anima-imagen,
+.landing-carrusel .carousel-item-prev.carousel-item-end .anima-imagen { opacity: 1; transform: none; }
+/* La que se va: todo sale a la vez, rápido y hacia arriba */
+.landing-carrusel .carousel-item.active.carousel-item-start .anima,
+.landing-carrusel .carousel-item.active.carousel-item-end .anima { opacity: 0; transform: translateY(-12px); transition-duration: var(--salida); transition-delay: 0s; transition-timing-function: var(--curva-salida); }
+.landing-carrusel .carousel-item.active.carousel-item-start .anima-imagen,
+.landing-carrusel .carousel-item.active.carousel-item-end .anima-imagen { opacity: 0; transform: scale(1.03); transition-duration: var(--salida); transition-delay: 0s; transition-timing-function: var(--curva-salida); }
+
+/* Al cargar la página, la primera diapositiva también entra por partes (solo hasta el primer cambio:
+   .inicial se quita en el evento slide.bs.carousel, si no se repetiría al volver a ella) */
+@keyframes entrar { from { opacity: 0; transform: translateY(18px); } }
+@keyframes entrar-imagen { from { opacity: 0; transform: scale(.94) translateY(10px); } }
+.landing-carrusel.inicial .carousel-item.active .anima { animation: entrar var(--entrada) var(--curva) backwards; animation-delay: calc(var(--i, 0) * 90ms + .1s); }
+.landing-carrusel.inicial .carousel-item.active .anima-imagen { animation: entrar-imagen .9s var(--curva) .2s backwards; }
+
+/* Indicadores: el activo se alarga y se llena como barra de progreso; se pausa con el mouse encima */
+.landing-indicadores { margin: 0; justify-content: flex-start; gap: 6px; }
+.landing-indicadores [data-bs-target] {
+  /* Los bordes transparentes de Bootstrap (arriba y abajo) se mantienen: agrandan la zona de clic */
+  position: relative; overflow: hidden; width: 22px; height: 6px; margin: 0; border-radius: 12px;
+  background-color: var(--primary-100); opacity: 1; transition: width .4s var(--curva, ease), background-color .3s;
+}
+.landing-indicadores [data-bs-target]:hover { background-color: var(--primary-200); }
+.landing-indicadores .active { width: 56px; background-color: var(--primary-100); }
+.landing-indicadores [data-bs-target]::after { content: ""; position: absolute; inset: 0; background: var(--primary); transform: scaleX(0); transform-origin: left; }
+.landing-indicadores .active.corriendo::after { animation: progreso var(--intervalo, 6.5s) linear forwards; }
+.landing-carrusel:hover .landing-indicadores .active::after { animation-play-state: paused; }
+@keyframes progreso { to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-carrusel .anima, .landing-carrusel .anima-imagen { transform: none !important; animation: none !important; transition: opacity .3s ease !important; }
+  .landing-indicadores .active::after { animation: none !important; transform: scaleX(1); }
+}
 .landing-control { width: 44px; height: 44px; top: auto; bottom: 0; opacity: 1; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 1.1rem; }
 .landing-control.carousel-control-prev { left: auto; right: 52px; }
 .landing-control.carousel-control-next { right: 0; }
