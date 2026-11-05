@@ -1,5 +1,5 @@
 {# Base del contenido de un modal cargado por data-modal-remoto (ver apps/core/modal.py). #}
-<form method="post" action="{{ request.get_full_path }}" class="modal-content">{% csrf_token %}
+<form method="post" action="{{ request.get_full_path }}" enctype="multipart/form-data" class="modal-content">{% csrf_token %}
   <div class="modal-header">
     <h5 class="modal-title">{% block titulo_modal %}{% endblock %}</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.core.modal import es_modal, guardado
+from apps.portada.models import Diapositiva, PreguntaFrecuente
 from apps.cuentas.roles import acceso
 
 from .mantenimiento import CATALOGOS
@@ -30,6 +31,8 @@ def index(request):
         'tipos_fuente': TipoFuente.objects.annotate(usos=Count('fuentes')),
         'plantillas_srs': PlantillaSrs.objects.annotate(usos=Count('versiones')),
         'secciones': SeccionSrs.objects.all(),
+        'diapositivas': Diapositiva.objects.all(),
+        'preguntas': PreguntaFrecuente.objects.all(),
     })
 
 
@@ -51,7 +54,8 @@ def formulario(request, tipo, pk=None):
     instancia = get_object_or_404(catalogo.modelo, pk=pk) if pk else None
     if instancia is None and not catalogo.crear:
         raise Http404('Este catálogo no admite registros nuevos.')
-    form = catalogo.formulario(request.POST if request.method == 'POST' else None, instance=instancia,
+    form = catalogo.formulario(request.POST if request.method == 'POST' else None,
+                               request.FILES if request.method == 'POST' else None, instance=instancia,
                                initial={'caracteristica_calidad': request.GET.get('caracteristica')})
     if request.method == 'POST' and form.is_valid():
         registro = form.save()

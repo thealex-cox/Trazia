@@ -3,33 +3,7 @@
 {% block titulo %}Iniciar sesión{% endblock %}
 {% block cuerpo %}
 <div class="auth">
-  <section class="auth-hero">
-    <div class="d-flex align-items-center gap-2 position-relative">
-      <img src="{% static 'img/logo.svg' %}" class="brand-logo" alt="Logo de Trazia">
-      <span class="lh-sm"><strong class="fs-5 d-block">{{ NOMBRE_PLATAFORMA }}</strong><small class="text-white-50">Cada requisito, con su origen.</small></span>
-    </div>
-
-    <div class="position-relative">
-      <span class="auth-pill"><i class="bi bi-stars me-1"></i> Formalización asistida de requisitos</span>
-      <h1 class="mt-3">Del lenguaje natural a especificaciones de requisitos <span class="text-gradient">claras, verificables y trazables.</span></h1>
-
-      <div class="auth-demo-card">
-        <div class="small text-white-50 mb-2"><i class="bi bi-chat-quote me-1"></i> Texto de origen</div>
-        <p class="auth-demo-origen">“Que el sistema sea <mark>rápido</mark> al cargar los horarios.”</p>
-        <div class="text-center my-2 text-white-50"><i class="bi bi-arrow-down"></i></div>
-        <div class="small text-white-50 mb-2"><i class="bi bi-magic me-1"></i> Requisito normalizado (EARS)</div>
-        <p class="auth-demo-ears mb-0">Cuando el paciente solicite los horarios, el sistema deberá mostrarlos en ≤ 2 segundos.</p>
-      </div>
-
-      <div class="row g-3 mt-2">
-        <div class="col-4"><div class="auth-stat"><strong>6</strong><span>fases del pipeline</span></div></div>
-        <div class="col-4"><div class="auth-stat"><strong>3</strong><span>roles con permisos</span></div></div>
-        <div class="col-4"><div class="auth-stat"><strong>PDF·DOCX</strong><span>exportación SRS</span></div></div>
-      </div>
-    </div>
-
-    <small class="text-white-50 position-relative">© 2026 UNEMI · Carrera de Ingeniería de Software</small>
-  </section>
+  {% include 'cuentas/_auth_hero.html' %}
 
   <section class="auth-form">
     <div class="auth-box">
@@ -93,7 +67,9 @@
       <p class="text-muted small text-center mt-2 mb-0">Haz clic en una cuenta para ingresar con ese rol.</p>
       {% endif %}
 
-      <p class="text-center text-muted small mt-4 mb-0"><i class="bi bi-shield-check text-success"></i> Conexión segura · Acceso controlado por roles</p>
+      <p class="text-center small mt-4 mb-2">¿No tienes cuenta? <a href="{% url 'cuentas:registro' %}" class="fw-semibold">Solicita acceso</a></p>
+      <p class="text-center small mb-2"><a href="{% url 'core:dashboard' %}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Volver al inicio</a></p>
+      <p class="text-center text-muted small mb-0"><i class="bi bi-shield-check text-success"></i> Conexión segura · Acceso controlado por roles</p>
     </div>
   </section>
 </div>

@@ -26,6 +26,100 @@ class LoginForm(AuthenticationForm):
         'inactive': 'Esta cuenta está desactivada. Contacta al administrador.',
     }
 
+    solicitud = None  # si la cuenta espera aprobación, la vista muestra su estado en vez del error
+
+    def clean(self):
+        try:
+            return super().clean()
+        except forms.ValidationError:
+            self.solicitud = self._solicitud_en_espera()
+            if self.solicitud:
+                raise forms.ValidationError('Tu cuenta todavía no está activa.', code='solicitud')
+            raise
+
+    def _solicitud_en_espera(self):
+        """
+        Solicitud pendiente o rechazada de esta cuenta, solo si la contraseña es correcta: así nadie puede
+        averiguar, probando correos, quién pidió una cuenta.
+        """
+        from .models import EstadoSolicitud
+        usuario_o_correo = (self.cleaned_data.get('username') or '').strip()
+        clave = self.cleaned_data.get('password') or ''
+        if not usuario_o_correo or not clave:
+            return None
+        campo = 'email__iexact' if '@' in usuario_o_correo else 'username__iexact'
+        usuario = Usuario.objects.filter(**{campo: usuario_o_correo}, is_active=False).first()
+        if usuario is None or not usuario.check_password(clave):
+            return None
+        solicitud = getattr(usuario, 'solicitud', None)
+        return solicitud if solicitud and solicitud.estado != EstadoSolicitud.APROBADA else None
+
+
+class RegistroForm(forms.Form):
+    """Registro público: crea la cuenta inactiva y una solicitud para el administrador."""
+    first_name = forms.CharField(label='Nombres', max_length=150)
+    last_name = forms.CharField(label='Apellidos', max_length=150)
+    email = forms.EmailField(label='Correo electrónico', help_text='Con este correo iniciarás sesión.')
+    organizacion = forms.CharField(label='Organización o institución', max_length=120)
+    rol_solicitado = forms.ChoiceField(label='¿Cómo usarás Trazia?', widget=forms.RadioSelect)
+    mensaje = forms.CharField(label='Mensaje para el administrador (opcional)', required=False, max_length=500,
+                              widget=forms.Textarea(attrs={'rows': 2, 'placeholder': 'Por ejemplo: en qué proyecto trabajarás'}))
+    password1 = forms.CharField(label='Contraseña', strip=False,
+                                widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+                                help_text='Al menos 8 caracteres; no puede ser solo números.')
+    password2 = forms.CharField(label='Confirmar contraseña', strip=False,
+                                widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
+
+    def __init__(self, *args, **kwargs):
+        from .models import RolSolicitado
+        super().__init__(*args, **kwargs)
+        self.fields['rol_solicitado'].choices = RolSolicitado.choices
+        _clases(self)
+        self.fields['rol_solicitado'].widget.attrs['class'] = 'form-check-input'
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if Usuario.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Ya hay una cuenta o una solicitud con este correo. Inicia sesión para ver su estado.')
+        return email
+
+    def clean(self):
+        datos = super().clean()
+        p1, p2 = datos.get('password1'), datos.get('password2')
+        if p1 and p2 and p1 != p2:
+            self.add_error('password2', 'Las contraseñas no coinciden.')
+        elif p1:
+            provisional = Usuario(username=(datos.get('email') or '').split('@')[0], email=datos.get('email') or '',
+                                  first_name=datos.get('first_name') or '', last_name=datos.get('last_name') or '')
+            try:
+                password_validation.validate_password(p1, provisional)
+            except forms.ValidationError as error:
+                self.add_error('password1', error)
+        return datos
+
+    @transaction.atomic
+    def save(self):
+        from .models import SolicitudCuenta
+        datos = self.cleaned_data
+        usuario = Usuario(username=_usuario_libre(datos['email']), email=datos['email'], is_active=False,
+                          first_name=datos['first_name'].strip(), last_name=datos['last_name'].strip())
+        usuario.set_password(datos['password1'])
+        usuario.save()
+        return SolicitudCuenta.objects.create(usuario=usuario, organizacion=datos['organizacion'].strip(),
+                                              rol_solicitado=datos['rol_solicitado'],
+                                              mensaje=datos['mensaje'].strip())
+
+
+def _usuario_libre(email):
+    """Nombre de usuario a partir del correo (cmendez@x.ec -> cmendez, cmendez2…)."""
+    import re
+    base = re.sub(r'[^\w.@+-]', '', email.split('@')[0].lower())[:140] or 'usuario'
+    nombre, n = base, 1
+    while Usuario.objects.filter(username__iexact=nombre).exists():
+        n += 1
+        nombre = f'{base}{n}'
+    return nombre
+
 
 # --- Gestión de usuarios (Administrador) y perfil ---
 

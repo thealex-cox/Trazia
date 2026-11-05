@@ -117,3 +117,15 @@ El chat de la esquina (`apps/asistente/`) responde con Claude y puede **leer** l
 - **Historial:** botón del reloj en el chat; se guardan las últimas N conversaciones de cada usuario.
 - **Memoria:** cada usuario la ve y la borra en **Mi perfil**.
 
+## Página de inicio y registro
+
+- **`/` sin sesión** muestra la página de inicio pública (`apps/portada`, `templates/portada/inicio.html`):
+  carrusel, cómo funciona, funciones, roles, cifras reales y preguntas frecuentes. Con sesión, `/` es el panel.
+- **Carrusel y preguntas frecuentes:** Catálogos base → pestaña **Página de inicio** (texto, imagen de hasta 3 MB,
+  botón, orden, activa y fechas de vigencia). Las imágenes se entregan por `/portada/imagen/<id>/`; el resto de
+  `media/` no es público.
+- **Registro con aprobación:** «Solicitar acceso» crea una cuenta inactiva y una solicitud. El administrador la
+  aprueba (eligiendo analista o revisor) o la rechaza con un motivo en **Usuarios y roles**, y recibe el aviso en la
+  campanita. Mientras tanto la persona ve el estado de su solicitud, también si intenta iniciar sesión (solo con la
+  contraseña correcta, para no revelar qué correos están registrados).
+

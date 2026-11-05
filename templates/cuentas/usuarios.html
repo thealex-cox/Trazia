@@ -21,6 +21,41 @@
   {% endfor %}
 </div>
 
+{% if solicitudes %}
+<div class="card mb-4 border-primary" id="solicitudes">
+  <div class="card-header d-flex align-items-center gap-2"><i class="bi bi-person-plus"></i> Solicitudes de acceso
+    <span class="badge badge-soft-primary">{{ solicitudes|length }} pendiente{{ solicitudes|length|pluralize }}</span></div>
+  <div class="list-group list-group-flush">
+    {% for s in solicitudes %}
+    <div class="list-group-item">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <div><strong>{{ s.usuario.get_full_name }}</strong> <span class="small text-muted">· {{ s.usuario.email }}</span>
+          <div class="small text-muted">{{ s.organizacion }} · pide ser <strong>{{ s.rol_solicitado }}</strong> · hace {{ s.creada_en|timesince }}</div>
+          {% if s.mensaje %}<div class="small mt-1"><i class="bi bi-chat-left-quote me-1 text-muted"></i>{{ s.mensaje }}</div>{% endif %}</div>
+        <div class="d-flex flex-wrap gap-2 align-items-start">
+          <form method="post" action="{% url 'cuentas:resolver_solicitud' s.pk %}" class="d-flex gap-1 m-0">{% csrf_token %}
+            <input type="hidden" name="accion" value="aprobar">
+            <select name="rol" class="form-select form-select-sm" aria-label="Rol para la cuenta">
+              {% for r in roles_solicitables %}<option value="{{ r }}"{% if r == s.rol_solicitado %} selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-check-lg me-1"></i>Aprobar</button>
+          </form>
+          <button class="btn btn-sm btn-light border" type="button" data-bs-toggle="collapse" data-bs-target="#rechazar{{ s.pk }}"><i class="bi bi-x-lg me-1"></i>Rechazar</button>
+        </div>
+      </div>
+      <form method="post" action="{% url 'cuentas:resolver_solicitud' s.pk %}" class="collapse mt-2" id="rechazar{{ s.pk }}">{% csrf_token %}
+        <input type="hidden" name="accion" value="rechazar">
+        <div class="input-group input-group-sm">
+          <input name="motivo" class="form-control" maxlength="255" placeholder="Motivo (lo verá la persona). Ej.: no pertenece a la institución" required>
+          <button class="btn btn-outline-danger">Rechazar solicitud</button>
+        </div>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 <div class="card mb-4">
   <form method="get" class="card-header">
     <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input name="q" value="{{ filtros.q }}" class="form-control" placeholder="Buscar por nombre, usuario o correo"></div>

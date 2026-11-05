@@ -273,6 +273,8 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .chatbot .msg { max-width: 85%; padding: .6rem .85rem; border-radius: 16px; font-size: .85rem; line-height: 1.45; }
 .chatbot .msg.bot { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; align-self: flex-start; }
 .chatbot .msg.user { background: var(--primary); color: #fff; border-bottom-right-radius: 4px; align-self: flex-end; }
+.miniatura { width: 64px; height: 40px; flex: none; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+.miniatura-icono { display: grid; place-items: center; background: var(--primary-grad); color: #fff; font-size: 1.1rem; border: 0; }
 .chatbot .msg p { margin: 0 0 .45rem; }
 .chatbot .msg p:last-child { margin-bottom: 0; }
 .chatbot .msg ul, .chatbot .msg ol { margin: 0 0 .45rem; padding-left: 1.1rem; }

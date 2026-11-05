@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     'apps.documentos',
     'apps.catalogos',
     'apps.asistente',
+    'apps.portada',
 ]
 
 MIDDLEWARE = [
@@ -111,4 +112,4 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTHENTICATION_BACKENDS = ['apps.cuentas.backends.UsuarioOCorreoBackend']
 LOGIN_URL = 'cuentas:login'
 LOGIN_REDIRECT_URL = 'core:dashboard'
-LOGOUT_REDIRECT_URL = 'cuentas:login'
+LOGOUT_REDIRECT_URL = 'core:dashboard'  # sin sesión, la raíz muestra la página de inicio pública

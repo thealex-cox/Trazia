@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Requisitos claros desde el lenguaje natural{% endblock %}
+{% block extra_head %}<link href="{% static 'css/portada.css' %}" rel="stylesheet">{% endblock %}
+{% block cuerpo %}
+<div class="landing">
+
+  {# Barra superior fija #}
+  <nav class="navbar navbar-expand-lg landing-nav" id="landingNav">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="#inicio">
+        <img src="{% static 'img/logo.svg' %}" class="brand-logo" alt=""><strong>{{ NOMBRE_PLATAFORMA }}</strong>
+      </a>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#landingMenu" aria-label="Menú">
+        <i class="bi bi-list fs-3"></i>
+      </button>
+      <div class="collapse navbar-collapse" id="landingMenu">
+        <ul class="navbar-nav mx-auto">
+          <li class="nav-item"><a class="nav-link" href="#como-funciona">Cómo funciona</a></li>
+          <li class="nav-item"><a class="nav-link" href="#funciones">Funciones</a></li>
+          <li class="nav-item"><a class="nav-link" href="#roles">Roles</a></li>
+          <li class="nav-item"><a class="nav-link" href="#preguntas">Preguntas</a></li>
+        </ul>
+        <div class="d-flex gap-2 py-2 py-lg-0">
+          <a href="{% url 'cuentas:login' %}" class="btn btn-light border">Iniciar sesión</a>
+          <a href="{% url 'cuentas:registro' %}" class="btn btn-primary">Solicitar acceso</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  {# Portada: carrusel editable desde Catálogos #}
+  <header id="inicio" class="landing-hero">
+    <div class="container">
+      {% if diapositivas %}
+      <div id="carruselPortada" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6500" data-bs-pause="hover">
+        {% if diapositivas|length > 1 %}
+        <div class="carousel-indicators landing-indicadores">
+          {% for d in diapositivas %}<button type="button" data-bs-target="#carruselPortada" data-bs-slide-to="{{ forloop.counter0 }}"{% if forloop.first %} class="active" aria-current="true"{% endif %} aria-label="{{ d.titulo }}"></button>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="carousel-inner">
+          {% for d in diapositivas %}
+          <div class="carousel-item{% if forloop.first %} active{% endif %}">
+            <div class="row align-items-center g-4 g-lg-5">
+              <div class="col-lg-6">
+                <span class="auth-pill"><i class="bi bi-stars me-1"></i> Formalización asistida de requisitos</span>
+                {% if forloop.first %}<h1 class="landing-titulo">{{ d.titulo }}</h1>{% else %}<h2 class="landing-titulo">{{ d.titulo }}</h2>{% endif %}
+                <p class="landing-lead">{{ d.texto }}</p>
+                <div class="d-flex flex-wrap gap-2">
+                  {% if d.boton_texto %}<a href="{{ d.boton_enlace }}" class="btn btn-primary btn-lg">{{ d.boton_texto }} <i class="bi bi-arrow-right ms-1"></i></a>{% endif %}
+                  {% if d.boton_enlace != '/cuentas/login/' %}<a href="{% url 'cuentas:login' %}" class="btn btn-light border btn-lg">Iniciar sesión</a>{% endif %}
+                </div>
+              </div>
+              <div class="col-lg-6">
+                {% if d.imagen %}
+                <img src="{% url 'portada:imagen' d.pk %}" class="landing-imagen" alt="{{ d.titulo }}"{% if not forloop.first %} loading="lazy"{% endif %}>
+                {% else %}
+                <div class="landing-visual" aria-hidden="true"><i class="bi {{ d.icono }}"></i></div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if diapositivas|length > 1 %}
+        <button class="carousel-control-prev landing-control" type="button" data-bs-target="#carruselPortada" data-bs-slide="prev"><i class="bi bi-chevron-left"></i><span class="visually-hidden">Anterior</span></button>
+        <button class="carousel-control-next landing-control" type="button" data-bs-target="#carruselPortada" data-bs-slide="next"><i class="bi bi-chevron-right"></i><span class="visually-hidden">Siguiente</span></button>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <h1 class="landing-titulo">Del lenguaje natural a requisitos claros, verificables y trazables</h1>
+        <p class="landing-lead mx-auto">Trazia convierte minutas y entrevistas en una especificación de requisitos conforme a ISO/IEC/IEEE 29148.</p>
+        <a href="{% url 'cuentas:registro' %}" class="btn btn-primary btn-lg">Solicitar acceso</a>
+      </div>
+      {% endif %}
+      <a href="#problema" class="landing-bajar" aria-label="Ver más"><i class="bi bi-chevron-double-down"></i></a>
+    </div>
+  </header>
+
+  {# El problema y la solución #}
+  <section id="problema" class="landing-seccion">
+    <div class="container">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-5 revelar">
+          <span class="landing-etiqueta">El problema</span>
+          <h2 class="landing-h2">Los requisitos nacen ambiguos</h2>
+          <p class="text-muted">Las necesidades del cliente llegan en minutas, correos y entrevistas. Palabras como «rápido», «fácil» o
+            «etc.» no se pueden probar, y cada malentendido se paga después en el desarrollo.</p>
+          <p class="text-muted mb-0">Trazia detecta esos defectos y propone un enunciado verificable, que el analista valida antes de seguir.</p>
+        </div>
+        <div class="col-lg-7 revelar">
+          <div class="landing-antes-despues">
+            <div class="landing-antes">
+              <small><i class="bi bi-chat-quote me-1"></i> Texto de origen</small>
+              <p>“Que el sistema sea <mark>rápido</mark> al cargar los horarios <mark>y fácil</mark> de usar.”</p>
+              <div class="d-flex flex-wrap gap-1"><span class="badge badge-soft-danger">Ambigüedad</span><span class="badge badge-soft-warning">No verificable</span><span class="badge badge-soft-info">Multiplicidad</span></div>
+            </div>
+            <div class="landing-flecha"><i class="bi bi-arrow-right"></i></div>
+            <div class="landing-despues">
+              <small><i class="bi bi-magic me-1"></i> Requisito EARS validado</small>
+              <p><strong>Cuando</strong> el paciente solicite los horarios, el sistema <strong>deberá</strong> mostrarlos en ≤ 2 segundos.</p>
+              <div class="d-flex flex-wrap gap-1"><span class="badge badge-soft-primary">Eficiencia de desempeño</span><span class="badge badge-soft-success">Verificable</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# Cómo funciona: las fases del catálogo #}
+  <section id="como-funciona" class="landing-seccion landing-suave">
+    <div class="container">
+      <div class="text-center mb-5 revelar">
+        <span class="landing-etiqueta">Cómo funciona</span>
+        <h2 class="landing-h2">{{ fases|length|default:6 }} fases, con tu validación en cada paso</h2>
+      </div>
+      <div class="row g-3">
+        {% for f in fases %}
+        <div class="col-md-6 col-lg-4 revelar" style="--retraso: {{ forloop.counter0 }}">
+          <div class="landing-fase">
+            <span class="landing-fase-num">{{ f.numero }}</span>
+            <i class="bi {{ f.icono }}"></i>
+            <h3>{{ f.nombre }}</h3>
+            <p>{{ f.descripcion }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {# Funciones #}
+  <section id="funciones" class="landing-seccion">
+    <div class="container">
+      <div class="text-center mb-5 revelar">
+        <span class="landing-etiqueta">Funciones</span>
+        <h2 class="landing-h2">Todo el ciclo del requisito en un solo lugar</h2>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-4 revelar"><div class="landing-funcion"><i class="bi bi-person-check"></i><h3>Validación humana</h3><p>Aceptas, editas o rechazas cada sugerencia. Nada entra al SRS sin tu revisión.</p></div></div>
+        <div class="col-md-6 col-lg-4 revelar"><div class="landing-funcion"><i class="bi bi-diagram-3"></i><h3>Trazabilidad</h3><p>Cada requisito enlaza al fragmento de texto del que salió y a su módulo. Exportable a CSV.</p></div></div>
+        <div class="col-md-6 col-lg-4 revelar"><div class="landing-funcion"><i class="bi bi-clipboard-check"></i><h3>Flujo de revisión</h3><p>El revisor aprueba u observa; el analista corrige y reenvía. Todo queda en el historial.</p></div></div>
+        <div class="col-md-6 col-lg-4 revelar"><div class="landing-funcion"><i class="bi bi-robot"></i><h3>Asistente con IA</h3><p>Pregunta qué requisitos están observados o qué significa EARS: responde con los datos de tus proyectos.</p></div></div>
+        <div class="col-md-6 col-lg-4 revelar"><div class="landing-funcion"><i class="bi bi-list-check"></i><h3>Criterios Given-When-Then</h3><p>Criterios de aceptación y prioridad MoSCoW para que cada requisito se pueda probar.</p></div></div>
+        <div class="col-md-6 col-lg-4 revelar"><div class="landing-funcion"><i class="bi bi-file-earmark-arrow-down"></i><h3>SRS por versiones</h3><p>Documento conforme a ISO/IEC/IEEE 29148, en DOCX y PDF, con versiones 1.0, 1.1…</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  {# Roles #}
+  <section id="roles" class="landing-seccion landing-suave">
+    <div class="container">
+      <div class="text-center mb-5 revelar">
+        <span class="landing-etiqueta">Roles</span>
+        <h2 class="landing-h2">Cada persona ve lo que necesita</h2>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-4 revelar"><div class="landing-rol"><span class="landing-rol-icono badge-soft-danger"><i class="bi bi-shield-lock"></i></span><h3>Administrador</h3><p>Aprueba las cuentas, asigna roles y mantiene los catálogos y el asistente.</p></div></div>
+        <div class="col-md-4 revelar"><div class="landing-rol"><span class="landing-rol-icono bg-primary-soft text-primary"><i class="bi bi-pencil-square"></i></span><h3>Analista de requisitos</h3><p>Carga los textos, ejecuta el pipeline, valida cada requisito y genera el SRS.</p></div></div>
+        <div class="col-md-4 revelar"><div class="landing-rol"><span class="landing-rol-icono badge-soft-info"><i class="bi bi-eye"></i></span><h3>Revisor / Interesado</h3><p>Aprueba u observa los requisitos y aprueba la versión final del documento.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  {% if cifras %}
+  <section class="landing-cifras">
+    <div class="container">
+      <div class="row g-4 text-center">
+        {% for valor, etiqueta in cifras %}
+        <div class="col-6 col-lg-3 revelar"><strong class="landing-cifra" data-contar="{{ valor }}">{{ valor }}</strong><span>{{ etiqueta }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {# Preguntas frecuentes: editables desde Catálogos #}
+  {% if preguntas %}
+  <section id="preguntas" class="landing-seccion">
+    <div class="container landing-angosto">
+      <div class="text-center mb-5 revelar">
+        <span class="landing-etiqueta">Preguntas frecuentes</span>
+        <h2 class="landing-h2">Lo que suelen preguntarnos</h2>
+      </div>
+      <div class="accordion landing-acordeon revelar" id="acordeonPreguntas">
+        {% for p in preguntas %}
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button{% if not forloop.first %} collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#pregunta{{ p.pk }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}">{{ p.pregunta }}</button></h3>
+          <div id="pregunta{{ p.pk }}" class="accordion-collapse collapse{% if forloop.first %} show{% endif %}" data-bs-parent="#acordeonPreguntas">
+            <div class="accordion-body">{{ p.respuesta|linebreaksbr }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {# Cierre #}
+  <section class="landing-seccion pt-0">
+    <div class="container">
+      <div class="landing-cta revelar">
+        <div>
+          <h2>¿Listo para escribir requisitos que se puedan probar?</h2>
+          <p>Solicita tu cuenta: un administrador la revisa y te asigna el rol de analista o de revisor.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'cuentas:registro' %}" class="btn btn-light btn-lg">Solicitar acceso</a>
+          <a href="{% url 'cuentas:login' %}" class="btn btn-outline-light btn-lg">Iniciar sesión</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="landing-pie">
+    <div class="container d-flex flex-wrap justify-content-between gap-3">
+      <span class="d-flex align-items-center gap-2"><img src="{% static 'img/logo.svg' %}" class="brand-logo" alt=""><strong>{{ NOMBRE_PLATAFORMA }}</strong> <span class="text-muted">· Cada requisito, con su origen.</span></span>
+      <span class="text-muted small">© 2026 UNEMI · Carrera de Ingeniería de Software · ISO/IEC/IEEE 29148:2018</span>
+    </div>
+  </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // La barra superior gana fondo y sombra al bajar
+  const nav = document.getElementById('landingNav');
+  const fondo = function () { nav.classList.toggle('con-fondo', window.scrollY > 20); };
+  window.addEventListener('scroll', fondo, { passive: true });
+  fondo();
+  // En el celular, el menú se cierra al elegir una sección
+  document.querySelectorAll('#landingMenu .nav-link').forEach(function (a) {
+    a.addEventListener('click', function () { bootstrap.Collapse.getOrCreateInstance('#landingMenu', { toggle: false }).hide(); });
+  });
+
+  // Las secciones aparecen al llegar a ellas; los contadores cuentan desde cero
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const contar = function (el) {
+    const fin = parseInt(el.dataset.contar, 10) || 0, inicio = performance.now(), dur = 1200;
+    const paso = function (t) {
+      const avance = Math.min(1, (t - inicio) / dur);
+      el.textContent = Math.round(fin * (1 - Math.pow(1 - avance, 3))).toLocaleString('es-EC');
+      if (avance < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  };
+  if (quieto || !('IntersectionObserver' in window)) {
+    document.querySelectorAll('.revelar').forEach(function (el) { el.classList.add('visible'); });
+    return;
+  }
+  const observador = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('visible');
+      e.target.querySelectorAll('[data-contar]').forEach(contar);
+      observador.unobserve(e.target);
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.revelar').forEach(function (el) { observador.observe(el); });
+})();
+</script>
+{% endblock %}

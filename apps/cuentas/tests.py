@@ -15,6 +15,7 @@ from .roles import ADMINISTRADOR, ANALISTA, REVISOR, rol_de
 
 Usuario = get_user_model()
 CLAVE = 'FitLife2026!'
+CLAVE_REGISTRO = 'Requisitos#Claros26'
 
 
 class UsuariosTests(TestCase):
@@ -191,3 +192,112 @@ class PerfilTests(TestCase):
         respuesta = self.client.post(reverse('cuentas:perfil'), {
             'accion': 'clave', 'old_password': 'mala', 'new_password1': 'Nueva2026!x', 'new_password2': 'Nueva2026!x'})
         self.assertIn('old_password', respuesta.context['form_clave'].errors)
+
+
+class RegistroTests(TestCase):
+    """Registro público con aprobación del administrador."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = crear_usuario('admin', ADMINISTRADOR, 'Roberto')
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+
+    def registrar(self, **cambios):
+        datos = {'first_name': 'Carla', 'last_name': 'Méndez', 'email': 'CMendez@FitLife.ec', 'organizacion': 'FitLife',
+                 'rol_solicitado': ANALISTA, 'mensaje': 'Proyecto de reservas', 'password1': CLAVE_REGISTRO, 'password2': CLAVE_REGISTRO}
+        datos.update(cambios)
+        return self.client.post(reverse('cuentas:registro'), datos)
+
+    def entrar(self, clave=CLAVE_REGISTRO, usuario='cmendez@fitlife.ec'):
+        return self.client.post(reverse('cuentas:login'), {'username': usuario, 'password': clave})
+
+    def test_registro_crea_cuenta_inactiva_y_muestra_el_estado(self):
+        from .models import SolicitudCuenta
+        respuesta = self.registrar()
+        self.assertRedirects(respuesta, reverse('cuentas:solicitud_estado'))
+        carla = Usuario.objects.get(email='cmendez@fitlife.ec')
+        self.assertFalse(carla.is_active)
+        self.assertEqual(carla.username, 'cmendez')
+        self.assertIsNone(rol_de(carla))
+        self.assertEqual(SolicitudCuenta.objects.get().estado, 'pendiente')
+        estado = self.client.get(reverse('cuentas:solicitud_estado'))
+        self.assertContains(estado, 'Tu solicitud está en revisión')
+        self.assertContains(estado, 'No necesitas hacer nada más')
+
+    def test_validaciones(self):
+        self.registrar()
+        self.assertContains(self.registrar(), 'Ya hay una cuenta o una solicitud con este correo')
+        respuesta = self.registrar(email='otra@x.ec', password2='distinta')
+        self.assertContains(respuesta, 'Las contraseñas no coinciden')
+        respuesta = self.registrar(email='otra@x.ec', rol_solicitado=ADMINISTRADOR)  # nadie pide ser administrador
+        self.assertFalse(Usuario.objects.filter(email='otra@x.ec').exists())
+
+    def test_entrar_con_la_cuenta_pendiente_muestra_su_estado(self):
+        self.registrar()
+        self.client.logout()
+        self.client.session.flush()
+        self.assertRedirects(self.entrar(), reverse('cuentas:solicitud_estado'))
+        self.assertContains(self.client.get(reverse('cuentas:solicitud_estado')), 'en revisión')
+
+    def test_con_clave_incorrecta_no_revela_la_solicitud(self):
+        self.registrar()
+        self.client.session.flush()
+        respuesta = self.entrar(clave='Equivocada2026!')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Usuario o contraseña incorrectos')
+
+    def test_aprobar_activa_la_cuenta_con_el_rol(self):
+        from .models import SolicitudCuenta
+        self.registrar()
+        solicitud = SolicitudCuenta.objects.get()
+        self.client.force_login(self.admin)
+        usuarios = self.client.get(reverse('cuentas:usuarios'))
+        self.assertContains(usuarios, 'Solicitudes de acceso')
+        self.assertNotIn('cmendez', [u['usuario'] for u in usuarios.context['usuarios']])  # aún no está en la tabla
+        self.client.post(reverse('cuentas:resolver_solicitud', args=[solicitud.pk]), {'accion': 'aprobar', 'rol': REVISOR})
+        carla = Usuario.objects.get(email='cmendez@fitlife.ec')
+        self.assertTrue(carla.is_active)
+        self.assertEqual(rol_de(carla), REVISOR)
+        self.client.logout()
+        self.assertRedirects(self.entrar(), reverse('core:dashboard'), fetch_redirect_response=False)
+        # No se puede resolver dos veces
+        self.client.force_login(self.admin)
+        self.client.post(reverse('cuentas:resolver_solicitud', args=[solicitud.pk]), {'accion': 'rechazar', 'motivo': 'x'})
+        solicitud.refresh_from_db()
+        self.assertEqual(solicitud.estado, 'aprobada')
+
+    def test_aprobar_nunca_da_rol_de_administrador(self):
+        from .models import SolicitudCuenta
+        self.registrar()
+        self.client.force_login(self.admin)
+        self.client.post(reverse('cuentas:resolver_solicitud', args=[SolicitudCuenta.objects.get().pk]),
+                         {'accion': 'aprobar', 'rol': ADMINISTRADOR})
+        self.assertFalse(Usuario.objects.get(email='cmendez@fitlife.ec').is_active)
+
+    def test_rechazar_muestra_el_motivo(self):
+        from .models import SolicitudCuenta
+        self.registrar()
+        self.client.force_login(self.admin)
+        self.client.post(reverse('cuentas:resolver_solicitud', args=[SolicitudCuenta.objects.get().pk]),
+                         {'accion': 'rechazar', 'motivo': 'No pertenece a la institución'})
+        self.client.logout()
+        self.assertRedirects(self.entrar(), reverse('cuentas:solicitud_estado'))
+        estado = self.client.get(reverse('cuentas:solicitud_estado'))
+        self.assertContains(estado, 'Solicitud no aprobada')
+        self.assertContains(estado, 'No pertenece a la institución')
+
+    def test_solo_el_administrador_resuelve_y_recibe_el_aviso(self):
+        from apps.core.avisos import avisos_de
+        from .models import SolicitudCuenta
+        self.registrar()
+        solicitud = SolicitudCuenta.objects.get()
+        self.client.force_login(self.analista)
+        self.assertEqual(self.client.post(reverse('cuentas:resolver_solicitud', args=[solicitud.pk]),
+                                          {'accion': 'aprobar', 'rol': ANALISTA}).status_code, 403)
+        self.assertEqual(avisos_de(self.analista)[0], [])
+        avisos, nuevos = avisos_de(self.admin)
+        self.assertEqual(avisos[0]['descripcion'], f'Pidió acceso como {ANALISTA}')
+        self.assertEqual(nuevos, 1)

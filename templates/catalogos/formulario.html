@@ -9,7 +9,7 @@
     <h1>{% if instancia %}Editar{% else %}Nuevo{% endif %} {{ catalogo.titulo }}</h1>
   </div>
 </div>
-<form method="post" class="card" style="max-width:720px">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:720px">{% csrf_token %}
   <div class="card-body">{% include 'catalogos/_campos.html' %}</div>
   <div class="card-footer bg-white d-flex justify-content-end gap-2 py-3">
     <a href="{% url 'catalogos:index' %}#{{ catalogo.pestana }}" class="btn btn-light border">Cancelar</a>

@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_not_required
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -11,6 +12,15 @@ from apps.requisitos.models import Requisito
 from . import avisos, metricas
 from .busqueda import buscar_en, patron
 from .models import RegistroActividad
+
+
+@login_not_required
+def inicio(request):
+    """La raíz del sitio: el panel para quien inició sesión y la página de inicio pública para el resto."""
+    if not request.user.is_authenticated:
+        from apps.portada.views import pagina_inicio
+        return pagina_inicio(request)
+    return dashboard(request)
 
 
 @acceso('dashboard')

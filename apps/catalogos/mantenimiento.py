@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 from django import forms
 
+from apps.portada.models import Diapositiva, PreguntaFrecuente
+
 from .models import (
     CaracteristicaCalidad, FasePipeline, ModeloLenguaje, PatronEars, PlantillaSrs, ReglaLexica, SeccionSrs,
     SubcaracteristicaCalidad, TipoDefecto, TipoFuente,
@@ -129,6 +131,25 @@ class SeccionSrsForm(FormularioCatalogo):
         fields = ['titulo']
 
 
+class DiapositivaForm(FormularioCatalogo):
+    class Meta:
+        model = Diapositiva
+        fields = ['titulo', 'texto', 'imagen', 'icono', 'boton_texto', 'boton_enlace', 'orden', 'desde', 'hasta',
+                  'activa']
+        widgets = {'texto': forms.Textarea(attrs={'rows': 2}),
+                   'desde': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                   'hasta': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                   'imagen': forms.ClearableFileInput(attrs={'accept': '.jpg,.jpeg,.png,.webp'})}
+        help_texts = {'boton_enlace': 'Ruta de Trazia (/cuentas/registro/), sección de la portada (#funciones) o https://…'}
+
+
+class PreguntaFrecuenteForm(FormularioCatalogo):
+    class Meta:
+        model = PreguntaFrecuente
+        fields = ['pregunta', 'respuesta', 'orden', 'activa']
+        widgets = {'respuesta': forms.Textarea(attrs={'rows': 4})}
+
+
 @dataclass
 class Catalogo:
     titulo: str                 # en singular, para "Nuevo …" / "Editar …"
@@ -158,4 +179,8 @@ CATALOGOS = {
     'plantilla-srs': Catalogo('plantilla SRS', PlantillaSrs, PlantillaSrsForm, 'srs', campo_activo='activa'),
     'seccion-srs': Catalogo('sección del SRS', SeccionSrs, SeccionSrsForm, 'srs', crear=False, eliminar=False,
                             aviso='Las 6 secciones son fijas: solo se cambia su título en el documento.'),
+    'diapositiva': Catalogo('diapositiva del carrusel', Diapositiva, DiapositivaForm, 'portada',
+                            campo_activo='activa'),
+    'pregunta': Catalogo('pregunta frecuente', PreguntaFrecuente, PreguntaFrecuenteForm, 'portada',
+                         campo_activo='activa'),
 }

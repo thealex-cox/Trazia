@@ -5,13 +5,16 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST
 
 from apps.core.busqueda import buscar_en
 from apps.core.modal import es_modal, guardado
 
-from .forms import AsignarProyectosForm, LoginForm, PerfilForm, UsuarioForm
+from . import solicitudes
+from .forms import AsignarProyectosForm, LoginForm, PerfilForm, RegistroForm, UsuarioForm
+from .models import EstadoSolicitud, RolSolicitado, SolicitudCuenta
 from .roles import ACCESOS, ADMINISTRADOR, ANALISTA, REVISOR, ROLES, acceso, rol_de
 
 # Cuentas creadas por "python manage.py crear_usuarios_demo" (solo se muestran con DEBUG=True)
@@ -33,16 +36,67 @@ class LoginView(auth_views.LoginView):
             self.request.session.set_expiry(0)  # expira al cerrar el navegador
         return super().form_valid(form)
 
+    def form_invalid(self, form):
+        # Cuenta que espera aprobación (o fue rechazada): se muestra su estado, no un error genérico
+        if form.solicitud:
+            self.request.session[SESION_SOLICITUD] = form.solicitud.pk
+            return redirect('cuentas:solicitud_estado')
+        return super().form_invalid(form)
+
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto['cuentas_demo'] = CUENTAS_DEMO if settings.DEBUG else []
         return contexto
 
 
+SESION_SOLICITUD = 'solicitud_cuenta'
+
+
+@login_not_required
+def registro(request):
+    if request.user.is_authenticated:
+        return redirect('core:dashboard')
+    form = RegistroForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        solicitud = form.save()
+        request.session[SESION_SOLICITUD] = solicitud.pk
+        return redirect('cuentas:solicitud_estado')
+    return render(request, 'cuentas/registro.html', {'form': form})
+
+
+@login_not_required
+def solicitud_estado(request):
+    """Estado de la solicitud de quien se registró (o intentó entrar) en esta sesión del navegador."""
+    solicitud = SolicitudCuenta.objects.filter(pk=request.session.get(SESION_SOLICITUD)).select_related('usuario').first()
+    if solicitud is None:
+        return redirect('cuentas:login')
+    return render(request, 'cuentas/solicitud_estado.html', {'solicitud': solicitud, 'estados': EstadoSolicitud})
+
+
+@acceso('usuarios')
+@require_POST
+def resolver_solicitud(request, pk):
+    solicitud = get_object_or_404(SolicitudCuenta, pk=pk)
+    nombre = solicitud.usuario.get_full_name() or solicitud.usuario.email
+    try:
+        if request.POST.get('accion') == 'aprobar':
+            solicitudes.aprobar(solicitud, request.user, request.POST.get('rol', ''))
+            messages.success(request, f'Cuenta de {nombre} activada como {request.POST.get("rol")}. '
+                                      'Ya puede iniciar sesión; recuerda asignarle sus proyectos.')
+        else:
+            solicitudes.rechazar(solicitud, request.user, request.POST.get('motivo', ''))
+            messages.info(request, f'Solicitud de {nombre} rechazada.')
+    except (solicitudes.SolicitudYaResuelta, ValueError) as error:
+        messages.error(request, str(error))
+    return redirect(reverse('cuentas:usuarios') + '#solicitudes')
+
+
 def _contexto_usuarios(request, form):
     filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'rol')}
     lista = []
-    for u in get_user_model().objects.prefetch_related('groups').order_by('first_name', 'username'):
+    cuentas = (get_user_model().objects.prefetch_related('groups').order_by('first_name', 'username')
+               .exclude(solicitud__estado__in=[EstadoSolicitud.PENDIENTE, EstadoSolicitud.RECHAZADA]))
+    for u in cuentas:
         nombre = u.get_full_name() or u.username
         rol = rol_de(u) or 'Sin rol'
         if filtros['q'] and not buscar_en(f'{nombre} {u.username} {u.email}', filtros['q']):
@@ -73,6 +127,8 @@ def _contexto_usuarios(request, form):
         'conteo': {rol: sum(1 for u in todos if rol_de(u) == rol) for rol in ROLES},
         'matriz': matriz,
         'form': form,
+        'solicitudes': solicitudes.pendientes(),
+        'roles_solicitables': RolSolicitado.values,
     }
 
 

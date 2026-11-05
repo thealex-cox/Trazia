@@ -23,6 +23,7 @@
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reglas"><i class="bi bi-spellcheck me-1"></i> Reglas y defectos</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#modelos"><i class="bi bi-cpu me-1"></i> Modelos y fuentes</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#srs"><i class="bi bi-file-earmark-text me-1"></i> Fases y SRS</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#portada"><i class="bi bi-window me-1"></i> Página de inicio</button></li>
     </ul>
   </div>
   <div class="tab-content">
@@ -141,6 +142,38 @@
       </div>
     </div>
 
+
+    <div class="tab-pane fade" id="portada">
+      <div class="p-3 d-flex flex-wrap gap-2 justify-content-between align-items-center"><span class="small text-muted">Lo que ve quien todavía no inició sesión.
+        <a href="{% url 'core:dashboard' %}" target="_blank" rel="noopener">Ver la página</a> (ábrela en una ventana privada para verla sin sesión).</span>
+        <a href="{% url 'catalogos:nuevo' 'diapositiva' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva diapositiva</a></div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead><tr><th>Orden</th><th>Diapositiva</th><th>Botón</th><th>Vigencia</th><th>Activa</th><th></th></tr></thead>
+          <tbody>{% for d in diapositivas %}<tr{% if not d.vigente %} class="text-muted"{% endif %}>
+            <td class="small">{{ d.orden }}</td>
+            <td><div class="d-flex gap-2 align-items-center">
+              {% if d.imagen %}<img src="{% url 'portada:imagen' d.pk %}" alt="" class="miniatura">{% else %}<span class="miniatura miniatura-icono"><i class="bi {{ d.icono }}"></i></span>{% endif %}
+              <div><strong>{{ d.titulo }}</strong><div class="small text-muted">{{ d.texto|truncatechars:90 }}</div></div></div></td>
+            <td class="small">{% if d.boton_texto %}{{ d.boton_texto }}<div class="text-muted"><code>{{ d.boton_enlace }}</code></div>{% else %}—{% endif %}</td>
+            <td class="small">{% if d.desde or d.hasta %}{{ d.desde|date:"d/m/Y"|default:"…" }} – {{ d.hasta|date:"d/m/Y"|default:"…" }}{% if d.activa and not d.vigente %}<div class="text-warning">Fuera de fecha</div>{% endif %}{% else %}Siempre{% endif %}</td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='diapositiva' obj=d activo=d.activa %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='diapositiva' obj=d usos=0 %}</td>
+          </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted small py-4">Sin diapositivas: la portada muestra un mensaje fijo.</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <div class="p-3 border-top d-flex justify-content-between align-items-center"><strong class="small">Preguntas frecuentes</strong><a href="{% url 'catalogos:nuevo' 'pregunta' %}" class="btn btn-sm btn-light border"><i class="bi bi-plus-lg"></i> Nueva pregunta</a></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Orden</th><th>Pregunta</th><th>Activa</th><th></th></tr></thead>
+          <tbody>{% for p in preguntas %}<tr{% if not p.activa %} class="text-muted"{% endif %}>
+            <td class="small">{{ p.orden }}</td><td><strong class="small">{{ p.pregunta }}</strong><div class="small text-muted">{{ p.respuesta|truncatechars:110 }}</div></td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='pregunta' obj=p activo=p.activa %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='pregunta' obj=p usos=0 %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 

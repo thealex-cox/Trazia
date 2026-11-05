@@ -79,6 +79,7 @@ def avisos_de(user):
             'url': _enlace(r), 'n': 1,
         })
 
+    avisos = sorted(avisos + _solicitudes_de_cuenta(user), key=lambda a: a['fecha'], reverse=True)[:MAXIMO]
     visto = _visto_hasta(user)
     revisa = puede_revisar(user)
     for a in avisos:
@@ -89,6 +90,24 @@ def avisos_de(user):
         a['cuando'] = ('ahora' if timezone.now() - a['fecha'] < timedelta(minutes=1)
                        else f'hace {timesince(a["fecha"], depth=1)}')
     return avisos, sum(a['nuevo'] for a in avisos)
+
+
+def _solicitudes_de_cuenta(user):
+    """Para el administrador: cada solicitud de acceso pendiente es un aviso."""
+    from apps.cuentas.models import EstadoSolicitud, SolicitudCuenta
+    from apps.cuentas.roles import tiene_acceso
+    if not tiene_acceso(user, 'usuarios'):
+        return []
+    pendientes = (SolicitudCuenta.objects.filter(estado=EstadoSolicitud.PENDIENTE,
+                                                 creada_en__gte=timezone.now() - timedelta(days=DIAS))
+                  .select_related('usuario')[:MAXIMO])
+    return [{
+        'accion': 'solicitud_cuenta', 'usuario_id': s.usuario_id, 'proyecto_id': None,
+        'quien': s.usuario.get_full_name() or s.usuario.email,
+        'descripcion': f'Pidió acceso como {s.rol_solicitado}', 'proyecto': s.organizacion,
+        'icono': 'bi-person-plus', 'color': 'warning', 'fecha': s.creada_en, '_desde': s.creada_en,
+        'url': reverse('cuentas:usuarios') + '#solicitudes', 'n': 1,
+    } for s in pendientes]
 
 
 def _enlace_grupo(accion, proyecto_id, revisa):

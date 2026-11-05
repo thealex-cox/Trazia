@@ -11,4 +11,5 @@ urlpatterns = [
     path('documentos/', include('apps.documentos.urls')),
     path('catalogos/', include('apps.catalogos.urls')),
     path('asistente/', include('apps.asistente.urls')),
+    path('portada/', include('apps.portada.urls')),
 ]

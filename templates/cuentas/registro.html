@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Solicitar acceso{% endblock %}
+{% block extra_head %}<link href="{% static 'css/portada.css' %}" rel="stylesheet">{% endblock %}
+{% block cuerpo %}
+<div class="auth">
+  {% include 'cuentas/_auth_hero.html' %}
+  <section class="auth-form">
+    <div class="auth-box auth-box-ancha">
+      <a href="{% url 'core:dashboard' %}" class="small text-muted d-inline-block mb-3"><i class="bi bi-arrow-left me-1"></i>Volver al inicio</a>
+      <h2 class="fw-bold mb-1">Solicitar acceso</h2>
+      <p class="text-muted mb-3">Completa tus datos. Un administrador revisará tu solicitud y te asignará un rol.</p>
+
+      <ol class="pasos-solicitud mb-4" aria-label="Cómo funciona">
+        <li class="actual"><span>1</span>Envías la solicitud</li>
+        <li><span>2</span>El administrador la revisa</li>
+        <li><span>3</span>Inicias sesión</li>
+      </ol>
+
+      <form method="post" novalidate>{% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger small py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="row g-2">
+          <div class="col-sm-6">{% include 'partials/campo.html' with campo=form.first_name %}</div>
+          <div class="col-sm-6">{% include 'partials/campo.html' with campo=form.last_name %}</div>
+        </div>
+        {% include 'partials/campo.html' with campo=form.email %}
+        {% include 'partials/campo.html' with campo=form.organizacion %}
+        <div class="mb-3">
+          <span class="form-label d-block">{{ form.rol_solicitado.label }}</span>
+          {% for opcion in form.rol_solicitado %}
+          <label class="opcion-rol">{{ opcion.tag }} <span>{{ opcion.choice_label }}</span></label>
+          {% endfor %}
+          {% for e in form.rol_solicitado.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="row g-2">
+          <div class="col-sm-6">{% include 'partials/campo.html' with campo=form.password1 %}</div>
+          <div class="col-sm-6">{% include 'partials/campo.html' with campo=form.password2 %}</div>
+        </div>
+        {% include 'partials/campo.html' with campo=form.mensaje %}
+        <button class="btn btn-primary btn-lg w-100"><i class="bi bi-send me-1"></i> Enviar solicitud</button>
+      </form>
+      <p class="text-center small mt-4 mb-0">¿Ya tienes cuenta? <a href="{% url 'cuentas:login' %}" class="fw-semibold">Inicia sesión</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}

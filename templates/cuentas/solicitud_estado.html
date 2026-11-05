@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Estado de tu solicitud{% endblock %}
+{% block extra_head %}<link href="{% static 'css/portada.css' %}" rel="stylesheet">{% endblock %}
+{% block cuerpo %}
+<div class="auth">
+  {% include 'cuentas/_auth_hero.html' %}
+  <section class="auth-form">
+    <div class="auth-box">
+      {% with s=solicitud %}
+      {% if s.estado == estados.RECHAZADA %}
+        <div class="estado-icono badge-soft-danger"><i class="bi bi-x-circle"></i></div>
+        <h2 class="fw-bold mb-1">Solicitud no aprobada</h2>
+        <p class="text-muted">Hola, {{ s.usuario.first_name }}. El administrador revisó tu solicitud del {{ s.creada_en|date:"d/m/Y" }} y no la aprobó.</p>
+        {% if s.motivo_rechazo %}<div class="alert alert-light border small"><strong class="d-block mb-1">Motivo</strong>{{ s.motivo_rechazo }}</div>{% endif %}
+        <p class="small text-muted">Si crees que es un error, comunícate con el administrador de la plataforma en tu institución.</p>
+      {% elif s.estado == estados.APROBADA %}
+        <div class="estado-icono badge-soft-success"><i class="bi bi-check-circle"></i></div>
+        <h2 class="fw-bold mb-1">¡Tu cuenta está activa!</h2>
+        <p class="text-muted">Ya puedes iniciar sesión con <strong>{{ s.usuario.email }}</strong>.</p>
+        <a href="{% url 'cuentas:login' %}" class="btn btn-primary btn-lg w-100">Iniciar sesión <i class="bi bi-arrow-right ms-1"></i></a>
+      {% else %}
+        <div class="estado-icono badge-soft-info"><i class="bi bi-hourglass-split"></i></div>
+        <h2 class="fw-bold mb-1">Tu solicitud está en revisión</h2>
+        <p class="text-muted">Hola, {{ s.usuario.first_name }}. Recibimos tu solicitud el {{ s.creada_en|date:"d/m/Y" }} a las {{ s.creada_en|date:"H:i" }}. No necesitas hacer nada más.</p>
+      {% endif %}
+
+      <ol class="pasos-estado my-4">
+        <li class="hecho"><span><i class="bi bi-check-lg"></i></span><div><strong>Solicitud enviada</strong><small>{{ s.creada_en|date:"d/m/Y H:i" }}</small></div></li>
+        <li class="{% if s.estado == estados.PENDIENTE %}actual{% else %}hecho{% endif %}"><span>{% if s.estado == estados.PENDIENTE %}2{% else %}<i class="bi bi-check-lg"></i>{% endif %}</span>
+          <div><strong>Revisión del administrador</strong><small>{% if s.resuelta_en %}{{ s.resuelta_en|date:"d/m/Y H:i" }}{% else %}En espera{% endif %}</small></div></li>
+        <li class="{% if s.estado == estados.APROBADA %}hecho{% elif s.estado == estados.RECHAZADA %}fallo{% endif %}"><span>{% if s.estado == estados.APROBADA %}<i class="bi bi-check-lg"></i>{% elif s.estado == estados.RECHAZADA %}<i class="bi bi-x-lg"></i>{% else %}3{% endif %}</span>
+          <div><strong>{% if s.estado == estados.RECHAZADA %}No aprobada{% else %}Cuenta activada{% endif %}</strong><small>{% if s.estado == estados.PENDIENTE %}Podrás iniciar sesión con tu correo y contraseña{% elif s.estado == estados.APROBADA %}Ya puedes entrar{% else %}Revisa el motivo arriba{% endif %}</small></div></li>
+      </ol>
+
+      {% if s.estado == estados.PENDIENTE %}
+      <div class="card card-body bg-primary-soft border-0 small mb-3">
+        <strong class="mb-1"><i class="bi bi-info-circle me-1"></i> ¿Qué pasa ahora?</strong>
+        <ul class="mb-0 ps-3">
+          <li>El administrador ve tu solicitud: {{ s.get_rol_solicitado_display|lower }}, de {{ s.organizacion }}.</li>
+          <li>Cuando la apruebe, entra con <strong>{{ s.usuario.email }}</strong> y tu contraseña.</li>
+          <li>Si intentas entrar antes, verás esta misma página: tu cuenta no tiene ningún problema.</li>
+        </ul>
+      </div>
+      <a href="{% url 'cuentas:solicitud_estado' %}" class="btn btn-light border w-100"><i class="bi bi-arrow-clockwise me-1"></i> Consultar de nuevo</a>
+      {% endif %}
+      {% endwith %}
+      <p class="text-center small mt-4 mb-0"><a href="{% url 'core:dashboard' %}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Volver al inicio</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}
