@@ -1,5 +1,7 @@
 from apps.cuentas.roles import ACCESOS, rol_de
 
+from .avisos import avisos_de
+
 
 def plataforma(request):
     """Datos globales disponibles en todas las plantillas."""
@@ -17,6 +19,7 @@ def plataforma(request):
         }
         contexto['puede'] = {modulo: rol in roles for modulo, (_, roles) in ACCESOS.items()}
         contexto['proyecto_actual'] = _proyecto_actual(request)
+        contexto['avisos'], contexto['avisos_nuevos'] = avisos_de(user)
         if contexto['puede']['revision']:
             contexto['pendientes_revision'] = _pendientes_revision(request.user)
     return contexto

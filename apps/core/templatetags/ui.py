@@ -4,6 +4,8 @@ from django import template
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
+from apps.core.busqueda import buscar_en, patron
+
 register = template.Library()
 
 # Se aceptan tanto el valor guardado en la BD ('en_revision') como la etiqueta ('En revisión')
@@ -56,3 +58,26 @@ def nombre_usuario(usuario):
 def resaltar_marcadores(texto):
     """Resalta los [marcadores] que el analista debe completar. Escapa el resto del texto."""
     return mark_safe(re.sub(r'(\[[^\]]+\])', r'<mark class="defecto">\1</mark>', escape(texto or '')))
+
+
+@register.filter
+def resaltar(texto, buscado):
+    """Marca con <mark> cada aparición de lo buscado (sin distinguir mayúsculas ni tildes). Escapa el resto."""
+    texto = str(texto or '')
+    if not buscado:
+        return escape(texto)
+    partes = re.split(f'({patron(buscado)})', texto, flags=re.IGNORECASE)
+    return mark_safe(''.join(f'<mark>{escape(p)}</mark>' if i % 2 else escape(p) for i, p in enumerate(partes)))
+
+
+@register.filter
+def recorte(texto, buscado, ancho=90):
+    """Trozo del texto alrededor de la primera aparición de lo buscado (para los resultados de búsqueda)."""
+    texto = ' '.join(str(texto or '').split())
+    encontrado = buscar_en(texto, buscado)
+    pos = encontrado.start() if encontrado else -1
+    if pos < 0 or len(texto) <= ancho * 2:
+        return texto[:ancho * 2] + ('…' if len(texto) > ancho * 2 else '')
+    inicio = max(0, pos - ancho // 2)
+    fin = min(len(texto), pos + len(buscado) + ancho)
+    return ('…' if inicio else '') + texto[inicio:fin] + ('…' if fin < len(texto) else '')

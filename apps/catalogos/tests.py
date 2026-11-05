@@ -50,6 +50,27 @@ class CatalogosTests(TestCase):
         self.assertEqual(regla.patron, 'pronto, enseguida, ya mismo')
         self.assertFalse(regla.activa)
 
+    def test_editar_en_modal(self):
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        regla = ReglaLexica.objects.first()
+        url = reverse('catalogos:editar', args=['regla', regla.pk])
+        self.assertContains(self.client.get(reverse('catalogos:index')), f'href="{url}" data-modal-remoto')
+        # Al abrir: solo el formulario, sin la página completa
+        respuesta = self.client.get(url, **ajax)
+        self.assertTemplateUsed(respuesta, 'catalogos/_modal.html')
+        self.assertNotContains(respuesta, '<html')
+        # Con errores: vuelve el formulario con los errores para mostrarlo en el mismo modal
+        respuesta = self.client.post(url, {'codigo': ''}, **ajax)
+        self.assertTemplateUsed(respuesta, 'catalogos/_modal.html')
+        self.assertContains(respuesta, 'invalid-feedback')
+        # Al guardar: indica a qué pestaña volver
+        respuesta = self.client.post(url, {
+            'codigo': regla.codigo, 'tipo_defecto': regla.tipo_defecto.pk, 'patron': 'pronto',
+            'accion_sugerida': regla.accion_sugerida, 'activa': 'on'}, **ajax)
+        self.assertEqual(respuesta.json(), {'url': reverse('catalogos:index') + '#reglas'})
+        regla.refresh_from_db()
+        self.assertEqual(regla.patron, 'pronto')
+
     def test_alternar_y_eliminar(self):
         tipo = TipoFuente.objects.create(nombre='Chat de WhatsApp')
         self.client.post(reverse('catalogos:alternar', args=['tipo-fuente', tipo.pk]))

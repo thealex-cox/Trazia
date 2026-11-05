@@ -1,17 +1,40 @@
 {% with r=usuario_actual.rol %}
 <header class="topbar">
   <button class="btn btn-icon d-lg-none" data-toggle-sidebar aria-label="Menú"><i class="bi bi-list"></i></button>
-  <div class="topbar-search d-none d-md-flex">
+  <form method="get" action="{% url 'core:buscar' %}" class="topbar-search d-none d-md-flex m-0" role="search">
     <i class="bi bi-search"></i>
-    <input type="search" class="form-control" placeholder="Buscar requisitos, proyectos...">
-  </div>
+    <input type="search" name="q" value="{{ busqueda|default:'' }}" class="form-control" minlength="2"
+           placeholder="Buscar requisitos, proyectos..." aria-label="Buscar requisitos y proyectos">
+  </form>
   <div class="ms-auto d-flex align-items-center gap-2">
     <span class="badge rounded-pill px-3 py-2 d-none d-sm-inline {% if r == 'Administrador' %}badge-soft-danger{% elif r == 'Revisor / Interesado' %}badge-soft-info{% else %}badge-soft-primary{% endif %}">
       <i class="bi {% if r == 'Administrador' %}bi-shield-lock{% elif r == 'Revisor / Interesado' %}bi-eye{% else %}bi-pencil-square{% endif %} me-1"></i>{{ r }}
     </span>
-    <button class="btn btn-icon position-relative" aria-label="Notificaciones">
-      <i class="bi bi-bell"></i><span class="dot"></span>
-    </button>
+    {# Campanita: lo que otras personas hicieron en tus proyectos (apps/core/avisos.py) #}
+    <div class="dropdown" id="avisos" data-url="{% url 'core:avisos_vistos' %}">
+      <button class="btn btn-icon position-relative" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+              aria-expanded="false" aria-label="Notificaciones{% if avisos_nuevos %} ({{ avisos_nuevos }} nuevas){% endif %}">
+        <i class="bi bi-bell"></i>{% if avisos_nuevos %}<span class="avisos-n">{{ avisos_nuevos }}</span>{% endif %}
+      </button>
+      <div class="dropdown-menu dropdown-menu-end avisos-menu p-0">
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+          <strong class="small">Notificaciones</strong>
+          {% if avisos_nuevos %}<span class="badge badge-soft-primary">{{ avisos_nuevos }} nueva{{ avisos_nuevos|pluralize }}</span>{% endif %}
+        </div>
+        {% for a in avisos %}
+        <a href="{{ a.url }}" class="aviso{% if a.nuevo %} nuevo{% endif %}">
+          <span class="aviso-icono badge-soft-{{ a.color }}"><i class="bi {{ a.icono }}"></i></span>
+          <span class="flex-grow-1 min-w-0">
+            <span class="d-block small"><strong>{{ a.quien }}</strong> · {{ a.descripcion }}</span>
+            <span class="d-block text-muted aviso-meta">{{ a.proyecto }} · {{ a.cuando }}</span>
+          </span>
+        </a>
+        {% empty %}
+        <div class="text-center text-muted small px-3 py-4"><i class="bi bi-bell-slash d-block fs-4 mb-1"></i>Sin novedades en tus proyectos.</div>
+        {% endfor %}
+        <form class="d-none">{% csrf_token %}</form>
+      </div>
+    </div>
     <div class="dropdown">
       <button class="btn d-flex align-items-center gap-2 p-1" data-bs-toggle="dropdown">
         <span class="avatar">{{ usuario_actual.iniciales }}</span>

@@ -70,6 +70,16 @@ class ProyectosTests(TestCase):
         self.assertTrue(respuesta.context['abrir_modal'])
         self.assertFalse(Proyecto.objects.exists())
 
+    def test_nuevo_proyecto_desde_el_panel_abre_el_formulario(self):
+        self.client.force_login(self.analista)
+        panel = self.client.get(reverse('core:dashboard')).content.decode()
+        self.assertIn(reverse('proyectos:lista') + '?nuevo=1', panel)
+        lista = self.client.get(reverse('proyectos:lista') + '?nuevo=1').content.decode()
+        self.assertIn("getOrCreateInstance('#modalProyecto').show()", lista)
+        # Sin el parámetro, la lista no abre el formulario
+        lista = self.client.get(reverse('proyectos:lista')).content.decode()
+        self.assertNotIn("getOrCreateInstance('#modalProyecto').show()", lista)
+
     # --- Visibilidad ---
 
     def test_cada_usuario_ve_solo_sus_proyectos(self):

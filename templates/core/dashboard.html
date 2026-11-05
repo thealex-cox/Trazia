@@ -9,7 +9,7 @@
   </div>
   <div class="d-flex gap-2">
     <a href="{% url 'proyectos:lista' %}" class="btn btn-light border"><i class="bi bi-folder2-open me-1"></i> Ver proyectos</a>
-    {% if puede.gestion_proyectos %}<a href="{% url 'proyectos:lista' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nuevo proyecto</a>{% endif %}
+    {% if puede.gestion_proyectos %}<a href="{% url 'proyectos:lista' %}?nuevo=1" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nuevo proyecto</a>{% endif %}
     {% if puede.revision %}<a href="{% url 'revision:bandeja' %}" class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i> Ir a revisión</a>{% endif %}
     {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="btn btn-primary"><i class="bi bi-people me-1"></i> Gestionar usuarios</a>{% endif %}
   </div>
@@ -124,10 +124,28 @@
   // Se dibuja cuando la fuente ya cargó, para que las etiquetas no se corten
   document.fonts.ready.then(function () {
   if (!document.getElementById('chartEstado')) return;  // sin requisitos no hay gráficos
+  // Cada estado lleva siempre su color, el mismo de sus etiquetas en el resto del sistema
+  // (gris borrador, lila en revisión, ámbar observado, verde aprobado). Se busca por el estado, no por la posición.
+  const COLOR_ESTADO = { borrador: '#b0b8c4', en_revision: '#7a6fcf', observado: '#e0952f', aprobado: '#13a87f' };
+  const totalReq = m.por_estado.datos.reduce(function (a, b) { return a + b; }, 0);
   new Chart(document.getElementById('chartEstado'), {
     type: 'doughnut',
-    data: { labels: m.por_estado.labels, datasets: [{ data: m.por_estado.datos, backgroundColor: ['#5fdcb8', '#c9c2f0', '#ffc2a8', '#e3e7ed'], borderWidth: 3, borderColor: '#fff' }] },
-    options: { cutout: '68%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } }
+    data: {
+      // La leyenda lleva la cantidad: el estado no se lee solo por el color
+      labels: m.por_estado.labels.map(function (l, i) { return l + ' (' + m.por_estado.datos[i] + ')'; }),
+      datasets: [{ data: m.por_estado.datos, backgroundColor: m.por_estado.valores.map(function (v) { return COLOR_ESTADO[v]; }),
+                   borderWidth: 2, borderColor: '#fff', hoverOffset: 4 }] },
+    options: { cutout: '68%', plugins: {
+      legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, pointStyle: 'circle' } },
+      tooltip: { callbacks: { label: function (c) {
+        return ' ' + c.raw + ' de ' + totalReq + ' (' + Math.round(c.raw * 100 / totalReq) + '%)'; } } } } },
+    plugins: [{ id: 'totalCentro', afterDraw: function (chart) {
+      // Total de requisitos en el centro del anillo
+      const a = chart.chartArea, x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2, ctx = chart.ctx;
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1f2937'; ctx.font = '800 26px "Plus Jakarta Sans"'; ctx.fillText(totalReq, x, y - 8);
+      ctx.fillStyle = '#6b7584'; ctx.font = '500 12px "Plus Jakarta Sans"'; ctx.fillText('requisitos', x, y + 14);
+      ctx.restore(); } }]
   });
   new Chart(document.getElementById('chartCategoria'), {
     type: 'bar',
@@ -137,14 +155,17 @@
   new Chart(document.getElementById('chartDefecto'), {
     type: 'bar',
     data: { labels: m.por_defecto.labels, datasets: [
-      { label: 'Detectados', data: m.por_defecto.detectados, backgroundColor: '#ffc2a8', borderRadius: 8 },
-      { label: 'Sin resolver', data: m.por_defecto.abiertos, backgroundColor: '#ff8f85', borderRadius: 8 }] },
+      // Detectados en tono neutro; los sin resolver en rojo porque son los que piden atención
+      { label: 'Detectados', data: m.por_defecto.detectados, backgroundColor: '#9aa6c4', borderRadius: 4 },
+      { label: 'Sin resolver', data: m.por_defecto.abiertos, backgroundColor: '#d9677a', borderRadius: 4 }] },
     options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { y: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
   if (document.getElementById('chartSugerencias')) {
     new Chart(document.getElementById('chartSugerencias'), {
       type: 'bar',
-      data: { labels: m.sugerencias.labels, datasets: [{ data: m.sugerencias.datos, backgroundColor: ['#5fdcb8', '#c9c2f0', '#ffa8a0'], borderRadius: 8 }] },
+      // Mismo criterio: aceptada verde, editada lila, rechazada rojo; por valor, no por posición
+      data: { labels: m.sugerencias.labels, datasets: [{ data: m.sugerencias.datos, borderRadius: 8,
+              backgroundColor: m.sugerencias.valores.map(function (v) { return { aceptada: '#13a87f', editada: '#7a6fcf', rechazada: '#d9677a' }[v]; }) }] },
       options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 }, grid: { color: '#eef1f5' } }, y: { grid: { display: false } } } }
     });
   }

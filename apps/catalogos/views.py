@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from apps.core.modal import es_modal, guardado
 from apps.cuentas.roles import acceso
 
 from .mantenimiento import CATALOGOS
@@ -53,10 +54,11 @@ def formulario(request, tipo, pk=None):
     form = catalogo.formulario(request.POST if request.method == 'POST' else None, instance=instancia,
                                initial={'caracteristica_calidad': request.GET.get('caracteristica')})
     if request.method == 'POST' and form.is_valid():
-        guardado = form.save()
-        messages.success(request, f'{catalogo.titulo.capitalize()} «{guardado}» guardado.')
-        return _volver(catalogo)
-    return render(request, 'catalogos/formulario.html', {
+        registro = form.save()
+        messages.success(request, f'{catalogo.titulo.capitalize()} «{registro}» guardado.')
+        return guardado(request, _volver(catalogo))
+    plantilla = 'catalogos/_modal.html' if es_modal(request) else 'catalogos/formulario.html'
+    return render(request, plantilla, {
         'catalogo': catalogo, 'tipo': tipo, 'form': form, 'instancia': instancia})
 
 

@@ -3,21 +3,13 @@
 {% block contenido %}
 <div class="page-header">
   <div>
-    <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'cuentas:usuarios' %}">Usuarios y roles</a></li><li class="breadcrumb-item active">{{ usuario.username }}</li></ol></nav>
+    {% url 'cuentas:usuarios' as url_usuarios %}{% include 'partials/migas.html' with url1=url_usuarios nivel1='Usuarios y roles' actual=usuario.username %}
     <h1>Asignar proyectos</h1>
     <p>{{ usuario.get_full_name|default:usuario.username }} participará como <strong>{{ rol }}</strong> en los proyectos marcados.</p>
   </div>
 </div>
 <form method="post" class="card" style="max-width:720px">{% csrf_token %}
-  <div class="card-body">
-    {% for e in form.proyectos.errors %}<div class="alert alert-danger small py-2">{{ e }}</div>{% endfor %}
-    {% for opcion in form.proyectos %}
-    <div class="form-check mb-2">{{ opcion.tag }}<label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label></div>
-    {% empty %}
-    <p class="text-muted small mb-0">Todavía no hay proyectos.</p>
-    {% endfor %}
-    <div class="form-text mt-2">Solo verá los proyectos marcados. Lo mismo se puede hacer desde cada proyecto, en la tarjeta <em>Equipo</em>.</div>
-  </div>
+  <div class="card-body">{% include 'cuentas/_campos_asignar.html' %}</div>
   <div class="card-footer bg-white d-flex justify-content-end gap-2 py-3">
     <a href="{% url 'cuentas:usuarios' %}" class="btn btn-light border">Cancelar</a>
     <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar asignación</button>

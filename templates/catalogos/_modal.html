@@ -1,0 +1,3 @@
+{% extends 'partials/modal_formulario.html' %}
+{% block titulo_modal %}{% if instancia %}Editar{% else %}Nuevo{% endif %} {{ catalogo.titulo }}{% endblock %}
+{% block cuerpo_modal %}{% include 'catalogos/_campos.html' %}{% endblock %}

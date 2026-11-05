@@ -20,3 +20,17 @@ class RegistroActividad(models.Model):
 
     def __str__(self):
         return f'{self.usuario}: {self.descripcion}'
+
+
+class AvisosVistos(models.Model):
+    """Hasta cuándo vio cada usuario sus notificaciones (la campanita). Ver core/avisos.py."""
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='avisos_vistos')
+    visto_hasta = models.DateTimeField()
+
+    class Meta:
+        db_table = 'core_avisos_vistos'
+        verbose_name = 'avisos vistos'
+        verbose_name_plural = 'avisos vistos'
+
+    def __str__(self):
+        return f'{self.usuario}: {self.visto_hasta:%d/%m/%Y %H:%M}'

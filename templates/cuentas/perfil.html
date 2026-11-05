@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block titulo %}Mi perfil{% endblock %}
 {% block contenido %}
-<div class="page-header"><div><h1>Mi perfil</h1><p>Datos de tu cuenta y contraseña.</p></div></div>
+<div class="page-header"><div>{% include 'partials/migas.html' with actual='Mi perfil' %}<h1>Mi perfil</h1><p>Datos de tu cuenta y contraseña.</p></div></div>
 <div class="row g-3">
   <div class="col-lg-4">
     <div class="card card-body text-center mb-3">

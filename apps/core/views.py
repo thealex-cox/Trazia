@@ -1,10 +1,15 @@
+from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 
 from apps.cuentas.roles import ACCESOS, ROLES, acceso, rol_de
 from apps.proyectos.permisos import proyectos_visibles
 from apps.proyectos.servicios import con_resumen
+from apps.requisitos.models import Requisito
 
-from . import metricas
+from . import avisos, metricas
+from .busqueda import buscar_en, patron
 from .models import RegistroActividad
 
 
@@ -29,4 +34,45 @@ def ayuda(request):
         'roles': ROLES,
         'matriz': matriz,
         'mi_rol': rol_de(request.user),
+    })
+
+
+@require_POST
+def avisos_vistos(request):
+    """La campanita se abrió: lo que había hasta ahora deja de contar como nuevo."""
+    avisos.marcar_vistos(request.user)
+    return HttpResponse(status=204)
+
+
+LIMITE_BUSQUEDA = 30
+
+
+@acceso('dashboard')
+def buscar(request):
+    """Buscador de la barra superior: proyectos y requisitos de los proyectos que el usuario puede ver."""
+    q = ' '.join(request.GET.get('q', '').split())[:100]
+    proyectos = requisitos = []
+    total_requisitos = 0
+    if len(q) >= 2:
+        visibles = proyectos_visibles(request.user)
+        regex = patron(q)  # sin distinguir tildes
+        proyectos = list(visibles.filter(
+            Q(nombre__iregex=regex) | Q(codigo__iregex=regex) | Q(cliente__nombre__iregex=regex)
+            | Q(descripcion__iregex=regex)).order_by('-actualizado_en')[:LIMITE_BUSQUEDA])
+        encontrados = (Requisito.objects
+                       .filter(proyecto__in=visibles)
+                       .filter(Q(codigo__iregex=regex) | Q(enunciado_final__iregex=regex)
+                               | Q(modulo__nombre__iregex=regex) | Q(fragmentos__texto__iregex=regex))
+                       .distinct())
+        total_requisitos = encontrados.count()
+        requisitos = list(encontrados.select_related('proyecto', 'modulo').prefetch_related('fragmentos')
+                          .order_by('proyecto__nombre', 'codigo')[:LIMITE_BUSQUEDA])
+        for r in requisitos:
+            # Se muestra el enunciado validado o, si aún no hay, el texto de origen donde aparece
+            origen = next((f.texto for f in r.fragmentos.all() if buscar_en(f.texto, q)), '')
+            r.texto_resultado = r.enunciado_final if buscar_en(r.enunciado_final, q) or not origen else origen
+            r.desde_origen = r.texto_resultado != r.enunciado_final
+    return render(request, 'core/buscar.html', {
+        'q': q, 'busqueda': q, 'proyectos': proyectos, 'requisitos': requisitos,
+        'total_requisitos': total_requisitos, 'limite': LIMITE_BUSQUEDA,
     })

@@ -44,6 +44,7 @@ def calcular(proyectos):
         'porcentaje_aprobados': round(aprobados * 100 / total) if total else 0,
         'defectos_abiertos': abiertos.count(),
         'por_estado': {'labels': [e for _, e in EstadoFlujo.choices],
+                       'valores': [v for v, _ in EstadoFlujo.choices],  # el gráfico colorea por estado
                        'datos': [por_estado.get(v, 0) for v, _ in EstadoFlujo.choices]},
         'por_categoria': {'labels': caracteristicas,
                           'datos': [por_caracteristica.get(c, 0) for c in caracteristicas]},
@@ -52,6 +53,7 @@ def calcular(proyectos):
                         'abiertos': [sin_resolver.get(t, 0) for t in tipos]},
         'sugerencias': {
             'labels': [e for v, e in DecisionSugerencia.choices if v != DecisionSugerencia.PENDIENTE],
+            'valores': [v for v, _ in DecisionSugerencia.choices if v != DecisionSugerencia.PENDIENTE],
             'datos': [decisiones.get(v, 0) for v, _ in DecisionSugerencia.choices if v != DecisionSugerencia.PENDIENTE],
             'decididas': decididas,
             'aceptacion': round(decisiones.get(DecisionSugerencia.ACEPTADA, 0) * 100 / decididas) if decididas else 0,

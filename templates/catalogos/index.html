@@ -3,6 +3,7 @@
 {% block contenido %}
 <div class="page-header">
   <div>
+    {% include 'partials/migas.html' with actual='Catálogos base' %}
     <h1>Catálogos base</h1>
     <p>Las reglas del motor de análisis. Lo que cambies aquí se aplica en las próximas ejecuciones del pipeline; lo ya procesado no cambia.</p>
   </div>
@@ -118,7 +119,7 @@
           <h6 class="fw-semibold">Fases del pipeline</h6>
           <ul class="list-group small">
             {% for f in fases %}<li class="list-group-item d-flex gap-2 align-items-start"><i class="bi {{ f.icono }} mt-1"></i><div class="flex-grow-1"><strong>{{ f.numero }}. {{ f.nombre }}</strong><div class="text-muted">{{ f.descripcion }}</div></div>
-              <a href="{% url 'catalogos:editar' 'fase' f.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></li>{% endfor %}
+              <a href="{% url 'catalogos:editar' 'fase' f.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></li>{% endfor %}
           </ul>
         </div>
         <div class="col-xl-6">
@@ -133,7 +134,7 @@
           </table>
           <h6 class="fw-semibold mt-4">Secciones del SRS</h6>
           <ul class="list-group small">
-            {% for s in secciones %}<li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ s.numero }}. {{ s.titulo }}</span><a href="{% url 'catalogos:editar' 'seccion-srs' s.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></li>{% endfor %}
+            {% for s in secciones %}<li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ s.numero }}. {{ s.titulo }}</span><a href="{% url 'catalogos:editar' 'seccion-srs' s.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a></li>{% endfor %}
           </ul>
         </div>
       </div>
@@ -141,4 +142,6 @@
 
   </div>
 </div>
+
 {% endblock %}
+

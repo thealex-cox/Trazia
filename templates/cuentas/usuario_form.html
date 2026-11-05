@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="page-header">
   <div>
-    <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'cuentas:usuarios' %}">Usuarios y roles</a></li><li class="breadcrumb-item active">{{ usuario.username }}</li></ol></nav>
+    {% url 'cuentas:usuarios' as url_usuarios %}{% include 'partials/migas.html' with url1=url_usuarios nivel1='Usuarios y roles' actual=usuario.username %}
     <h1>Editar usuario</h1>
     <p>{{ usuario.get_full_name|default:usuario.username }} · último acceso {{ usuario.last_login|date:"d/m/Y H:i"|default:"nunca" }}</p>
   </div>

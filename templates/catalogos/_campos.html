@@ -1,0 +1,11 @@
+{# Campos del formulario de un catálogo; lo usan la página de edición y el modal. #}
+{% if catalogo.aviso and instancia %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i> {{ catalogo.aviso }}</div>{% endif %}
+{% if form.non_field_errors %}<div class="alert alert-danger small py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+{% for campo in form %}
+  {% if campo.widget_type == 'checkbox' %}
+  <div class="form-check form-switch mb-3">{{ campo }}<label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {% for e in campo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+  {% else %}
+  {% include 'partials/campo.html' %}
+  {% endif %}
+{% endfor %}

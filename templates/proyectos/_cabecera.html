@@ -1,6 +1,9 @@
-{% load ui %}
-<nav aria-label="breadcrumb"><ol class="breadcrumb">
-  <li class="breadcrumb-item"><a href="{% url 'proyectos:lista' %}">Proyectos</a></li>
-  <li class="breadcrumb-item"><a href="{% url 'proyectos:detalle' proyecto.id %}">{{ proyecto.nombre }}</a></li>
-  {% if seccion %}<li class="breadcrumb-item active">{{ seccion }}</li>{% endif %}
-</ol></nav>
+{% comment %} Migas de las páginas de un proyecto: Inicio › Proyectos › proyecto [› intermedio] › sección.
+   Variables: proyecto; opcionales seccion, intermedio_url + intermedio (p. ej. la lista de requisitos).
+{% endcomment %}
+{% url 'proyectos:lista' as url_proyectos %}{% url 'proyectos:detalle' proyecto.id as url_proyecto %}
+{% if seccion %}
+{% include 'partials/migas.html' with url1=url_proyectos nivel1='Proyectos' url2=url_proyecto nivel2=proyecto.nombre url3=intermedio_url nivel3=intermedio actual=seccion %}
+{% else %}
+{% include 'partials/migas.html' with url1=url_proyectos nivel1='Proyectos' actual=proyecto.nombre %}
+{% endif %}

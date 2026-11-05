@@ -8,6 +8,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST
 
+from apps.core.modal import es_modal, guardado
+
 from .forms import AsignarProyectosForm, LoginForm, PerfilForm, UsuarioForm
 from .roles import ACCESOS, ADMINISTRADOR, ANALISTA, REVISOR, ROLES, acceso, rol_de
 
@@ -94,12 +96,15 @@ def crear_usuario(request):
 @acceso('usuarios')
 def editar_usuario(request, pk):
     usuario = get_object_or_404(get_user_model(), pk=pk)
-    form = UsuarioForm(request.POST if request.method == 'POST' else None, instance=usuario, actor=request.user)
+    # En el modal, ids propios: la lista ya tiene el formulario de "Nuevo usuario" con los mismos campos
+    form = UsuarioForm(request.POST if request.method == 'POST' else None, instance=usuario, actor=request.user,
+                       auto_id='editar_%s' if es_modal(request) else 'id_%s')
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, f'Cuenta «{usuario.username}» actualizada.')
-        return redirect('cuentas:usuarios')
-    return render(request, 'cuentas/usuario_form.html', {'form': form, 'usuario': usuario})
+        return guardado(request, redirect('cuentas:usuarios'))
+    plantilla = 'cuentas/_modal_editar.html' if es_modal(request) else 'cuentas/usuario_form.html'
+    return render(request, plantilla, {'form': form, 'usuario': usuario})
 
 
 @acceso('usuarios')
@@ -108,14 +113,15 @@ def asignar_proyectos(request, pk):
     rol = rol_de(usuario)
     if rol not in (ANALISTA, REVISOR):
         messages.info(request, 'Los administradores ven todos los proyectos: no necesitan asignación.')
-        return redirect('cuentas:usuarios')
+        return guardado(request, redirect('cuentas:usuarios'))
     form = AsignarProyectosForm(request.POST if request.method == 'POST' else None, usuario=usuario)
     if request.method == 'POST' and form.is_valid():
         elegidos = form.save(actor=request.user)
         nombre = usuario.get_full_name() or usuario.username
         messages.success(request, f'{nombre} participa ahora en {len(elegidos)} proyecto(s).')
-        return redirect('cuentas:usuarios')
-    return render(request, 'cuentas/asignar_proyectos.html', {'form': form, 'usuario': usuario, 'rol': rol})
+        return guardado(request, redirect('cuentas:usuarios'))
+    plantilla = 'cuentas/_modal_proyectos.html' if es_modal(request) else 'cuentas/asignar_proyectos.html'
+    return render(request, plantilla, {'form': form, 'usuario': usuario, 'rol': rol})
 
 
 def perfil(request):

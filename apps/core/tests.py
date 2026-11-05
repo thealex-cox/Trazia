@@ -1,0 +1,133 @@
+"""
+Pruebas de las notificaciones de la campanita.
+
+Ejecutar:  python manage.py test apps.core
+"""
+
+from datetime import timedelta
+
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.cuentas.roles import ANALISTA, REVISOR
+from apps.proyectos.models import Cliente, Proyecto, ProyectoMiembro, RolMiembro
+from apps.proyectos.tests import crear_usuario
+
+from .actividad import registrar
+from .avisos import avisos_de
+from .models import RegistroActividad
+
+
+class AvisosTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+        cls.revisor = crear_usuario('revisor', REVISOR, 'María')
+        cliente = Cliente.objects.create(nombre='Clínica')
+        cls.proyecto = Proyecto.objects.create(codigo='PRY-001', nombre='Citas', cliente=cliente,
+                                               creado_por=cls.analista)
+        cls.ajeno = Proyecto.objects.create(codigo='PRY-002', nombre='Otro', cliente=cliente,
+                                            creado_por=cls.analista)
+        for usuario, rol in ((cls.analista, RolMiembro.ANALISTA), (cls.revisor, RolMiembro.REVISOR)):
+            ProyectoMiembro.objects.create(proyecto=cls.proyecto, usuario=usuario, rol_en_proyecto=rol)
+        ProyectoMiembro.objects.create(proyecto=cls.ajeno, usuario=cls.analista, rol_en_proyecto=RolMiembro.ANALISTA)
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+
+    def test_ve_lo_que_otros_hicieron_en_sus_proyectos(self):
+        registrar(self.analista, self.proyecto, 'generar_srs', 'Generó la versión 1.0 del SRS (borrador)')
+        registrar(self.analista, self.ajeno, 'generar_srs', 'Generó la versión 1.0 del SRS (borrador)')  # no es suyo
+        registrar(self.revisor, self.proyecto, 'aprobar_srs', 'Aprobó la versión 1.0 del SRS')        # lo hizo él
+        registrar(self.analista, self.proyecto, 'editar_ears', 'Editó el enunciado de RF-001')        # no avisa
+        avisos, nuevos = avisos_de(self.revisor)
+        self.assertEqual([a['descripcion'] for a in avisos], ['Generó la versión 1.0 del SRS (borrador)'])
+        self.assertEqual(avisos[0]['url'], reverse('documentos:srs', args=[self.proyecto.pk]))
+        self.assertEqual(nuevos, 1)
+
+    def test_junta_acciones_seguidas_iguales(self):
+        for codigo in ('RF-001', 'RF-002', 'RF-003'):
+            registrar(self.analista, self.proyecto, 'enviar_revision', f'Envió {codigo} a revisión')
+        avisos, nuevos = avisos_de(self.revisor)
+        self.assertEqual(len(avisos), 1)
+        self.assertEqual(avisos[0]['descripcion'], 'Envió 3 requisitos a revisión')
+        self.assertEqual(avisos[0]['url'], reverse('revision:bandeja'))
+        self.assertEqual(nuevos, 1)
+
+    def test_no_junta_acciones_separadas_en_el_tiempo(self):
+        viejo = registrar(self.analista, self.proyecto, 'enviar_revision', 'Envió RF-001 a revisión')
+        RegistroActividad.objects.filter(pk=viejo.pk).update(creado_en=timezone.now() - timedelta(hours=2))
+        registrar(self.analista, self.proyecto, 'enviar_revision', 'Envió RF-002 a revisión')
+        self.assertEqual(len(avisos_de(self.revisor)[0]), 2)
+
+    def test_abrir_la_campanita_los_marca_como_vistos(self):
+        registrar(self.revisor, self.proyecto, 'observar_requisito', 'Observó RF-001')
+        self.client.force_login(self.analista)
+        pagina = self.client.get(reverse('core:dashboard'))
+        self.assertContains(pagina, 'class="avisos-n">1<')
+        self.assertContains(pagina, 'Observó RF-001')
+        self.assertEqual(self.client.post(reverse('core:avisos_vistos')).status_code, 204)
+        pagina = self.client.get(reverse('core:dashboard'))
+        self.assertNotContains(pagina, 'class="avisos-n"')
+        self.assertContains(pagina, 'Observó RF-001')  # sigue en la lista, ya no como nuevo
+        # Lo que llega después vuelve a contar
+        registrar(self.revisor, self.proyecto, 'aprobar_requisito', 'Aprobó RF-002')
+        self.assertEqual(avisos_de(self.analista)[1], 1)
+
+    def test_sin_avisos(self):
+        self.client.force_login(self.revisor)
+        self.assertContains(self.client.get(reverse('core:dashboard')), 'Sin novedades en tus proyectos.')
+
+
+class BuscarTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.requisitos.models import Requisito
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+        cls.revisor = crear_usuario('revisor', REVISOR, 'María')
+        cliente = Cliente.objects.create(nombre='Clínica San Rafael')
+        cls.proyecto = Proyecto.objects.create(codigo='PRY-001', nombre='Citas médicas', cliente=cliente,
+                                               creado_por=cls.analista)
+        cls.ajeno = Proyecto.objects.create(codigo='PRY-002', nombre='Gimnasio', cliente=cliente,
+                                            creado_por=cls.analista)
+        ProyectoMiembro.objects.create(proyecto=cls.proyecto, usuario=cls.revisor, rol_en_proyecto=RolMiembro.REVISOR)
+        Requisito.objects.create(proyecto=cls.proyecto, codigo='RF-001', tipo='funcional',
+                                 enunciado_final='El sistema deberá enviar un recordatorio de la cita.')
+        Requisito.objects.create(proyecto=cls.ajeno, codigo='RF-001', tipo='funcional',
+                                 enunciado_final='El sistema deberá enviar un recordatorio del pago.')
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+        self.client.force_login(self.revisor)
+
+    def buscar(self, q):
+        return self.client.get(reverse('core:buscar'), {'q': q})
+
+    def test_la_barra_superior_lleva_al_buscador(self):
+        self.assertContains(self.client.get(reverse('core:dashboard')),
+                            f'action="{reverse("core:buscar")}"')
+
+    def test_encuentra_requisitos_y_proyectos_visibles(self):
+        respuesta = self.buscar('recordatorio')
+        self.assertEqual([r.proyecto for r in respuesta.context['requisitos']], [self.proyecto])  # no el ajeno
+        self.assertContains(respuesta, '<mark>recordatorio</mark>')
+        self.assertContains(respuesta, reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-001']))
+        self.assertEqual(self.buscar('san rafael').context['proyectos'], [self.proyecto])
+        # Sin tildes y con mayúsculas distintas
+        respuesta = self.buscar('CLINICA')
+        self.assertEqual(respuesta.context['proyectos'], [self.proyecto])
+        self.assertContains(respuesta, '<mark>Clínica</mark>')
+        self.assertEqual(len(self.buscar('medicas').context['proyectos']), 1)
+        self.assertEqual(self.buscar('gimnasio').context['proyectos'], [])
+
+    def test_busqueda_corta_o_sin_resultados(self):
+        self.assertEqual(self.buscar('r').context['requisitos'], [])
+        self.assertContains(self.buscar('zzz'), 'No se encontró nada')
+
+    def test_el_texto_buscado_se_escapa(self):
+        respuesta = self.buscar('<script>')
+        self.assertNotContains(respuesta, '«<script>»')
+        self.assertContains(respuesta, '&lt;script&gt;')

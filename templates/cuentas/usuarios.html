@@ -3,6 +3,7 @@
 {% block contenido %}
 <div class="page-header">
   <div>
+    {% include 'partials/migas.html' with actual='Usuarios y roles' %}
     <h1>Usuarios y roles</h1>
     <p>Gestión de cuentas, roles (RBAC) y asignación a proyectos.</p>
   </div>
@@ -38,8 +39,8 @@
         <td class="small text-muted">{{ u.ultimo_acceso|date:"d/m/Y H:i"|default:"Nunca" }}</td>
         <td>{% if u.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}</td>
         <td class="text-end text-nowrap">
-          <a href="{% url 'cuentas:editar_usuario' u.pk %}" class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
-          {% if u.rol != 'Administrador' and u.rol != 'Sin rol' %}<a href="{% url 'cuentas:asignar_proyectos' u.pk %}" class="btn btn-sm btn-light border" title="Asignar proyectos"><i class="bi bi-folder-plus"></i></a>{% endif %}
+          <a href="{% url 'cuentas:editar_usuario' u.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
+          {% if u.rol != 'Administrador' and u.rol != 'Sin rol' %}<a href="{% url 'cuentas:asignar_proyectos' u.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Asignar proyectos"><i class="bi bi-folder-plus"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}

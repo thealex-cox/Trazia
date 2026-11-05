@@ -1,0 +1,11 @@
+{% extends 'partials/modal_formulario.html' %}
+{% block titulo_modal %}Editar usuario · {{ usuario.username }}{% endblock %}
+{% block cuerpo_modal %}
+{% include 'cuentas/_campos_usuario.html' %}
+<div class="alert bg-primary-soft border-0 small mt-3 mb-0">
+  <strong class="d-block mb-1"><i class="bi bi-info-circle me-1"></i> Al cambiar el rol</strong>
+  En los proyectos donde ya participa, su rol cambia también. No se puede quitar al único analista de un
+  proyecto, dejar el sistema sin administradores ni cambiar tu propio rol.
+</div>
+{% endblock %}
+{% block boton_modal %}Guardar cambios{% endblock %}

@@ -1,0 +1,7 @@
+{% extends 'partials/modal_formulario.html' %}
+{% block titulo_modal %}Asignar proyectos · {{ usuario.username }}{% endblock %}
+{% block cuerpo_modal %}
+<p class="small">{{ usuario.get_full_name|default:usuario.username }} participará como <strong>{{ rol }}</strong> en los proyectos marcados.</p>
+{% include 'cuentas/_campos_asignar.html' %}
+{% endblock %}
+{% block boton_modal %}Guardar asignación{% endblock %}

@@ -1,0 +1,12 @@
+{% comment %} Migas de pan: Inicio › … › página actual. Cada nivel anterior es un enlace.
+   Uso simple:   {% include 'partials/migas.html' with actual='Proyectos' %}
+   Con niveles:  {% url 'catalogos:index' as url1 %}{% include 'partials/migas.html' with url1=url1 nivel1='Catálogos base' actual='Nuevo' %}
+   Hasta tres niveles intermedios (url1/nivel1 … url3/nivel3).
+{% endcomment %}
+<nav aria-label="Ruta"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}"><i class="bi bi-house-door me-1"></i>Inicio</a></li>
+  {% if nivel1 %}<li class="breadcrumb-item"><a href="{{ url1 }}">{{ nivel1 }}</a></li>{% endif %}
+  {% if nivel2 %}<li class="breadcrumb-item"><a href="{{ url2 }}">{{ nivel2 }}</a></li>{% endif %}
+  {% if nivel3 %}<li class="breadcrumb-item"><a href="{{ url3 }}">{{ nivel3 }}</a></li>{% endif %}
+  {% if actual %}<li class="breadcrumb-item active" aria-current="page">{{ actual }}</li>{% endif %}
+</ol></nav>

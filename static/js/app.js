@@ -45,6 +45,73 @@ document.querySelectorAll('form').forEach(function (form) {
   });
 });
 
+// Formularios en un modal: un enlace con data-modal-remoto abre su formulario sin salir de la página.
+// La vista responde el contenido del modal o, al guardar, {"url": ...} (ver apps/core/modal.py).
+// Si algo falla, se sigue el enlace o se envía el formulario como siempre.
+(function () {
+  var enlaces = document.querySelectorAll('[data-modal-remoto]');
+  if (!enlaces.length) return;
+  var elemento = document.createElement('div');
+  elemento.className = 'modal fade';
+  elemento.tabIndex = -1;
+  elemento.innerHTML = '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"></div>';
+  document.body.appendChild(elemento);
+  var dialogo = elemento.firstChild;
+  var modal = bootstrap.Modal.getOrCreateInstance(elemento);
+  var cabeceras = {'X-Requested-With': 'XMLHttpRequest'};
+
+  function mostrar(html) {
+    dialogo.innerHTML = html;
+    var form = dialogo.querySelector('form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var boton = form.querySelector('button.btn-primary');
+      boton.disabled = true;
+      boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Guardando…';
+      fetch(form.action, {method: 'POST', body: new FormData(form), headers: cabeceras})
+        .then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          var json = (r.headers.get('Content-Type') || '').indexOf('application/json') === 0;
+          return json ? r.json() : r.text();
+        })
+        .then(function (respuesta) {
+          if (typeof respuesta === 'string') { mostrar(respuesta); return; }  // volvió con errores
+          // Se recarga la misma página (conserva los filtros) salvo que pida otra o una pestaña concreta
+          var destino = new URL(respuesta.url, location.href);
+          if (destino.pathname !== location.pathname || destino.hash) history.replaceState(null, '', destino);
+          location.reload();
+        })
+        .catch(function () { form.submit(); });
+    });
+    var primero = form.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea');
+    if (primero) elemento.addEventListener('shown.bs.modal', function () { primero.focus(); }, {once: true});
+  }
+
+  enlaces.forEach(function (enlace) {
+    enlace.addEventListener('click', function (e) {
+      e.preventDefault();
+      fetch(enlace.href, {headers: cabeceras})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) { mostrar(html); modal.show(); })
+        .catch(function () { location.href = enlace.href; });
+    });
+  });
+})();
+
+// Campanita: al abrirla, los avisos dejan de contar como nuevos (se quita el número;
+// el resaltado de los nuevos se mantiene mientras la lista siga abierta).
+(function () {
+  var avisos = document.getElementById('avisos');
+  if (!avisos) return;
+  avisos.addEventListener('shown.bs.dropdown', function () {
+    var numero = avisos.querySelector('.avisos-n');
+    if (!numero) return;
+    var token = avisos.querySelector('[name=csrfmiddlewaretoken]').value;
+    fetch(avisos.dataset.url, {method: 'POST', headers: {'X-CSRFToken': token}})
+      .then(function (r) { if (r.ok) numero.remove(); });
+  });
+})();
+
 // Si el navegador devuelve la página desde caché (botón Atrás), se reactivan los botones
 window.addEventListener('pageshow', function (e) {
   if (!e.persisted) return;

@@ -4,6 +4,7 @@
 {% block contenido %}
 <div class="page-header">
   <div>
+    {% include 'partials/migas.html' with actual='Proyectos' %}
     <h1>Proyectos</h1>
     <p>Cada proyecto agrupa los textos de origen, sus requisitos y el documento SRS.</p>
   </div>
@@ -95,6 +96,6 @@
   </div>
 </div>
 <datalist id="clientes">{% for p in proyectos %}<option value="{{ p.cliente }}">{% endfor %}</datalist>
-{% if abrir_modal %}<script>document.addEventListener('DOMContentLoaded', function () { bootstrap.Modal.getOrCreateInstance('#modalProyecto').show(); });</script>{% endif %}
+{% if abrir_modal or request.GET.nuevo %}<script>document.addEventListener('DOMContentLoaded', function () { bootstrap.Modal.getOrCreateInstance('#modalProyecto').show(); });</script>{% endif %}
 {% endif %}
 {% endblock %}

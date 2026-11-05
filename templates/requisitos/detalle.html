@@ -4,7 +4,7 @@
 {% block contenido %}
 <div class="page-header">
   <div>
-    {% with seccion=requisito.codigo %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    {% url 'requisitos:lista' proyecto.pk as url_requisitos %}{% with seccion=requisito.codigo intermedio='Requisitos' intermedio_url=url_requisitos %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
     <h1><span class="req-id fs-4">{{ requisito.codigo }}</span>{% if requisito.modulo %} · {{ requisito.modulo }}{% endif %}
       <span class="badge badge-soft-{{ requisito.estado|color_estado }} fs-6 align-middle">{{ requisito.get_estado_display }}</span>
       {% if requisito.enunciado_final %}<span class="badge badge-soft-success fs-6 align-middle"><i class="bi bi-person-check"></i> Validado</span>{% endif %}</h1>

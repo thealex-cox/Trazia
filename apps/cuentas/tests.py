@@ -124,6 +124,31 @@ class UsuariosTests(TestCase):
         self.client.post(url, {})
         self.assertFalse(ProyectoMiembro.objects.filter(usuario=self.revisor).exists())
 
+    def test_editar_y_asignar_en_modal(self):
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        editar = reverse('cuentas:editar_usuario', args=[self.revisor.pk])
+        asignar = reverse('cuentas:asignar_proyectos', args=[self.revisor.pk])
+        lista = self.client.get(reverse('cuentas:usuarios'))
+        self.assertContains(lista, f'href="{editar}" data-modal-remoto')
+        self.assertContains(lista, f'href="{asignar}" data-modal-remoto')
+        # Editar: al abrir y con errores responde solo el contenido del modal
+        respuesta = self.client.get(editar, **ajax)
+        self.assertTemplateUsed(respuesta, 'cuentas/_modal_editar.html')
+        self.assertNotContains(respuesta, '<html')
+        respuesta = self.client.post(editar, self.datos(username='revisor', email='no-es-correo'), **ajax)
+        self.assertTemplateUsed(respuesta, 'cuentas/_modal_editar.html')
+        self.assertContains(respuesta, 'invalid-feedback')
+        respuesta = self.client.post(editar, self.datos(username='revisor', email='mleon@x.ec',
+                                                         password1='', password2=''), **ajax)
+        self.assertEqual(respuesta.json(), {'url': reverse('cuentas:usuarios')})
+        self.revisor.refresh_from_db()
+        self.assertEqual(self.revisor.email, 'mleon@x.ec')
+        # Asignar proyectos
+        self.assertTemplateUsed(self.client.get(asignar, **ajax), 'cuentas/_modal_proyectos.html')
+        respuesta = self.client.post(asignar, {'proyectos': [self.proyecto.pk]}, **ajax)
+        self.assertEqual(respuesta.json(), {'url': reverse('cuentas:usuarios')})
+        self.assertTrue(ProyectoMiembro.objects.filter(usuario=self.revisor).exists())
+
     def test_no_quita_al_unico_analista(self):
         respuesta = self.client.post(reverse('cuentas:asignar_proyectos', args=[self.analista.pk]), {})
         self.assertTrue(respuesta.context['form'].errors)
