@@ -45,6 +45,23 @@ def _cliente():
     return anthropic.Anthropic(max_retries=3)
 
 
+def mensaje_de_error(error, modelo):
+    """Traduce un error de la API de Anthropic a un mensaje apto para mostrar en pantalla."""
+    if isinstance(error, anthropic.AuthenticationError):
+        return 'La clave de la API de Anthropic no es válida. Revisa ANTHROPIC_API_KEY en el archivo .env.'
+    if isinstance(error, anthropic.PermissionDeniedError):
+        return 'La clave de la API no tiene permiso para usar este modelo.'
+    if isinstance(error, anthropic.NotFoundError):
+        return f'El modelo «{modelo}» no existe. Corrige el identificador en Catálogos.'
+    if isinstance(error, anthropic.RateLimitError):
+        return 'Se alcanzó el límite de uso de la API de Anthropic. Intenta de nuevo en unos minutos.'
+    if isinstance(error, anthropic.APIStatusError):
+        return f'La API de Anthropic respondió con un error ({error.status_code}).'
+    if isinstance(error, anthropic.APIConnectionError):
+        return 'No se pudo conectar con la API de Anthropic. Revisa la conexión a internet.'
+    return 'Error inesperado al usar la API de Anthropic.'
+
+
 def _pedir_json(modelo, sistema, contenido, esquema, esfuerzo, max_tokens=16000):
     """Una llamada a Claude que devuelve un objeto JSON conforme a `esquema`."""
     if not disponible():
@@ -60,18 +77,8 @@ def _pedir_json(modelo, sistema, contenido, esquema, esfuerzo, max_tokens=16000)
             messages=[{'role': 'user', 'content': contenido}],
             output_config={'effort': esfuerzo, 'format': {'type': 'json_schema', 'schema': esquema}},
         )
-    except anthropic.AuthenticationError:
-        raise ErrorClaude('La clave de la API de Anthropic no es válida. Revisa ANTHROPIC_API_KEY en el archivo .env.')
-    except anthropic.PermissionDeniedError:
-        raise ErrorClaude('La clave de la API no tiene permiso para usar este modelo.')
-    except anthropic.NotFoundError:
-        raise ErrorClaude(f'El modelo «{modelo}» no existe. Corrige el identificador en Catálogos.')
-    except anthropic.RateLimitError:
-        raise ErrorClaude('Se alcanzó el límite de uso de la API de Anthropic. Intenta de nuevo en unos minutos.')
-    except anthropic.APIStatusError as error:
-        raise ErrorClaude(f'La API de Anthropic respondió con un error ({error.status_code}).')
-    except anthropic.APIConnectionError:
-        raise ErrorClaude('No se pudo conectar con la API de Anthropic. Revisa la conexión a internet.')
+    except anthropic.APIError as error:
+        raise ErrorClaude(mensaje_de_error(error, modelo)) from error
 
     if respuesta.stop_reason == 'refusal':
         raise ErrorClaude('Claude no procesó el texto (rechazo de seguridad). Usa el modelo simulado para este texto.')
@@ -82,6 +89,10 @@ def _pedir_json(modelo, sistema, contenido, esquema, esfuerzo, max_tokens=16000)
         return json.loads(texto)
     except json.JSONDecodeError:
         raise ErrorClaude('Claude devolvió una respuesta que no es JSON válido.')
+
+
+# Para otros módulos (p. ej. la memoria del asistente)
+pedir_json = _pedir_json
 
 
 def _por_indice(lista, total, nombre):

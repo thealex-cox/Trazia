@@ -1,125 +1,176 @@
-// Asistente de ayuda con respuestas predefinidas (preguntas frecuentes).
-// Explica conceptos y el uso de la plataforma; no consulta los datos de los proyectos.
+// Panel del asistente virtual. Solo interfaz: las respuestas las arma el servidor (apps/asistente).
+// - Envía cada pregunta a /asistente/enviar/ y muestra la respuesta (HTML ya escapado en el servidor).
+// - Recuerda la conversación abierta mientras dure la pestaña (sessionStorage) para seguirla al cambiar de página.
+// - El botón de reloj muestra las conversaciones anteriores; se pueden abrir o borrar.
 (function () {
-  const RESPUESTAS = [
-    {
-      claves: ['ears'],
-      texto: 'EARS (Easy Approach to Requirements Syntax) es una sintaxis para redactar requisitos sin ambigüedad. Tiene 5 patrones:<br>' +
-        '• <b>Ubicuo:</b> El sistema deberá…<br>• <b>Por evento:</b> Cuando…, el sistema deberá…<br>' +
-        '• <b>Por estado:</b> Mientras…, el sistema deberá…<br>• <b>No deseado:</b> Si…, entonces el sistema deberá…<br>' +
-        '• <b>Opcional:</b> Donde…, el sistema deberá…'
-    },
-    {
-      claves: ['defecto', 'ambig', 'calidad', '29148'],
-      texto: 'Según ISO/IEC/IEEE 29148 detecto 4 tipos de defectos:<br>' +
-        '• <b>Ambigüedad:</b> términos vagos como «rápido» o «adecuado».<br>' +
-        '• <b>No verificable:</b> sin umbral medible («mucho», «poco»).<br>' +
-        '• <b>Incompletitud:</b> enumeraciones abiertas («etc.», «entre otros»).<br>' +
-        '• <b>Multiplicidad:</b> varios requisitos en un solo enunciado.'
-    },
-    {
-      claves: ['moscow', 'prioridad', 'priorizar'],
-      texto: 'MoSCoW es una técnica de priorización:<br>• <b>Must:</b> imprescindible.<br>• <b>Should:</b> importante, no crítico.<br>' +
-        '• <b>Could:</b> deseable si hay tiempo.<br>• <b>Won\'t:</b> fuera de esta versión.<br>Puedes cambiarla en el detalle de cada requisito.'
-    },
-    {
-      claves: ['export', 'srs', 'pdf', 'docx', 'word', 'documento'],
-      texto: 'Abre el proyecto y entra a <b>Documento SRS</b>. Elige la plantilla y las secciones, revisa la vista previa y pulsa ' +
-        '<b>Generar DOCX y PDF</b>: se crea una versión (1.0, 1.1…) con ambos archivos. Si hay requisitos sin aprobar, sale como borrador; ' +
-        'si todos están aprobados, el revisor puede aprobar el SRS.'
-    },
-    {
-      claves: ['25010', 'iso', 'clasific', 'no funcional', 'categor'],
-      texto: 'ISO/IEC 25010 define 8 características de calidad: Adecuación funcional, Eficiencia de desempeño, Compatibilidad, ' +
-        'Usabilidad, Fiabilidad, Seguridad, Mantenibilidad y Portabilidad. Las uso para clasificar los requisitos no funcionales.'
-    },
-    {
-      claves: ['given', 'gherkin', 'criterio', 'aceptaci'],
-      texto: 'Los criterios Given-When-Then describen cómo verificar un requisito:<br>' +
-        '<b>Dado</b> el paciente ha iniciado sesión,<br><b>Cuando</b> confirma una cita,<br><b>Entonces</b> recibe un correo de confirmación.'
-    },
-    {
-      claves: ['pipeline', 'fase', 'proces'],
-      texto: 'El pipeline tiene 6 fases: (1) extracción de entidades, (2) clasificación ISO/IEC 25010, (3) análisis de ambigüedad, ' +
-        '(4) normalización EARS, (5) organización modular y (6) compilación documental. Las fases 1–4 se ejecutan con el botón ' +
-        '<b>Ejecutar pipeline</b>; la 4 espera tu validación, la 5 se lanza con <b>Organizar requisitos</b> y la 6 al generar el SRS.'
-    },
-    {
-      claves: ['cargar', 'subir', 'texto', 'archivo', 'ingesta'],
-      texto: 'Abre el proyecto y entra a <b>Ingesta de texto</b>: pega el texto o sube archivos .txt/.md (máx. 5 MB, en español). ' +
-        'Luego ve a <b>Pipeline NLP</b>, elige los textos y pulsa <b>Ejecutar pipeline</b>.'
-    },
-    {
-      claves: ['revis', 'aprob', 'observ'],
-      texto: 'Para enviar un requisito a revisión debe tener el enunciado EARS sin [marcadores], al menos un criterio Given-When-Then, ' +
-        'módulo y prioridad. El revisor puede <b>aprobarlo</b> u <b>observarlo</b>; si lo observa, corriges, marcas la observación como ' +
-        'resuelta y lo reenvías. Estados: Borrador → En revisión → Observado / Aprobado.'
-    },
-    {
-      claves: ['rol', 'admin', 'analista', 'revisor', 'permiso', 'quién', 'quien'],
-      texto: 'Hay 3 roles:<br>• <b>Administrador:</b> gestiona cuentas y catálogos; ve todos los proyectos.<br>' +
-        '• <b>Analista:</b> crea proyectos, sube textos, ejecuta el pipeline, valida los requisitos y genera el SRS.<br>' +
-        '• <b>Revisor:</b> aprueba u observa los requisitos y aprueba el SRS final.<br>' +
-        'Más detalle en <a href="/ayuda/">Ayuda: roles</a>.'
-    },
-    {
-      claves: ['hola', 'buenas', 'buenos'],
-      texto: '¡Hola! ¿Sobre qué tema necesitas ayuda? Puedes usar las sugerencias de abajo.'
-    },
-    {
-      claves: ['gracias'],
-      texto: '¡Con gusto! Si tienes otra duda, aquí estaré.'
-    }
-  ];
-  const RESPUESTA_DEFECTO = 'Aún estoy aprendiendo 🙂. Prueba preguntarme por EARS, defectos de calidad, MoSCoW, ISO/IEC 25010, el pipeline o cómo exportar el SRS.';
-
-  const fab = document.getElementById('chatbotFab');
   const panel = document.getElementById('chatbot');
+  if (!panel) return;
+  const fab = document.getElementById('chatbotFab');
   const mensajes = document.getElementById('chatbotMensajes');
+  const lista = document.getElementById('chatbotLista');
+  const sugerencias = document.getElementById('chatbotSugerencias');
   const form = document.getElementById('chatbotForm');
   const input = document.getElementById('chatbotTexto');
+  const titulo = document.getElementById('chatbotTitulo');
+  const estado = document.getElementById('chatbotEstado');
+  const token = panel.querySelector('[name=csrfmiddlewaretoken]').value;
+  const url = panel.dataset;
+  const TITULO = titulo.textContent;
+  const CLAVE = 'trazia-conversacion';
 
-  function alternar(abrir) {
-    panel.classList.toggle('abierto', abrir);
-    fab.classList.toggle('oculto', abrir);
-    if (abrir) { fab.querySelector('.chatbot-fab-badge')?.remove(); input.focus(); }
+  let conversacion = leer();
+  let cargada = false;
+  let ocupado = false;
+
+  function leer() { try { return sessionStorage.getItem(CLAVE); } catch (e) { return null; } }
+  function guardar(id) {
+    conversacion = id ? String(id) : null;
+    try { id ? sessionStorage.setItem(CLAVE, id) : sessionStorage.removeItem(CLAVE); } catch (e) { /* sin almacenamiento */ }
+  }
+  function conId(plantilla, id) { return plantilla.replace('/0/', '/' + id + '/'); }
+
+  function pedir(ruta, datos) {
+    const opciones = datos ? { method: 'POST', body: datos, headers: { 'X-CSRFToken': token } } : {};
+    return fetch(ruta, opciones).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'No se pudo conectar con el asistente.');
+        return j;
+      });
+    });
   }
 
-  function agregar(html, tipo) {
+  function agregar(html, tipo, extra) {
     const div = document.createElement('div');
     div.className = 'msg ' + tipo;
     div.innerHTML = html;
+    if (extra && extra.consultas && extra.consultas.length) {
+      const nota = document.createElement('div');
+      nota.className = 'msg-consultas';
+      nota.innerHTML = '<i class="bi bi-database"></i> ';
+      nota.appendChild(document.createTextNode('Consultó: ' + extra.consultas.join(' · ')));
+      div.appendChild(nota);
+    }
+    if (extra && extra.aviso) {
+      const aviso = document.createElement('div');
+      aviso.className = 'msg-aviso';
+      aviso.textContent = extra.aviso;
+      div.appendChild(aviso);
+    }
     mensajes.appendChild(div);
     mensajes.scrollTop = mensajes.scrollHeight;
     return div;
   }
 
-  function buscarRespuesta(pregunta) {
-    const p = pregunta.toLowerCase();
-    const r = RESPUESTAS.find(function (item) {
-      return item.claves.some(function (c) { return p.includes(c); });
-    });
-    return r ? r.texto : RESPUESTA_DEFECTO;
+  function texto(t) { const s = document.createElement('span'); s.textContent = t; return s.innerHTML; }
+
+  function bienvenida() {
+    mensajes.innerHTML = '';
+    agregar(document.getElementById('chatbotBienvenida').innerHTML.trim(), 'bot');
+    titulo.textContent = TITULO;
+    sugerencias.classList.remove('d-none');
   }
 
-  function enviar(texto) {
-    texto = texto.trim();
-    if (!texto) return;
-    const seguro = document.createElement('span');
-    seguro.textContent = texto;
-    agregar(seguro.innerHTML, 'user');
+  function verConversacion() {
+    lista.classList.add('d-none');
+    mensajes.classList.remove('d-none');
+    form.classList.remove('d-none');
+  }
+
+  function abrirConversacion(id) {
+    verConversacion();
+    mensajes.innerHTML = '<div class="text-center text-muted small py-4"><span class="spinner-border spinner-border-sm"></span></div>';
+    return pedir(conId(url.urlConversacion, id)).then(function (c) {
+      guardar(c.id);
+      mensajes.innerHTML = '';
+      titulo.textContent = c.titulo;
+      sugerencias.classList.add('d-none');
+      c.mensajes.forEach(function (m) { agregar(m.html, m.rol === 'user' ? 'user' : 'bot', m); });
+    }).catch(function () { guardar(null); bienvenida(); });
+  }
+
+  function nueva() {
+    guardar(null);
+    verConversacion();
+    bienvenida();
+    input.focus();
+  }
+
+  function verHistorial() {
+    mensajes.classList.add('d-none');
+    form.classList.add('d-none');
+    sugerencias.classList.add('d-none');
+    lista.classList.remove('d-none');
+    titulo.textContent = 'Conversaciones anteriores';
+    lista.innerHTML = '<div class="text-center text-muted small py-4"><span class="spinner-border spinner-border-sm"></span></div>';
+    pedir(url.urlLista).then(function (r) {
+      lista.innerHTML = '';
+      if (!r.conversaciones.length) {
+        lista.innerHTML = '<div class="text-center text-muted small py-4">Todavía no tienes conversaciones guardadas.</div>';
+      }
+      r.conversaciones.forEach(function (c) {
+        const fila = document.createElement('div');
+        fila.className = 'chatbot-conv' + (String(c.id) === conversacion ? ' actual' : '');
+        fila.innerHTML = '<button class="chatbot-conv-abrir"><strong></strong><small></small></button>' +
+          '<button class="btn btn-sm chatbot-conv-borrar" title="Borrar conversación" aria-label="Borrar conversación"><i class="bi bi-trash"></i></button>';
+        fila.querySelector('strong').textContent = c.titulo;
+        fila.querySelector('small').textContent = c.fecha;
+        fila.querySelector('.chatbot-conv-abrir').addEventListener('click', function () { abrirConversacion(c.id); });
+        fila.querySelector('.chatbot-conv-borrar').addEventListener('click', function () {
+          pedir(conId(url.urlEliminar, c.id), new FormData()).then(function () {
+            fila.remove();
+            if (String(c.id) === conversacion) guardar(null);
+          });
+        });
+        lista.appendChild(fila);
+      });
+      const pie = document.createElement('div');
+      pie.className = 'text-center text-muted small pt-2';
+      pie.textContent = 'Se guardan tus últimas ' + r.limite + ' conversaciones.';
+      lista.appendChild(pie);
+    }).catch(function (e) { lista.innerHTML = '<div class="text-danger small p-3">' + texto(e.message) + '</div>'; });
+  }
+
+  function alternar(abrir) {
+    panel.classList.toggle('abierto', abrir);
+    fab.classList.toggle('oculto', abrir);
+    if (!abrir) return;
+    if (!cargada) {
+      cargada = true;
+      conversacion ? abrirConversacion(conversacion) : bienvenida();
+    }
+    input.focus();
+  }
+
+  function enviar(t) {
+    t = t.trim();
+    if (!t || ocupado) return;
+    ocupado = true;
+    verConversacion();
+    sugerencias.classList.add('d-none');
+    agregar(texto(t), 'user');
     input.value = '';
     const escribiendo = agregar('<span class="typing"><i></i><i></i><i></i></span>', 'bot');
-    setTimeout(function () {
-      escribiendo.innerHTML = buscarRespuesta(texto);
-      mensajes.scrollTop = mensajes.scrollHeight;
-    }, 700);
+    const datos = new FormData();
+    datos.append('texto', t);
+    if (conversacion) datos.append('conversacion', conversacion);
+    pedir(url.urlEnviar, datos).then(function (r) {
+      escribiendo.remove();
+      guardar(r.conversacion.id);
+      titulo.textContent = r.conversacion.titulo;
+      estado.textContent = r.mensaje.con_ia ? 'Claude · consulta tus proyectos' : 'Preguntas frecuentes';
+      agregar(r.mensaje.html, 'bot', { consultas: r.mensaje.consultas, aviso: r.aviso });
+    }).catch(function (e) {
+      escribiendo.remove();
+      agregar(texto(e.message), 'bot', {});
+    }).finally(function () { ocupado = false; input.focus(); });
   }
 
   fab.addEventListener('click', function () { alternar(true); });
   document.getElementById('chatbotCerrar').addEventListener('click', function () { alternar(false); });
+  document.getElementById('chatbotNueva').addEventListener('click', nueva);
+  document.getElementById('chatbotHistorial').addEventListener('click', verHistorial);
   form.addEventListener('submit', function (e) { e.preventDefault(); enviar(input.value); });
-  document.querySelectorAll('#chatbotSugerencias button').forEach(function (b) {
+  sugerencias.querySelectorAll('button').forEach(function (b) {
     b.addEventListener('click', function () { enviar(b.textContent); });
   });
 })();

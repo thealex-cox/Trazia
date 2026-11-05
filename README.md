@@ -95,3 +95,25 @@ Detalles de la integración:
 | `revision` | Bandeja del revisor y flujo de aprobación (`flujo.py`) |
 | `documentos` | SRS: vista previa, versiones, DOCX/PDF, glosario |
 | `nlp` | Motor de lenguaje (no es una app de Django) |
+
+## Asistente virtual
+
+El chat de la esquina (`apps/asistente/`) responde con Claude y puede **leer** los proyectos que cada usuario ve.
+
+| Archivo | Qué hace |
+|---|---|
+| `models.py` | Configuración (una fila), conversaciones, mensajes y notas de memoria |
+| `prompts.py` | Prompt por defecto y el bloque de contexto por usuario (rol, proyecto abierto, memoria) |
+| `herramientas.py` | Consultas de solo lectura que Claude puede pedir: proyectos, resumen, requisitos, detalle, actividad |
+| `claude_chat.py` | Ciclo de herramientas con la API de Anthropic |
+| `memoria.py` | Cada 3 mensajes, Claude resume en notas lo útil del usuario; se agregan al prompt después |
+| `respuestas_fijas.py` | Preguntas frecuentes: respaldo sin clave, con el modelo simulado o si la API falla |
+| `servicio.py` | Une todo y aplica los límites |
+
+- **Configuración:** Catálogos base → **Asistente virtual** (`/asistente/configuracion/`, solo administrador): prompt,
+  modelo, esfuerzo, acceso a los proyectos, memoria y límites (conversaciones por usuario, mensajes de contexto,
+  notas de memoria). Tiene un botón para probar la conexión.
+- **Clave de la API:** la misma `ANTHROPIC_API_KEY` del archivo `.env`; no se guarda en la base de datos.
+- **Historial:** botón del reloj en el chat; se guardan las últimas N conversaciones de cada usuario.
+- **Memoria:** cada usuario la ve y la borra en **Mi perfil**.
+

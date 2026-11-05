@@ -10,4 +10,5 @@ urlpatterns = [
     path('revision/', include('apps.revision.urls')),
     path('documentos/', include('apps.documentos.urls')),
     path('catalogos/', include('apps.catalogos.urls')),
+    path('asistente/', include('apps.asistente.urls')),
 ]

@@ -45,6 +45,24 @@
       </div>
       <div class="card-footer bg-white text-end py-3"><button class="btn btn-outline-primary"><i class="bi bi-key me-1"></i> Cambiar contraseña</button></div>
     </form>
+    <div class="card mt-3" id="memoria">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-lightbulb me-1"></i> Lo que el asistente sabe de ti</span>
+        {% if notas_memoria %}<form method="post" action="{% url 'asistente:borrar_memoria' %}" class="m-0"
+              onsubmit="return confirm('¿Borrar todo lo que el asistente aprendió de ti?')">{% csrf_token %}
+          <button class="btn btn-sm btn-light border"><i class="bi bi-trash me-1"></i> Borrar todo</button></form>{% endif %}
+      </div>
+      <ul class="list-group list-group-flush small">
+        {% for n in notas_memoria %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2"><span>{{ n.texto }}</span>
+          <form method="post" action="{% url 'asistente:borrar_nota' n.pk %}" class="m-0">{% csrf_token %}
+            <button class="btn btn-sm btn-light border" title="Olvidar esta nota" aria-label="Olvidar esta nota"><i class="bi bi-x-lg"></i></button></form></li>
+        {% empty %}
+        <li class="list-group-item text-muted">Todavía nada. Mientras conversas, el asistente anota lo que le sirve para ayudarte mejor
+          (por ejemplo, en qué proyectos trabajas o cómo prefieres las respuestas). Aquí puedes revisarlo y borrarlo.</li>
+        {% endfor %}
+      </ul>
+    </div>
   </div>
 </div>
 {% endblock %}

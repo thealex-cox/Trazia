@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'apps.revision',
     'apps.documentos',
     'apps.catalogos',
+    'apps.asistente',
 ]
 
 MIDDLEWARE = [

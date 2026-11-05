@@ -148,4 +148,5 @@ def perfil(request):
         'form_datos': form_datos,
         'form_clave': form_clave,
         'proyectos': request.user.proyectos.select_related('cliente').order_by('codigo'),
+        'notas_memoria': request.user.memoria_asistente.all(),
     })

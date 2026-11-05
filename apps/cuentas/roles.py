@@ -33,7 +33,8 @@ ACCESOS = {
     'aprobar_srs': ('Aprobar la versión final del SRS', [ADMINISTRADOR, REVISOR]),
     'revision': ('Bandeja de revisión', [ADMINISTRADOR, REVISOR]),
     'usuarios': ('Usuarios y roles', [ADMINISTRADOR]),
-    'catalogos': ('Catálogos', [ADMINISTRADOR]),
+    'catalogos': ('Catálogos y configuración del asistente', [ADMINISTRADOR]),
+    'asistente': ('Asistente virtual (consulta tus proyectos)', TODOS),
 }
 
 

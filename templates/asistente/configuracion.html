@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block titulo %}Asistente virtual{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% url 'catalogos:index' as url_catalogos %}{% include 'partials/migas.html' with url1=url_catalogos nivel1='Catálogos base' actual='Asistente virtual' %}
+    <h1>Asistente virtual</h1>
+    <p>Cómo se comporta el chat, qué modelo usa y cuánto recuerda.</p>
+  </div>
+  <form method="post" action="{% url 'asistente:probar' %}" class="m-0" data-procesando="Consultando a Claude…">{% csrf_token %}
+    <button class="btn btn-light border"{% if not con_ia %} disabled{% endif %}><i class="bi bi-plug me-1"></i> Probar conexión</button>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="post" class="card">{% csrf_token %}
+      <div class="card-header">Configuración</div>
+      <div class="card-body">
+        {% if form.non_field_errors %}<div class="alert alert-danger small py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-end">
+            <label class="form-label" for="{{ form.prompt_sistema.id_for_label }}">{{ form.prompt_sistema.label }}</label>
+            <button type="button" class="btn btn-sm btn-link px-0 mb-1" id="restaurarPrompt">Restaurar el prompt original</button>
+          </div>
+          {{ form.prompt_sistema }}
+          <div class="form-text">{{ form.prompt_sistema.help_text }}</div>
+          {% for e in form.prompt_sistema.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="row g-2">
+          <div class="col-md-6">{% include 'partials/campo.html' with campo=form.modelo %}</div>
+          <div class="col-md-3">{% include 'partials/campo.html' with campo=form.esfuerzo %}</div>
+          <div class="col-md-3">{% include 'partials/campo.html' with campo=form.max_tokens %}</div>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-4">{% include 'partials/campo.html' with campo=form.max_conversaciones %}</div>
+          <div class="col-md-4">{% include 'partials/campo.html' with campo=form.max_mensajes_contexto %}</div>
+          <div class="col-md-4">{% include 'partials/campo.html' with campo=form.max_notas_memoria %}</div>
+        </div>
+        {% for campo in form %}{% if campo.widget_type == 'checkbox' %}
+        <div class="form-check form-switch mb-2">{{ campo }}<label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+          {% if campo.help_text %}<div class="form-text mt-0">{{ campo.help_text }}</div>{% endif %}</div>
+        {% endif %}{% endfor %}
+      </div>
+      <div class="card-footer bg-white d-flex justify-content-end gap-2 py-3">
+        <a href="{% url 'catalogos:index' %}" class="btn btn-light border">Cancelar</a>
+        <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card mb-3">
+      <div class="card-header">Estado</div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between align-items-center">Clave de la API
+          {% if clave_configurada %}<span class="badge badge-soft-success"><i class="bi bi-check-circle me-1"></i>Configurada</span>
+          {% else %}<span class="badge badge-soft-danger"><i class="bi bi-x-circle me-1"></i>Falta</span>{% endif %}</li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">Responde con
+          {% if con_ia %}<span class="badge badge-soft-primary"><i class="bi bi-stars me-1"></i>Claude</span>
+          {% else %}<span class="badge badge-soft-warning"><i class="bi bi-list-ul me-1"></i>Preguntas frecuentes</span>{% endif %}</li>
+        <li class="list-group-item d-flex justify-content-between">Conversaciones guardadas <strong>{{ totales.conversaciones }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between">Notas de memoria <strong>{{ totales.notas }}</strong></li>
+        {% if configuracion.actualizado_por %}<li class="list-group-item text-muted">Última modificación: {{ configuracion.actualizado_por.get_full_name|default:configuracion.actualizado_por.username }} · {{ configuracion.actualizado_en|date:"d/m/Y H:i" }}</li>{% endif %}
+      </ul>
+      {% if not con_ia %}<div class="card-body small text-muted border-top">{{ motivo }}</div>{% endif %}
+    </div>
+    <div class="card bg-primary-soft border-0">
+      <div class="card-body small">
+        <strong class="d-block mb-2"><i class="bi bi-key me-1"></i> ¿Dónde va la clave de la API?</strong>
+        <p class="mb-2">En el archivo <code>.env</code> del servidor: <code>ANTHROPIC_API_KEY=sk-ant-…</code>. Después se reinicia el servidor.
+          No se guarda en la base de datos ni en esta pantalla, para que no quede expuesta en respaldos o a otros usuarios.</p>
+        <strong class="d-block mb-1"><i class="bi bi-shield-check me-1"></i> Qué puede hacer</strong>
+        <p class="mb-2">Solo <strong>leer</strong> los proyectos que cada usuario ya puede ver. No cambia datos.</p>
+        <strong class="d-block mb-1"><i class="bi bi-lightbulb me-1"></i> Cómo aprende</strong>
+        <p class="mb-0">Cada pocos mensajes, Claude resume en notas cortas lo útil de cada usuario. Esas notas se agregan al prompt
+          en las conversaciones siguientes. Cada usuario las ve y borra en <em>Mi perfil</em>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{{ prompt_por_defecto|json_script:"promptOriginal" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('restaurarPrompt').addEventListener('click', function () {
+    document.getElementById('{{ form.prompt_sistema.id_for_label }}').value = JSON.parse(document.getElementById('promptOriginal').textContent);
+  });
+</script>
+{% endblock %}

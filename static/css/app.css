@@ -273,6 +273,25 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .chatbot .msg { max-width: 85%; padding: .6rem .85rem; border-radius: 16px; font-size: .85rem; line-height: 1.45; }
 .chatbot .msg.bot { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; align-self: flex-start; }
 .chatbot .msg.user { background: var(--primary); color: #fff; border-bottom-right-radius: 4px; align-self: flex-end; }
+.chatbot .msg p { margin: 0 0 .45rem; }
+.chatbot .msg p:last-child { margin-bottom: 0; }
+.chatbot .msg ul, .chatbot .msg ol { margin: 0 0 .45rem; padding-left: 1.1rem; }
+.chatbot .msg li + li { margin-top: .15rem; }
+.chatbot .msg a { color: var(--primary-ink); font-weight: 600; }
+.chatbot .msg.user a { color: #fff; }
+.chatbot .msg code { font-size: .78rem; background: var(--neutral-bg); color: var(--text); padding: 0 .25rem; border-radius: 4px; }
+.chatbot .msg blockquote { margin: 0 0 .45rem; padding: .3rem .6rem; border-left: 3px solid var(--primary-200); background: var(--surface-2); border-radius: 0 6px 6px 0; color: var(--text); }
+.msg-consultas { margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed var(--border); font-size: .7rem; color: var(--muted); }
+.msg-aviso { margin-top: .4rem; padding: .3rem .5rem; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: .72rem; }
+.chatbot-historial { gap: .4rem; }
+.chatbot-conv { display: flex; align-items: center; gap: .25rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.chatbot-conv.actual { border-color: var(--primary-200); background: var(--primary-soft); }
+.chatbot-conv-abrir { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: .55rem .75rem; }
+.chatbot-conv-abrir strong { display: block; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chatbot-conv-abrir small { color: var(--muted); font-size: .7rem; }
+.chatbot-conv-borrar { color: var(--muted); }
+.chatbot-conv-borrar:hover { color: var(--danger-fg); }
+.chatbot-header .btn { padding: .2rem .4rem; }
 .chatbot-sugerencias { display: flex; gap: .4rem; overflow-x: auto; padding: .6rem .8rem; border-top: 1px solid var(--border); scrollbar-width: none; }
 .chatbot-sugerencias button { flex-shrink: 0; border: 1px solid var(--primary-100); background: var(--primary-soft); color: var(--primary-ink); border-radius: 999px; padding: .3rem .75rem; font-size: .76rem; font-weight: 500; }
 .chatbot-sugerencias button:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
