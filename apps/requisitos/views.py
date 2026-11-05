@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from apps.catalogos.models import ModeloLenguaje, PatronEars
 from apps.core.actividad import registrar
+from apps.core.busqueda import patron
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
 from apps.nlp import ears
@@ -34,8 +35,8 @@ def lista(request, pk):
     filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'tipo', 'modulo', 'prioridad', 'estado')}
     if filtros['q']:
         requisitos = requisitos.filter(
-            Q(codigo__icontains=filtros['q']) | Q(enunciado_final__icontains=filtros['q'])
-            | Q(fragmentos__texto__icontains=filtros['q'])).distinct()
+            Q(codigo__iregex=patron(filtros['q'])) | Q(enunciado_final__iregex=patron(filtros['q']))
+            | Q(fragmentos__texto__iregex=patron(filtros['q']))).distinct()
     for campo in ('tipo', 'prioridad', 'estado'):
         if filtros[campo]:
             requisitos = requisitos.filter(**{campo: filtros[campo]})

@@ -107,6 +107,7 @@ class ProyectosTests(TestCase):
         url = reverse('proyectos:lista')
         nombres = lambda r: [p.nombre for p in r.context['proyectos']]  # noqa: E731
         self.assertEqual(nombres(self.client.get(url, {'q': 'farma'})), ['Farmacia'])
+        self.assertEqual(nombres(self.client.get(url, {'q': 'CLINICA'})), ['Sistema de citas'])  # sin tilde
         self.assertEqual(nombres(self.client.get(url, {'analista': self.analista.pk})), ['Sistema de citas'])
         self.assertEqual(nombres(self.client.get(url, {'estado': 'aprobado'})), [])
 

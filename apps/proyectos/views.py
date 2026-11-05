@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from apps.catalogos.models import ModeloLenguaje
 from apps.core.actividad import registrar
+from apps.core.busqueda import patron
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo
 from apps.cuentas.roles import ANALISTA, acceso
 from apps.nlp import proveedores
@@ -34,8 +35,8 @@ def lista(request):
     filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'estado', 'analista')}
     if filtros['q']:
         proyectos = proyectos.filter(
-            Q(nombre__icontains=filtros['q']) | Q(cliente__nombre__icontains=filtros['q'])
-            | Q(codigo__icontains=filtros['q']))
+            Q(nombre__iregex=patron(filtros['q'])) | Q(cliente__nombre__iregex=patron(filtros['q']))
+            | Q(codigo__iregex=patron(filtros['q'])))
     if filtros['estado']:
         proyectos = proyectos.filter(estado=filtros['estado'])
     if filtros['analista'].isdigit():

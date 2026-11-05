@@ -159,6 +159,8 @@ class UsuariosTests(TestCase):
         self.assertEqual([u['usuario'] for u in respuesta.context['usuarios']], ['revisor'])
         respuesta = self.client.get(reverse('cuentas:usuarios'), {'q': 'dani'})
         self.assertEqual([u['usuario'] for u in respuesta.context['usuarios']], ['analista'])
+        respuesta = self.client.get(reverse('cuentas:usuarios'), {'q': 'maria'})  # sin tilde: María
+        self.assertEqual([u['usuario'] for u in respuesta.context['usuarios']], ['revisor'])
 
 
 class PerfilTests(TestCase):

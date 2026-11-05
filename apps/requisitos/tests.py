@@ -382,3 +382,13 @@ class EdicionSinCambiosTests(BaseRequisitos):
         evento = PatronEars.objects.get(nombre='Dirigido por evento')
         self.client.post(self.url('RNF-001'), {'accion': 'editar', 'texto': rnf.enunciado_final, 'patron': evento.pk})
         self.assertEqual(Requisito.objects.get(codigo='RNF-001').patron_ears, evento)
+
+
+class FiltroListaTests(BaseRequisitos):
+
+    def test_busqueda_sin_distinguir_tildes(self):
+        Requisito.objects.filter(codigo='RF-001').update(enunciado_final='El sistema deberá enviar la notificación.')
+        url = reverse('requisitos:lista', args=[self.proyecto.pk])
+        codigos = lambda q: [r.codigo for r in self.client.get(url, {'q': q}).context['requisitos']]  # noqa: E731
+        self.assertEqual(codigos('NOTIFICACION'), ['RF-001'])
+        self.assertEqual(codigos('debera enviar'), ['RF-001'])

@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST
 
+from apps.core.busqueda import buscar_en
 from apps.core.modal import es_modal, guardado
 
 from .forms import AsignarProyectosForm, LoginForm, PerfilForm, UsuarioForm
@@ -44,7 +45,7 @@ def _contexto_usuarios(request, form):
     for u in get_user_model().objects.prefetch_related('groups').order_by('first_name', 'username'):
         nombre = u.get_full_name() or u.username
         rol = rol_de(u) or 'Sin rol'
-        if filtros['q'] and filtros['q'].lower() not in f'{nombre} {u.username} {u.email}'.lower():
+        if filtros['q'] and not buscar_en(f'{nombre} {u.username} {u.email}', filtros['q']):
             continue
         if filtros['rol'] and rol != filtros['rol']:
             continue
