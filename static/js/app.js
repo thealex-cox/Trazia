@@ -45,6 +45,19 @@ document.querySelectorAll('form').forEach(function (form) {
   });
 });
 
+// Evita el doble envío de cualquier formulario POST (un doble clic registraba la acción dos veces).
+// Va en document para correr después de los confirm() y de los envíos por fetch, que cancelan el evento.
+document.addEventListener('submit', function (e) {
+  var form = e.target;
+  if (e.defaultPrevented || (form.method || '').toLowerCase() !== 'post') return;
+  if (form.dataset.enviado) { e.preventDefault(); return; }
+  form.dataset.enviado = '1';
+});
+// Al volver con «Atrás» la página puede venir de la caché: se liberan los formularios
+window.addEventListener('pageshow', function (e) {
+  if (e.persisted) document.querySelectorAll('form[data-enviado]').forEach(function (f) { delete f.dataset.enviado; });
+});
+
 // Formularios en un modal: un enlace con data-modal-remoto abre su formulario sin salir de la página.
 // La vista responde el contenido del modal o, al guardar, {"url": ...} (ver apps/core/modal.py).
 // Si algo falla, se sigue el enlace o se envía el formulario como siempre.

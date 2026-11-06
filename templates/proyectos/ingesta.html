@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% block titulo %}Ingesta de texto{% endblock %}
+{% block titulo %}Cargar texto{% endblock %}
 {% block contenido %}
 <div class="page-header">
   <div>
-    {% with seccion='Ingesta de texto' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
-    <h1>Ingesta de texto no estructurado</h1>
-    <p>Carga minutas, notas o transcripciones en español. El sistema separará los enunciados candidatos a requisitos.</p>
+    {% with seccion='Cargar texto' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Cargar texto del cliente</h1>
+    <p>Carga minutas, notas o transcripciones en español. Después, en Procesamiento, el sistema lo convertirá en requisitos.</p>
   </div>
 </div>
 
@@ -51,7 +51,7 @@
 
     <div class="card">
       <div class="card-header">Textos cargados en el proyecto
-        {% if fuentes and puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-play-fill me-1"></i> Ir al pipeline</a>{% endif %}
+        {% if fuentes and puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-play-fill me-1"></i> Ir a procesar</a>{% endif %}
       </div>
       {% if fuentes %}
       <div class="table-responsive">

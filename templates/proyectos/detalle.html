@@ -11,10 +11,12 @@
   <div class="d-flex gap-2 flex-wrap">
     {% if puede_gestionar %}<button class="btn btn-light border" data-bs-toggle="modal" data-bs-target="#modalEditar"><i class="bi bi-pencil me-1"></i> Editar</button>{% endif %}
     {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cloud-upload me-1"></i> Cargar texto</a>{% endif %}
-    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>{% endif %}
+    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Procesamiento</a>{% endif %}
     {% if puede.srs %}<a href="{% url 'documentos:srs' proyecto.pk %}" class="btn btn-primary"><i class="bi bi-file-earmark-text me-1"></i> Documento SRS</a>{% endif %}
   </div>
 </div>
+
+{% include 'proyectos/_guia.html' %}
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3"><div class="card card-body"><div class="stat-label">Requisitos</div><div class="stat-value">{{ resumen.total_requisitos }}</div></div></div>

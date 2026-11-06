@@ -1,0 +1,5 @@
+{% load ui %}{% with pendientes=r|defectos_pendientes total=r.defectos.all|length %}
+{% if pendientes %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" title="{% for d in pendientes %}{{ d.tipo_defecto }}: «{{ d.termino }}»{% if not forloop.last %} · {% endif %}{% endfor %}"><i class="bi bi-exclamation-triangle"></i> {{ pendientes|length }} pendiente{{ pendientes|length|pluralize }}</span>
+{% elif total %}<span class="badge badge-soft-success" data-bs-toggle="tooltip" title="Tenía {{ total }} defecto{{ total|pluralize }} y {{ total|pluralize:'ya se corrigió,ya se corrigieron' }}"><i class="bi bi-check2"></i> Corregido{{ total|pluralize }}</span>
+{% else %}<span class="badge badge-soft-success"><i class="bi bi-check2"></i> Sin defectos</span>{% endif %}
+{% endwith %}

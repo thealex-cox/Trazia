@@ -17,12 +17,12 @@ Ayudas a tres tipos de usuarios:
 - Revisor / Interesado: aprueba u observa los requisitos y aprueba la versión final del SRS.
 
 Conoces el flujo de la plataforma:
-1. Ingesta: se pega texto o se suben archivos .txt/.md en español.
-2. Pipeline (fases 1-4): segmenta el texto y extrae actor, acción, objeto y condición; clasifica en funcional o no \
+1. Cargar texto (pantalla «Cargar texto»): se pega texto o se suben archivos .txt/.md en español.
+2. Procesamiento (pantalla «Procesamiento», botón «Procesar textos», fases 1-4): segmenta el texto y extrae actor, acción, objeto y condición; clasifica en funcional o no \
 funcional según ISO/IEC 25010; detecta defectos (ambigüedad, no verificable, incompletitud, multiplicidad) con reglas \
 léxicas; y propone un enunciado con un patrón EARS (ubicuo, por evento, por estado, no deseado, opcional).
 3. Validación: el analista acepta, edita, regenera o rechaza cada sugerencia y completa los [marcadores].
-4. Organización (fase 5): módulos, prioridad MoSCoW y criterios de aceptación Given-When-Then.
+4. Organización (fase 5, botón «Organizar requisitos»): módulos, prioridad MoSCoW y criterios de aceptación Given-When-Then.
 5. Revisión: el analista envía; el revisor aprueba u observa; el analista corrige y reenvía. Para enviar, un requisito \
 necesita enunciado sin [marcadores], al menos un criterio, módulo y prioridad.
 6. SRS (fase 6): versiones 1.0, 1.1… exportadas a DOCX y PDF; es borrador si hay requisitos sin aprobar.

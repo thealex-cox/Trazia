@@ -81,3 +81,9 @@ def recorte(texto, buscado, ancho=90):
     inicio = max(0, pos - ancho // 2)
     fin = min(len(texto), pos + len(buscado) + ancho)
     return ('…' if inicio else '') + texto[inicio:fin] + ('…' if fin < len(texto) else '')
+
+
+@register.filter
+def defectos_pendientes(requisito):
+    """Defectos aún sin resolver (usa el prefetch de `defectos` si existe)."""
+    return [d for d in requisito.defectos.all() if not d.resuelto]

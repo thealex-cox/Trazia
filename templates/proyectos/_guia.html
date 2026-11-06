@@ -1,0 +1,23 @@
+{% if guia %}
+<div class="card guia-pasos mb-4">
+  <div class="card-body">
+    <ol class="guia-linea" aria-label="Pasos del proyecto">
+      {% for p in guia.pasos %}
+      <li class="{% if p.hecho %}hecho{% elif p.actual %}actual{% endif %}" {% if p.actual %}aria-current="step"{% endif %}>
+        <span class="guia-punto">{% if p.hecho %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+        <span class="guia-titulo">{{ p.titulo }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if guia.actual %}
+    <div class="guia-siguiente">
+      <div><span class="guia-etiqueta">Paso {{ guia.actual.numero }} de {{ guia.pasos|length }} · Siguiente paso</span>
+        <p class="mb-0">{{ guia.actual.texto }}</p></div>
+      {% if guia.actual.url %}<a href="{{ guia.actual.url }}" class="btn btn-primary flex-shrink-0">{{ guia.actual.boton }} <i class="bi bi-arrow-right ms-1"></i></a>{% endif %}
+    </div>
+    {% else %}
+    <div class="guia-siguiente"><p class="mb-0"><i class="bi bi-trophy text-success me-1"></i> Proyecto completo: todos los requisitos están aprobados y el SRS final ya fue generado.</p></div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

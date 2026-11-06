@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block titulo %}Página no encontrada{% endblock %}
+{% block cuerpo %}
+{% if user.is_authenticated %}{{ block.super }}{% else %}<main class="app-content">{% include '_error_404.html' with inicio_texto='Ir a la página de inicio' %}</main>{% endif %}
+{% endblock %}
+{% block contenido %}{% include '_error_404.html' with inicio_texto='Volver al inicio' %}{% endblock %}

@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% load ui %}
-{% block titulo %}Pipeline NLP{% endblock %}
+{% block titulo %}Procesamiento{% endblock %}
 {% block contenido %}
 <div class="page-header">
   <div>
-    {% with seccion='Pipeline' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
-    <h1>Pipeline de procesamiento</h1>
-    <p>Seis fases con persistencia de resultados intermedios y validación del analista.</p>
+    {% with seccion='Procesamiento' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Procesamiento del texto</h1>
+    <p>Seis fases convierten el texto en requisitos. Puedes revisar el resultado de cada fase y tú validas cada requisito.</p>
   </div>
   <div class="d-flex gap-2">
     {% if puede_reprocesar %}
@@ -19,8 +19,8 @@
     {% if primer_pendiente %}<a href="{% url 'requisitos:detalle' proyecto.pk primer_pendiente %}" class="btn btn-primary"><i class="bi bi-person-check me-1"></i> Validar sugerencias EARS</a>
     {% elif requisitos %}
     {% if puede_organizar %}
-    <form method="post" action="{% url 'proyectos:organizar' proyecto.pk %}" class="m-0">{% csrf_token %}
-      <button class="btn btn-primary" title="Asigna módulos, prioridad MoSCoW y criterios Given-When-Then donde falten"><i class="bi bi-grid-1x2 me-1"></i> Fase 5: organizar requisitos</button>
+    <form method="post" action="{% url 'proyectos:organizar' proyecto.pk %}" class="m-0" data-procesando="Organizando los requisitos…">{% csrf_token %}
+      <button class="btn btn-primary" title="Fase 5: asigna módulo, prioridad y criterios de aceptación donde falten"><i class="bi bi-grid-1x2 me-1"></i> Organizar requisitos</button>
     </form>
     {% endif %}
     <a href="{% url 'requisitos:lista' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-list-check me-1"></i> Ver requisitos</a>{% endif %}
@@ -49,7 +49,7 @@
           <label class="form-label small mt-1" for="{{ form.modelo_lenguaje.id_for_label }}">{{ form.modelo_lenguaje.label }}</label>
           {{ form.modelo_lenguaje }}
           {% for e in form.modelo_lenguaje.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
-          <button class="btn btn-primary w-100 mt-3"><i class="bi bi-play-fill me-1"></i> Ejecutar pipeline</button>
+          <button class="btn btn-primary w-100 mt-3"><i class="bi bi-play-fill me-1"></i> Procesar textos</button>
         </form>
         {% else %}
         <p class="small text-muted mb-2">No hay textos pendientes: todos los textos cargados ya fueron procesados.</p>
@@ -78,27 +78,33 @@
     </div>
   </div>
 
-  <div class="col-lg-8">
+  <div class="col-lg-8 ocultar-tecnico" id="zonaResultados">
     {% if not ultima %}
     <div class="card card-body text-center text-muted py-5">
       <i class="bi bi-cpu fs-1 mb-2"></i>
-      {% if form.fields.fuentes.queryset %}Elige los textos y pulsa <strong>Ejecutar pipeline</strong>.
-      {% else %}Primero carga un texto en <a href="{% url 'proyectos:ingesta' proyecto.pk %}">Ingesta de texto</a>.{% endif %}
+      {% if form.fields.fuentes.queryset %}Elige los textos y pulsa <strong>Procesar textos</strong>.
+      {% else %}Primero carga un texto en <a href="{% url 'proyectos:ingesta' proyecto.pk %}">Cargar texto</a>.{% endif %}
     </div>
     {% else %}
-    <div class="card mb-3">
+    <div class="d-flex justify-content-end mb-2">
+      <div class="form-check form-switch small mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="verTecnico">
+        <label class="form-check-label text-muted" for="verTecnico">Mostrar detalle técnico (texto segmentado y entidades)</label>
+      </div>
+    </div>
+    <div class="card mb-3 detalle-tecnico">
       <div class="card-header">Fase 1 · Texto segmentado</div>
       <div class="card-body small lh-lg">
         {% for fuente, fragmentos in fragmentos_por_fuente.items %}
         <div class="fw-semibold mb-1"><i class="bi bi-file-earmark-text text-primary me-1"></i>{{ fuente }}</div>
         <p class="mb-3">
           {% for f in fragmentos %}
-          {% if f.es_ruido %}<span class="fragmento-ruido" title="Descartado como ruido">{{ f.texto }}</span>
+          {% if f.es_ruido %}<span class="fragmento-ruido" title="Descartado: no describe un requisito">{{ f.texto }}</span>
           {% else %}<mark class="bg-primary-soft" title="{% for r in f.requisitos.all %}{{ r.codigo }}{% endfor %}">{{ f.texto }}</mark>{% endif %}
           {% endfor %}
         </p>
         {% endfor %}
-        <div class="d-flex gap-3 text-muted"><span><mark class="bg-primary-soft px-2">&nbsp;</mark> Enunciado candidato</span><span><span class="fragmento-ruido">texto</span> Ruido descartado</span></div>
+        <div class="d-flex gap-3 text-muted"><span><mark class="bg-primary-soft px-2">&nbsp;</mark> Enunciado candidato</span><span><span class="fragmento-ruido">texto</span> No es requisito (descartado)</span></div>
       </div>
     </div>
 
@@ -106,22 +112,19 @@
       <div class="card-header">Resultados por requisito <span class="small fw-normal text-muted">{{ requisitos|length }} requisitos</span></div>
       <div class="table-responsive">
         <table class="table table-hover align-middle">
-          <thead><tr><th>ID</th><th>Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>EARS</th><th>Módulo · MoSCoW</th><th></th></tr></thead>
+          <thead><tr><th>ID</th><th class="detalle-tecnico">Entidades (actor · acción · objeto)</th><th>ISO/IEC 25010</th><th>Defectos</th><th>EARS</th><th>Módulo · MoSCoW</th><th></th></tr></thead>
           <tbody>
           {% for r in requisitos %}
           <tr>
             <td><a class="req-id" href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}">{{ r.codigo }}</a></td>
-            <td class="small">
+            <td class="small detalle-tecnico">
               {% if r.actor %}<span class="chip" title="Actor">{{ r.actor }}</span>{% endif %}
               {% if r.accion %}<span class="chip" title="Acción">{{ r.accion }}</span>{% endif %}
               {% if r.objeto %}<span class="chip" title="Objeto">{{ r.objeto }}</span>{% endif %}
               {% if r.condicion %}<div class="text-muted mt-1"><i class="bi bi-signpost-split"></i> {{ r.condicion }}</div>{% endif %}
             </td>
             <td class="small">{{ r.subcaracteristica_calidad.caracteristica_calidad|default:"—" }}<div class="text-muted">{{ r.get_tipo_display }}{% if r.subcaracteristica_calidad %} · {{ r.subcaracteristica_calidad.nombre }}{% endif %}</div></td>
-            <td>{% with total=r.defectos.all|length %}
-              {% if total %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" data-bs-html="false" title="{% for d in r.defectos.all %}{{ d.tipo_defecto }}: «{{ d.termino }}»{% if not forloop.last %} · {% endif %}{% endfor %}">{{ total }} defecto{{ total|pluralize }}</span>
-              {% else %}<span class="badge badge-soft-success">Sin defectos</span>{% endif %}
-            {% endwith %}</td>
+            <td>{% include 'requisitos/_defectos.html' %}</td>
             <td class="small">{{ r.patron_ears|default:"—" }}</td>
             <td class="small">{{ r.modulo|default:"—" }}{% if r.prioridad %}<div><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.get_prioridad_display }}</span></div>{% endif %}</td>
             <td class="text-end">
@@ -141,6 +144,20 @@
 
 {% block scripts %}
 <script>
+  // Detalle técnico (texto segmentado y entidades): oculto por defecto, se recuerda la preferencia
+  (function () {
+    var zona = document.getElementById('zonaResultados'), interruptor = document.getElementById('verTecnico');
+    if (!zona || !interruptor) return;
+    var guardado = null;
+    try { guardado = localStorage.getItem('trazia.verTecnico'); } catch (e) {}
+    interruptor.checked = guardado === '1';
+    zona.classList.toggle('ocultar-tecnico', !interruptor.checked);
+    interruptor.addEventListener('change', function () {
+      zona.classList.toggle('ocultar-tecnico', !interruptor.checked);
+      try { localStorage.setItem('trazia.verTecnico', interruptor.checked ? '1' : '0'); } catch (e) {}
+    });
+  })();
+
   // Aviso según el modelo elegido: Claude tarda (llamadas a la API); el simulado es inmediato
   function avisoPipeline(form) {
     var select = form.querySelector('select[name="modelo_lenguaje"]');

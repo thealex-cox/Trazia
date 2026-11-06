@@ -63,7 +63,7 @@
       <div class="card-header">Proyectos recientes <a href="{% url 'proyectos:lista' %}" class="small fw-normal">Ver todos</a></div>
       <div class="table-responsive">
         <table class="table table-hover">
-          <thead><tr><th>Proyecto</th><th>Avance del pipeline</th><th>Aprobados</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Proyecto</th><th>Avance</th><th>Aprobados</th><th>Estado</th></tr></thead>
           <tbody>
           {% for p in proyectos %}
             <tr>
@@ -84,7 +84,7 @@
     </div>
     {% if metricas.sugerencias.decididas %}
     <div class="card mt-3">
-      <div class="card-header">Validación de sugerencias EARS (human-in-the-loop)</div>
+      <div class="card-header">Sugerencias EARS: qué decidió el analista</div>
       <div class="card-body row align-items-center">
         <div class="col-md-5 text-center">
           <div class="stat-value text-success">{{ metricas.sugerencias.aceptacion }}%</div>

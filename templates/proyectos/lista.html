@@ -44,7 +44,7 @@
         <div class="d-flex justify-content-between small mb-1"><span>Requisitos aprobados</span><strong>{{ p.aprobados }}/{{ p.total_requisitos }}</strong></div>
         <div class="progress mb-3" style="height:6px"><div class="progress-bar bg-success" style="width: {{ p.aprobados|porcentaje:p.total_requisitos }}%"></div></div>
         <div class="pipeline-mini mb-1">{% for i in "123456" %}<span class="{% if forloop.counter <= p.fase %}done{% elif forloop.counter == p.fase|add:1 and p.fase %}current{% endif %}"></span>{% endfor %}</div>
-        <small class="text-muted mb-3">{% if p.fase %}Pipeline: {{ p.fase }} de 6 fases{% else %}Pipeline sin ejecutar{% endif %}</small>
+        <small class="text-muted mb-3">{% if p.fase %}Avance: {{ p.fase }} de 6 fases{% else %}Texto sin procesar{% endif %}</small>
         <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center small">
           <span>
             <i class="bi bi-person text-muted"></i> {% for u in p.analistas %}{{ u|nombre_usuario }}{% if not forloop.last %}, {% endif %}{% empty %}Sin analista{% endfor %}<br>

@@ -35,11 +35,11 @@ RESPUESTAS = [
     (['pipeline', 'fase', 'proces'],
      'El pipeline tiene 6 fases: (1) extracción de entidades, (2) clasificación ISO/IEC 25010, (3) análisis de '
      'ambigüedad, (4) normalización EARS, (5) organización modular y (6) compilación documental. Las fases 1–4 se '
-     'ejecutan con **Ejecutar pipeline**; la 4 espera tu validación, la 5 se lanza con **Organizar requisitos** y la 6 '
+     'ejecutan con **Procesar textos**; la 4 espera tu validación, la 5 se lanza con **Organizar requisitos** y la 6 '
      'al generar el SRS.'),
     (['cargar', 'subir', 'texto', 'archivo', 'ingesta'],
-     'Abre el proyecto y entra a **Ingesta de texto**: pega el texto o sube archivos .txt/.md (máx. 5 MB, en '
-     'español). Luego ve a **Pipeline NLP**, elige los textos y pulsa **Ejecutar pipeline**.'),
+     'Abre el proyecto y entra a **Cargar texto**: pega el texto o sube archivos .txt/.md (máx. 5 MB, en '
+     'español). Luego ve a **Procesamiento**, elige los textos y pulsa **Procesar textos**.'),
     (['revis', 'aprob', 'observ'],
      'Para enviar un requisito a revisión debe tener el enunciado EARS sin [marcadores], al menos un criterio '
      'Given-When-Then, módulo y prioridad. El revisor puede **aprobarlo** u **observarlo**; si lo observa, corriges, '

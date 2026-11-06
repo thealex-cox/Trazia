@@ -30,9 +30,9 @@ FASES_PIPELINE = [
     (3, 'Análisis de ambigüedad',
      'Detección de defectos léxicos según ISO/IEC/IEEE 29148 (reglas + modelo de lenguaje).', 'bi-search'),
     (4, 'Normalización EARS',
-     'Reescritura en sintaxis EARS con validación del analista (human-in-the-loop).', 'bi-magic'),
+     'Reescritura en sintaxis EARS; el analista acepta o corrige cada propuesta.', 'bi-magic'),
     (5, 'Organización modular',
-     'Identificadores únicos, agrupación en módulos, MoSCoW y criterios Given-When-Then.', 'bi-grid-1x2'),
+     'Identificadores únicos, agrupación en módulos, prioridad MoSCoW y criterios de aceptación.', 'bi-grid-1x2'),
     (6, 'Compilación documental',
      'Generación del SRS con glosario y matriz de trazabilidad (DOCX / PDF).', 'bi-file-earmark-text'),
 ]

@@ -17,8 +17,8 @@
 
     {% if proyecto_actual %}
     <span class="nav-section" title="{{ proyecto_actual.nombre }}">{{ proyecto_actual.codigo }} · {{ proyecto_actual.nombre|truncatechars:22 }}</span>
-    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto_actual.pk %}" class="{% if vista == 'ingesta' %}active{% endif %}"><i class="bi bi-cloud-upload"></i> Ingesta de texto</a>{% endif %}
-    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto_actual.pk %}" class="{% if vista == 'pipeline' %}active{% endif %}"><i class="bi bi-cpu"></i> Pipeline NLP</a>{% endif %}
+    {% if puede.ingesta %}<a href="{% url 'proyectos:ingesta' proyecto_actual.pk %}" class="{% if vista == 'ingesta' %}active{% endif %}"><i class="bi bi-cloud-upload"></i> Cargar texto</a>{% endif %}
+    {% if puede.pipeline %}<a href="{% url 'proyectos:pipeline' proyecto_actual.pk %}" class="{% if vista == 'pipeline' %}active{% endif %}"><i class="bi bi-cpu"></i> Procesamiento</a>{% endif %}
     {% if puede.requisitos %}<a href="{% url 'requisitos:lista' proyecto_actual.pk %}" class="{% if ruta == 'requisitos' and vista != 'trazabilidad' %}active{% endif %}"><i class="bi bi-list-check"></i> Requisitos</a>{% endif %}
     {% if puede.trazabilidad %}<a href="{% url 'requisitos:trazabilidad' proyecto_actual.pk %}" class="{% if vista == 'trazabilidad' %}active{% endif %}"><i class="bi bi-diagram-2"></i> Trazabilidad</a>{% endif %}
     {% if puede.srs %}<a href="{% url 'documentos:srs' proyecto_actual.pk %}" class="{% if ruta == 'documentos' %}active{% endif %}"><i class="bi bi-file-earmark-text"></i> Documento SRS</a>{% endif %}

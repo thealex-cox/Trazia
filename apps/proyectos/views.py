@@ -11,7 +11,7 @@ from apps.catalogos.models import ModeloLenguaje
 from apps.core.actividad import registrar
 from apps.core.busqueda import patron
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo
-from apps.cuentas.roles import ANALISTA, acceso
+from apps.cuentas.roles import ANALISTA, acceso, tiene_acceso
 from apps.nlp import proveedores
 from apps.nlp.claude import ErrorClaude
 from apps.nlp.proveedores import ProveedorNoSoportado
@@ -19,6 +19,7 @@ from apps.requisitos import organizacion
 from apps.requisitos.models import Requisito
 from apps.revision.models import EstadoObservacion, Observacion
 
+from . import pasos
 from . import pipeline as motor
 from .forms import EjecucionForm, IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
 from .models import ProyectoMiembro, RolMiembro
@@ -76,7 +77,11 @@ def detalle(request, pk):
     proyecto = obtener_proyecto(request, pk)
     resumen = con_resumen(proyectos_visibles(request.user).filter(pk=pk))[0]
     gestiona = puede_gestionar(request.user, proyecto)
+    guia = pasos.guia(proyecto) if tiene_acceso(request.user, 'ingesta') else None
+    if guia and guia['actual'] and not tiene_acceso(request.user, guia['actual']['paso']):
+        guia['actual']['url'] = None  # el rol no entra a esa pantalla: solo se muestra el texto
     return render(request, 'proyectos/detalle.html', {
+        'guia': guia,
         'proyecto': proyecto,
         'resumen': resumen,
         'fases': avance_pipeline(proyecto),

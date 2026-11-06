@@ -10,7 +10,7 @@
   </div>
   <div class="d-flex gap-2">
     {% if puede.pipeline %}
-    <a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Pipeline</a>
+    <a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Procesamiento</a>
     {% if listos_para_enviar and puede.editar_requisitos %}
     <form method="post" action="{% url 'revision:enviar_listos' proyecto.pk %}" class="m-0">{% csrf_token %}
       <button class="btn btn-success"><i class="bi bi-send me-1"></i> Enviar a revisión ({{ listos_para_enviar }} listos)</button>
@@ -43,7 +43,7 @@
   {% if requisitos %}
   <div class="table-responsive">
     <table class="table table-hover">
-      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado</th><th>Módulo</th><th>Tipo / ISO 25010</th><th>MoSCoW</th><th>Calidad</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado</th><th>Módulo</th><th>Tipo / ISO 25010</th><th>MoSCoW</th><th>Defectos</th><th>Estado</th><th></th></tr></thead>
       <tbody>
       {% for r in requisitos %}
       <tr>
@@ -55,7 +55,7 @@
         <td class="small">{{ r.modulo|default:"—" }}</td>
         <td class="small">{{ r.get_tipo_display }}<div class="text-muted">{{ r.subcaracteristica_calidad.caracteristica_calidad|default:"" }}</div></td>
         <td>{% if r.prioridad %}<span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.get_prioridad_display }}</span>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
-        <td>{% with total=r.defectos.all|length %}{% if total %}<span class="badge badge-soft-danger" data-bs-toggle="tooltip" title="{% for d in r.defectos.all %}{{ d.tipo_defecto }}: «{{ d.termino }}» {% endfor %}"><i class="bi bi-exclamation-triangle"></i> {{ total }}</span>{% else %}<span class="badge badge-soft-success"><i class="bi bi-check2"></i> OK</span>{% endif %}{% endwith %}</td>
+        <td>{% include 'requisitos/_defectos.html' %}</td>
         <td><span class="badge badge-soft-{{ r.estado|color_estado }}">{{ r.get_estado_display }}</span></td>
         <td class="text-end text-nowrap"><a href="{% url 'requisitos:detalle' proyecto.pk r.codigo %}" class="btn btn-sm btn-light border" title="Abrir"><i class="bi bi-pencil"></i></a></td>
       </tr>

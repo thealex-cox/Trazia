@@ -6,8 +6,8 @@
   <div>
     {% url 'requisitos:lista' proyecto.pk as url_requisitos %}{% with seccion=requisito.codigo intermedio='Requisitos' intermedio_url=url_requisitos %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
     <h1><span class="req-id fs-4">{{ requisito.codigo }}</span>{% if requisito.modulo %} · {{ requisito.modulo }}{% endif %}
-      <span class="badge badge-soft-{{ requisito.estado|color_estado }} fs-6 align-middle">{{ requisito.get_estado_display }}</span>
-      {% if requisito.enunciado_final %}<span class="badge badge-soft-success fs-6 align-middle"><i class="bi bi-person-check"></i> Validado</span>{% endif %}</h1>
+      <span class="badge badge-soft-{{ requisito.estado|color_estado }} fs-6 align-middle" data-bs-toggle="tooltip" title="Estado de la revisión">{{ requisito.get_estado_display }}</span>
+      {% if requisito.enunciado_final %}<span class="badge badge-soft-success fs-6 align-middle" data-bs-toggle="tooltip" title="El analista aceptó o corrigió el enunciado propuesto"><i class="bi bi-person-check"></i> Redacción validada</span>{% endif %}</h1>
     <p>{{ requisito.get_tipo_display }}{% if requisito.subcaracteristica_calidad %} · {{ requisito.subcaracteristica_calidad.caracteristica_calidad }} / {{ requisito.subcaracteristica_calidad.nombre }}{% endif %}{% if requisito.patron_ears %} · Patrón EARS: {{ requisito.patron_ears }}{% endif %}</p>
   </div>
   <div class="d-flex gap-2">
@@ -15,7 +15,7 @@
       <a class="btn btn-light border {% if not anterior %}disabled{% endif %}" {% if anterior %}href="{% url 'requisitos:detalle' proyecto.pk anterior %}"{% endif %} title="Anterior"><i class="bi bi-chevron-left"></i></a>
       <a class="btn btn-light border {% if not siguiente %}disabled{% endif %}" {% if siguiente %}href="{% url 'requisitos:detalle' proyecto.pk siguiente %}"{% endif %} title="Siguiente"><i class="bi bi-chevron-right"></i></a>
     </div>
-    <a href="{% url 'requisitos:lista' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-list-ul me-1"></i> Lista</a>
+    <a href="{% url 'requisitos:lista' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-arrow-left me-1"></i> Volver a requisitos</a>
     {% if editable %}
     <form method="post" action="{% url 'revision:enviar' proyecto.pk requisito.codigo %}" class="m-0">{% csrf_token %}
       <button class="btn btn-success" {% if problemas_envio %}disabled title="Revisa los pendientes antes de enviar"{% endif %}><i class="bi bi-send me-1"></i> {% if requisito.estado == 'observado' %}Reenviar{% else %}Enviar{% endif %} a revisión</button>
@@ -27,7 +27,7 @@
 {% if editable and problemas_envio and requisito.enunciado_final %}
 <div class="alert alert-warning small"><strong><i class="bi bi-list-check me-1"></i> Antes de enviar a revisión:</strong>
   <ul class="mb-0">{% for p in problemas_envio %}<li>{{ p }}</li>{% endfor %}</ul>
-  {% if not requisito.modulo_id or not requisito.prioridad or not criterios %}<div class="mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>Usa <strong><i class="bi bi-stars"></i> Sugerir con IA</strong> en <em>Atributos</em> (módulo y prioridad) y en <em>Criterios de aceptación</em>, o <strong>Fase 5: organizar requisitos</strong> en el Pipeline, que los completa para todos cuando estén validados. También puedes ponerlos a mano.</div>{% endif %}</div>
+  {% if not requisito.modulo_id or not requisito.prioridad or not criterios %}<div class="mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>Usa <strong><i class="bi bi-stars"></i> Sugerir con IA</strong> en <em>Atributos</em> (módulo y prioridad) y en <em>Criterios de aceptación</em>, o <strong>Organizar requisitos</strong> en Procesamiento, que los completa para todos cuando estén validados. También puedes ponerlos a mano.</div>{% endif %}</div>
 {% endif %}
 
 {% if puede_revisar %}
@@ -55,7 +55,7 @@
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="card mb-3">
-      <div class="card-header">Normalización EARS <span class="badge badge-soft-primary"><i class="bi bi-person-check me-1"></i> Human-in-the-loop</span></div>
+      <div class="card-header">Normalización EARS <span class="badge badge-soft-primary"><i class="bi bi-person-check me-1"></i> Tú decides</span></div>
       <div class="card-body">
         <label class="form-label small text-muted fw-semibold">TEXTO DE ORIGEN</label>
         {% for f in fragmentos %}<div class="text-origen mb-3">“{{ f.texto }}”</div>{% empty %}<p class="small text-muted">Requisito sin texto de origen.</p>{% endfor %}
@@ -116,7 +116,7 @@
     </div>
 
     <div class="card mb-3" id="criterios">
-      <div class="card-header">Criterios de aceptación (Given-When-Then)
+      <div class="card-header">Criterios de aceptación (Dado · Cuando · Entonces)
         {% if form_criterio %}<div class="d-flex gap-1">
           <form method="post" action="{% url 'requisitos:sugerir_criterios' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
             <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% endif %}><i class="bi bi-stars"></i> <span>Sugerir con IA</span></button>
