@@ -5,6 +5,17 @@
   {% if campo.widget_type == 'checkbox' %}
   <div class="form-check form-switch mb-3">{{ campo }}<label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
     {% for e in campo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+  {% elif campo.widget_type == 'password' %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    <div class="input-group">
+      {{ campo }}
+      <button type="button" class="btn btn-light border" data-ver-clave="{{ campo.id_for_label }}" title="Ver u ocultar"><i class="bi bi-eye"></i></button>
+      <button type="button" class="btn btn-light border" data-copiar="{{ campo.id_for_label }}" title="Copiar"><i class="bi bi-clipboard"></i></button>
+    </div>
+    {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+    {% for e in campo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+  </div>
   {% else %}
   {% include 'partials/campo.html' %}
   {% endif %}

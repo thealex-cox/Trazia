@@ -131,3 +131,38 @@ window.addEventListener('pageshow', function (e) {
   document.querySelectorAll('.procesando').forEach(function (n) { n.remove(); });
   document.querySelectorAll('form button[disabled]').forEach(function (b) { b.disabled = false; });
 });
+
+// Campos de clave: el ojito muestra u oculta el texto y el otro botón lo copia. Se delega en el documento
+// porque los formularios de los modales llegan después de cargar la página.
+document.addEventListener('click', function (e) {
+  var ver = e.target.closest('[data-ver-clave]');
+  if (ver) {
+    var campo = document.getElementById(ver.dataset.verClave);
+    var oculto = campo.type === 'password';
+    campo.type = oculto ? 'text' : 'password';
+    ver.querySelector('i').className = oculto ? 'bi bi-eye-slash' : 'bi bi-eye';
+    ver.title = oculto ? 'Ocultar' : 'Ver';
+    return;
+  }
+  var copiar = e.target.closest('[data-copiar]');
+  if (!copiar) return;
+  var texto = document.getElementById(copiar.dataset.copiar).value;
+  if (!texto) return;
+  var icono = copiar.querySelector('i');
+  function listo() {
+    icono.className = 'bi bi-check2 text-success';
+    copiar.title = 'Copiada';
+    setTimeout(function () { icono.className = 'bi bi-clipboard'; copiar.title = 'Copiar'; }, 1500);
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(texto).then(listo);
+  } else {  // http sin localhost: método antiguo
+    var temporal = document.createElement('textarea');
+    temporal.value = texto;
+    document.body.appendChild(temporal);
+    temporal.select();
+    document.execCommand('copy');
+    temporal.remove();
+    listo();
+  }
+});

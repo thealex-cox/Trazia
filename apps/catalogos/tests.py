@@ -115,7 +115,7 @@ class CatalogosTests(TestCase):
         openai.refresh_from_db()
         self.assertFalse(openai.activo)
 
-    def test_clave_del_modelo_se_guarda_cifrada_y_no_se_muestra(self):
+    def test_clave_del_modelo_se_guarda_cifrada(self):
         claude = ModeloLenguaje.objects.get(proveedor='Anthropic')
         url = reverse('catalogos:editar', args=['modelo', claude.pk])
         datos = {'nombre': claude.nombre, 'proveedor': 'Anthropic', 'identificador_api': claude.identificador_api,
@@ -124,14 +124,13 @@ class CatalogosTests(TestCase):
         claude.refresh_from_db()
         self.assertEqual(claude.clave(), 'sk-ant-prueba-1234567890')
         self.assertNotIn('sk-ant-prueba', claude.clave_cifrada)  # no queda en texto plano
+        # Al editar se muestra (oculta tras el ojito) para poder verla y copiarla
         pagina = self.client.get(url)
-        self.assertNotContains(pagina, 'sk-ant-prueba')
-        self.assertContains(pagina, '…7890')
-        # Vacío conserva la clave; "borrar" la quita
+        self.assertContains(pagina, 'value="sk-ant-prueba-1234567890"')
+        self.assertContains(pagina, 'data-ver-clave')
+        self.assertContains(pagina, 'data-copiar')
+        # Vaciar el campo la borra (se usa la del .env)
         self.client.post(url, datos)
-        claude.refresh_from_db()
-        self.assertTrue(claude.tiene_clave)
-        self.client.post(url, {**datos, 'borrar_clave': 'on'})
         claude.refresh_from_db()
         self.assertFalse(claude.tiene_clave)
 
