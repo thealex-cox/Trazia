@@ -242,9 +242,10 @@ class EjecucionForm(forms.Form):
         campo = self.fields['modelo_lenguaje']
         campo.queryset = modelos
         campo.label_from_instance = lambda m: (
-            f'{m} — falta ANTHROPIC_API_KEY' if proveedores.es_claude(m) and not claude.disponible() else str(m))
+            f'{m} — falta la clave de la API' if proveedores.es_claude(m) and not claude.disponible(m.clave())
+            else str(m))
         # Claude por defecto cuando hay clave; si no, el simulado
-        preferido = next((m for m in modelos if proveedores.es_claude(m) and claude.disponible()), None)
+        preferido = next((m for m in modelos if proveedores.es_claude(m) and claude.disponible(m.clave())), None)
         campo.initial = (preferido or modelos.filter(identificador_api=proveedores.SIMULADO).first()
                          or modelos.first())
         campo.widget.attrs['class'] = 'form-select form-select-sm'

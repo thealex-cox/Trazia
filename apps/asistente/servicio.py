@@ -25,8 +25,8 @@ def ia_disponible(configuracion):
     modelo = configuracion.modelo
     if modelo is None or not modelo.activo or not proveedores.es_claude(modelo):
         return False, 'El asistente está configurado sin IA (preguntas frecuentes).'
-    if not claude.disponible():
-        return False, 'Falta la clave de la API de Anthropic (ANTHROPIC_API_KEY en el archivo .env).'
+    if not claude.disponible(modelo.clave()):
+        return False, claude.FALTA_CLAVE
     return True, ''
 
 
@@ -81,7 +81,7 @@ def enviar(usuario, texto, conversacion=None, proyecto_actual=None):
                 usuario, configuracion.modelo.identificador_api, configuracion.prompt_sistema, contexto,
                 _historial(conversacion, configuracion.max_mensajes_contexto),
                 con_herramientas=configuracion.leer_proyectos, esfuerzo=configuracion.esfuerzo,
-                max_tokens=configuracion.max_tokens)
+                max_tokens=configuracion.max_tokens, clave=configuracion.modelo.clave())
         except ErrorClaude as error:
             con_ia, aviso = False, f'{error} Respondo con las preguntas frecuentes.'
     if not con_ia:

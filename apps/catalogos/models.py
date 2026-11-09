@@ -26,6 +26,8 @@ class ModeloLenguaje(models.Model):
     nombre = models.CharField(max_length=60, unique=True)
     proveedor = models.CharField(max_length=60)
     identificador_api = models.CharField(max_length=80)
+    # La clave de la API se guarda cifrada (apps/catalogos/cifrado.py); nunca en texto plano.
+    clave_cifrada = models.TextField('Clave de la API (cifrada)', blank=True, default='', editable=False)
     activo = models.BooleanField(default=True)
 
     class Meta:
@@ -36,6 +38,25 @@ class ModeloLenguaje(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def clave(self):
+        """La clave propia del modelo en texto plano ('' si no tiene o no se puede descifrar)."""
+        from .cifrado import descifrar
+        return descifrar(self.clave_cifrada)
+
+    def guardar_clave(self, texto):
+        """Cifra y asigna la clave ('' la borra). Hay que llamar a save() después."""
+        from .cifrado import cifrar
+        self.clave_cifrada = cifrar(texto.strip()) if texto and texto.strip() else ''
+
+    @property
+    def tiene_clave(self):
+        return bool(self.clave())
+
+    def clave_visible(self):
+        """Solo el final de la clave, para reconocerla en pantalla."""
+        clave = self.clave()
+        return f'…{clave[-4:]}' if len(clave) > 8 else ''
 
 
 class FasePipeline(models.Model):

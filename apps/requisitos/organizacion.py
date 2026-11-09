@@ -100,10 +100,9 @@ def modelo_para_criterios():
     from apps.catalogos.models import ModeloLenguaje
     from apps.nlp import claude, proveedores
     modelos = list(ModeloLenguaje.objects.filter(activo=True))
-    if claude.disponible():
-        preferido = next((m for m in modelos if proveedores.es_claude(m)), None)
-        if preferido:
-            return preferido
+    preferido = next((m for m in modelos if proveedores.es_claude(m) and claude.disponible(m.clave())), None)
+    if preferido:
+        return preferido
     return next((m for m in modelos if m.identificador_api == proveedores.SIMULADO), None)
 
 

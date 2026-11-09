@@ -68,8 +68,9 @@
     <div class="card bg-primary-soft border-0">
       <div class="card-body small">
         <strong class="d-block mb-2"><i class="bi bi-key me-1"></i> ¿Dónde va la clave de la API?</strong>
-        <p class="mb-2">En el archivo <code>.env</code> del servidor: <code>ANTHROPIC_API_KEY=sk-ant-…</code>. Después se reinicia el servidor.
-          No se guarda en la base de datos ni en esta pantalla, para que no quede expuesta en respaldos o a otros usuarios.</p>
+        <p class="mb-2">Cada modelo guarda su propia clave en <a href="{% url 'catalogos:index' %}#modelos">Catálogos → Modelos de lenguaje</a>
+          ({% if clave_propia %}este modelo ya tiene una{% else %}este modelo no tiene una propia{% endif %}). Se guarda cifrada y no se vuelve a mostrar.
+          Si un modelo no tiene clave, se usa <code>ANTHROPIC_API_KEY</code> del archivo <code>.env</code>.</p>
         <strong class="d-block mb-1"><i class="bi bi-shield-check me-1"></i> Qué puede hacer</strong>
         <p class="mb-2">Solo <strong>leer</strong> los proyectos que cada usuario ya puede ver. No cambia datos.</p>
         <strong class="d-block mb-1"><i class="bi bi-lightbulb me-1"></i> Cómo aprende</strong>

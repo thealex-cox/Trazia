@@ -17,13 +17,13 @@ MAX_VUELTAS = 6  # consultas seguidas como máximo antes de pedirle que responda
 
 
 def conversar(usuario, modelo, sistema, contexto_usuario, historial, con_herramientas=True,
-              esfuerzo='low', max_tokens=4000):
+              esfuerzo='low', max_tokens=4000, clave=''):
     """
     `historial`: [{'role': 'user'|'assistant', 'content': str}] terminando en el mensaje del usuario.
     Devuelve (texto_de_la_respuesta, [nombres de herramientas usadas]).
     """
-    if not claude.disponible():
-        raise ErrorClaude('Falta la clave de la API de Anthropic: agrega ANTHROPIC_API_KEY al archivo .env.')
+    if not claude.disponible(clave):
+        raise ErrorClaude(claude.FALTA_CLAVE)
 
     mensajes = list(historial)
     usadas = []
@@ -45,7 +45,7 @@ def conversar(usuario, modelo, sistema, contexto_usuario, historial, con_herrami
         if con_herramientas and vuelta == MAX_VUELTAS:
             parametros['tool_choice'] = {'type': 'none'}  # última vuelta: que responda con lo que ya consultó
         try:
-            respuesta = claude._cliente().beta.messages.create(**parametros)
+            respuesta = claude._cliente(clave).beta.messages.create(**parametros)
         except anthropic.APIError as error:
             raise ErrorClaude(claude.mensaje_de_error(error, modelo)) from error
 

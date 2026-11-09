@@ -92,12 +92,28 @@ PROVEEDORES = [('Anthropic', 'Anthropic (Claude)'), ('Local', 'Local (simulado p
 
 class ModeloLenguajeForm(FormularioCatalogo):
     proveedor = forms.ChoiceField(choices=PROVEEDORES)
+    # La clave nunca se devuelve al navegador: vacío = conservar la que ya está guardada
+    clave = forms.CharField(
+        label='Clave de la API', required=False, strip=True,
+        widget=forms.PasswordInput(render_value=False, attrs={'autocomplete': 'new-password',
+                                                              'placeholder': 'sk-ant-…'}))
+    borrar_clave = forms.BooleanField(label='Borrar la clave guardada (usar la del archivo .env)', required=False)
 
     class Meta:
         model = ModeloLenguaje
-        fields = ['nombre', 'proveedor', 'identificador_api', 'activo']
+        fields = ['nombre', 'proveedor', 'identificador_api', 'clave', 'borrar_clave', 'activo']
         labels = {'identificador_api': 'Identificador del modelo'}
         help_texts = {'identificador_api': 'Claude: p. ej. claude-opus-5-5 · Simulado: simulado'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        guardada = self.instance.pk and self.instance.tiene_clave
+        self.fields['clave'].help_text = (
+            f'Hay una clave guardada ({self.instance.clave_visible() or "oculta"}). Déjalo vacío para conservarla '
+            'o escribe otra para reemplazarla.' if guardada else
+            'Se guarda cifrada y no se vuelve a mostrar. Si la dejas vacía se usa ANTHROPIC_API_KEY del archivo .env.')
+        if not guardada:
+            del self.fields['borrar_clave']
 
     def clean(self):
         datos = super().clean()
@@ -106,7 +122,21 @@ class ModeloLenguajeForm(FormularioCatalogo):
             self.add_error('identificador_api', 'El modelo local solo admite el identificador «simulado».')
         if proveedor == 'OpenAI' and datos.get('activo'):
             self.add_error('activo', 'OpenAI todavía no está integrado: no se puede activar.')
+        if datos.get('clave') and proveedor == 'Local':
+            self.add_error('clave', 'El modelo simulado no usa clave de API.')
+        if datos.get('clave') and datos.get('borrar_clave'):
+            self.add_error('borrar_clave', 'Escribe una clave nueva o bórrala, no las dos cosas.')
         return datos
+
+    def save(self, commit=True):
+        modelo = super().save(commit=False)
+        if self.cleaned_data.get('clave'):
+            modelo.guardar_clave(self.cleaned_data['clave'])
+        elif self.cleaned_data.get('borrar_clave'):
+            modelo.guardar_clave('')
+        if commit:
+            modelo.save()
+        return modelo
 
 
 class FaseForm(FormularioCatalogo):

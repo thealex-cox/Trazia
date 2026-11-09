@@ -14,7 +14,7 @@ TIPOS_FUENTE = [
 ]
 
 # (nombre, proveedor, identificador_api, activo)
-# Claude necesita ANTHROPIC_API_KEY en .env; el simulado funciona sin conexión.
+# Claude necesita su clave (Catálogos → Modelos o ANTHROPIC_API_KEY en .env); el simulado funciona sin conexión.
 MODELOS_LENGUAJE = [
     ('Simulado (reglas)', 'Local', 'simulado', True),
     ('Claude (Anthropic)', 'Anthropic', 'claude-opus-5-5', True),

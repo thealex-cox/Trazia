@@ -24,9 +24,8 @@ def es_claude(modelo_lenguaje):
 def validar(modelo_lenguaje):
     """Comprueba que el modelo se pueda usar ahora mismo (antes de empezar a procesar)."""
     if es_claude(modelo_lenguaje):
-        if not claude.disponible():
-            raise claude.ErrorClaude('Falta la clave de la API de Anthropic: agrega ANTHROPIC_API_KEY al archivo .env '
-                                     'y reinicia el servidor, o elige el modelo simulado.')
+        if not claude.disponible(modelo_lenguaje.clave()):
+            raise claude.ErrorClaude(claude.FALTA_CLAVE[:-1] + ', o elige el modelo simulado.')
     elif modelo_lenguaje.identificador_api != SIMULADO:
         raise ProveedorNoSoportado(f'El proveedor «{modelo_lenguaje.proveedor}» todavía no está integrado. '
                                    'Usa Claude o el modelo simulado.')
@@ -36,7 +35,8 @@ def clasificar(textos, modelo_lenguaje, taxonomia):
     """Fase 2 para todos los enunciados."""
     validar(modelo_lenguaje)
     if es_claude(modelo_lenguaje):
-        return claude.clasificar_lote(textos, modelo_lenguaje.identificador_api, taxonomia)
+        return claude.clasificar_lote(textos, modelo_lenguaje.identificador_api, taxonomia,
+                                      clave=modelo_lenguaje.clave())
     return [clasificador.clasificar(t) for t in textos]
 
 
@@ -44,7 +44,7 @@ def proponer(items, modelo_lenguaje, patrones):
     """Fase 4. `items` = [(DatosRequisito, nombre_de_patron_obligatorio | None)]."""
     validar(modelo_lenguaje)
     if es_claude(modelo_lenguaje):
-        return claude.proponer_lote(items, modelo_lenguaje.identificador_api, patrones)
+        return claude.proponer_lote(items, modelo_lenguaje.identificador_api, patrones, clave=modelo_lenguaje.clave())
     return [ears.proponer(datos, patron) for datos, patron in items]
 
 
@@ -52,7 +52,8 @@ def sugerir_criterios(enunciado, datos, existentes, modelo_lenguaje):
     """Criterios Given-When-Then para un requisito: Claude propone varios; las reglas, uno."""
     validar(modelo_lenguaje)
     if es_claude(modelo_lenguaje):
-        return claude.proponer_criterios(enunciado, datos, existentes, modelo_lenguaje.identificador_api)
+        return claude.proponer_criterios(enunciado, datos, existentes, modelo_lenguaje.identificador_api,
+                                         clave=modelo_lenguaje.clave())
     return [organizacion.criterio_para(datos.tipo, datos.subcaracteristica, datos.actor, datos.accion,
                                        datos.objeto, datos.condicion, enunciado)]
 
@@ -61,7 +62,8 @@ def sugerir_organizacion(enunciado, datos, caracteristica, modulos_existentes, m
     """Módulo y prioridad MoSCoW de un requisito: (modulo, prioridad, justificacion)."""
     validar(modelo_lenguaje)
     if es_claude(modelo_lenguaje):
-        return claude.proponer_organizacion(enunciado, datos, modulos_existentes, modelo_lenguaje.identificador_api)
+        return claude.proponer_organizacion(enunciado, datos, modulos_existentes, modelo_lenguaje.identificador_api,
+                                            clave=modelo_lenguaje.clave())
     modulo = organizacion.modulo_para(datos.tipo, caracteristica, datos.accion, datos.objeto, enunciado)
     prioridad = organizacion.prioridad_para(datos.texto_origen, datos.tipo)
     motivo = (f'El interesado dijo «{prioridad.evidencia}».' if prioridad.evidencia
@@ -73,7 +75,8 @@ def proponer_valores(enunciado, datos, items, modelo_lenguaje, sistema=''):
     """Valores para los [marcadores]. Las reglas no pueden inventarlos: dejan el campo vacío."""
     validar(modelo_lenguaje)
     if es_claude(modelo_lenguaje):
-        return claude.proponer_valores(enunciado, datos, items, modelo_lenguaje.identificador_api, sistema)
+        return claude.proponer_valores(enunciado, datos, items, modelo_lenguaje.identificador_api, sistema,
+                                       clave=modelo_lenguaje.clave())
     return [('', 'El modelo simulado no propone valores: escríbelo tú.') for _ in items]
 
 

@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from apps.core.modal import es_modal, guardado
 from apps.portada.models import Diapositiva, PreguntaFrecuente
 from apps.cuentas.roles import acceso
+from apps.nlp import claude
 
 from .mantenimiento import CATALOGOS
 from .models import (
@@ -28,6 +29,7 @@ def index(request):
                                                       usos=Count('defectos', distinct=True)),
         'fases': FasePipeline.objects.all(),
         'modelos': ModeloLenguaje.objects.annotate(usos=Count('ejecuciones')),
+        'clave_env': claude.disponible(),
         'tipos_fuente': TipoFuente.objects.annotate(usos=Count('fuentes')),
         'plantillas_srs': PlantillaSrs.objects.annotate(usos=Count('versiones')),
         'secciones': SeccionSrs.objects.all(),

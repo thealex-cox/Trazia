@@ -69,8 +69,13 @@ proyectos de los que es miembro (`apps/proyectos/permisos.py`); el administrador
 
 ### Claude
 
-1. Crear una clave en <https://console.anthropic.com> y agregarla a `.env`: `ANTHROPIC_API_KEY=sk-ant-...`
-2. Reiniciar el servidor. En el pipeline aparecerá **Claude (Anthropic)** seleccionado por defecto.
+1. Crear una clave en <https://console.anthropic.com>.
+2. Guardarla en **Catálogos → Modelos de lenguaje → editar el modelo de Claude → Clave de la API**. Se guarda
+   cifrada con `SECRET_KEY` y no se vuelve a mostrar (solo sus últimos 4 caracteres). Si cambia `SECRET_KEY`,
+   hay que volver a escribirla.
+   - Alternativa: `ANTHROPIC_API_KEY=sk-ant-...` en `.env` (se usa para los modelos sin clave propia; requiere
+     reiniciar el servidor).
+3. En el pipeline aparecerá **Claude (Anthropic)** seleccionado por defecto.
 
 Detalles de la integración:
 - Una sola llamada por fase y ejecución (todos los enunciados en lote), con **salida estructurada**: el esquema
@@ -113,7 +118,7 @@ El chat de la esquina (`apps/asistente/`) responde con Claude y puede **leer** l
 - **Configuración:** Catálogos base → **Asistente virtual** (`/asistente/configuracion/`, solo administrador): prompt,
   modelo, esfuerzo, acceso a los proyectos, memoria y límites (conversaciones por usuario, mensajes de contexto,
   notas de memoria). Tiene un botón para probar la conexión.
-- **Clave de la API:** la misma `ANTHROPIC_API_KEY` del archivo `.env`; no se guarda en la base de datos.
+- **Clave de la API:** la del modelo elegido (Catálogos → Modelos de lenguaje) o, si no tiene, `ANTHROPIC_API_KEY` del `.env`.
 - **Historial:** botón del reloj en el chat; se guardan las últimas N conversaciones de cada usuario.
 - **Memoria:** cada usuario la ve y la borra en **Mi perfil**.
 

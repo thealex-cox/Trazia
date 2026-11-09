@@ -11,8 +11,9 @@ La respuesta se pide con "salida estructurada" (un esquema JSON): Claude solo
 puede devolver categorías y patrones que existen en los catálogos, y el
 resultado siempre es JSON válido.
 
-Credenciales: el SDK lee ANTHROPIC_API_KEY (o ANTHROPIC_AUTH_TOKEN) del
-entorno; settings.py ya carga el archivo .env.
+Credenciales: cada modelo del catálogo puede tener su propia clave (guardada
+cifrada en Catálogos → Modelos). Si no tiene, el SDK usa ANTHROPIC_API_KEY (o
+ANTHROPIC_AUTH_TOKEN) del entorno; settings.py ya carga el archivo .env.
 """
 
 import json
@@ -35,20 +36,26 @@ class ErrorClaude(Exception):
     """Error al usar Claude, con un mensaje apto para mostrar en pantalla."""
 
 
-def disponible():
-    """¿Hay credenciales configuradas? (no las valida: eso ocurre en la primera llamada)."""
-    return bool(os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHROPIC_AUTH_TOKEN'))
+FALTA_CLAVE = ('Falta la clave de la API de Anthropic: guárdala en Catálogos → Modelos de lenguaje '
+               '(o agrega ANTHROPIC_API_KEY al archivo .env).')
 
 
-@lru_cache(maxsize=1)
-def _cliente():
-    return anthropic.Anthropic(max_retries=3)
+def disponible(clave=''):
+    """¿Hay credenciales? `clave` es la del modelo; si no hay, se mira el .env. No las valida."""
+    return bool(clave or os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHROPIC_AUTH_TOKEN'))
+
+
+@lru_cache(maxsize=8)
+def _cliente(clave=''):
+    """Un cliente por clave. Sin clave propia, el SDK toma la del entorno."""
+    return anthropic.Anthropic(api_key=clave or None, max_retries=3)
 
 
 def mensaje_de_error(error, modelo):
     """Traduce un error de la API de Anthropic a un mensaje apto para mostrar en pantalla."""
     if isinstance(error, anthropic.AuthenticationError):
-        return 'La clave de la API de Anthropic no es válida. Revisa ANTHROPIC_API_KEY en el archivo .env.'
+        return ('La clave de la API de Anthropic no es válida. Revísala en Catálogos → Modelos de lenguaje '
+                '(o ANTHROPIC_API_KEY en el archivo .env).')
     if isinstance(error, anthropic.PermissionDeniedError):
         return 'La clave de la API no tiene permiso para usar este modelo.'
     if isinstance(error, anthropic.NotFoundError):
@@ -62,12 +69,12 @@ def mensaje_de_error(error, modelo):
     return 'Error inesperado al usar la API de Anthropic.'
 
 
-def _pedir_json(modelo, sistema, contenido, esquema, esfuerzo, max_tokens=16000):
+def _pedir_json(modelo, sistema, contenido, esquema, esfuerzo, max_tokens=16000, clave=''):
     """Una llamada a Claude que devuelve un objeto JSON conforme a `esquema`."""
-    if not disponible():
-        raise ErrorClaude('Falta la clave de la API de Anthropic: agrega ANTHROPIC_API_KEY al archivo .env.')
+    if not disponible(clave):
+        raise ErrorClaude(FALTA_CLAVE)
     try:
-        respuesta = _cliente().beta.messages.create(
+        respuesta = _cliente(clave).beta.messages.create(
             model=modelo,
             max_tokens=max_tokens,
             betas=[BETA_FALLBACK],
@@ -121,7 +128,7 @@ Taxonomía ISO/IEC 25010 (característica: subcaracterísticas):
 {taxonomia}"""
 
 
-def clasificar_lote(textos, modelo=MODELO_POR_DEFECTO, taxonomia=None):
+def clasificar_lote(textos, modelo=MODELO_POR_DEFECTO, taxonomia=None, clave=''):
     """
     Clasifica todos los enunciados en una llamada. `taxonomia` es
     {característica: [subcaracterísticas]} tomada del catálogo.
@@ -150,7 +157,7 @@ def clasificar_lote(textos, modelo=MODELO_POR_DEFECTO, taxonomia=None):
         taxonomia='\n'.join(f'- {c}: {", ".join(subs)}' for c, subs in taxonomia.items()))
     contenido = 'Clasifica estos enunciados (usa el mismo índice en la respuesta):\n\n' + '\n'.join(
         f'[{i}] {t}' for i, t in enumerate(textos))
-    datos = _pedir_json(modelo, sistema, contenido, esquema, esfuerzo='low')
+    datos = _pedir_json(modelo, sistema, contenido, esquema, esfuerzo='low', clave=clave)
 
     padre = {s: c for c, subs in taxonomia.items() for s in subs}
     resultado = []
@@ -183,7 +190,7 @@ Reglas:
    original dice otra cosa."""
 
 
-def proponer_lote(items, modelo=MODELO_POR_DEFECTO, patrones=None):
+def proponer_lote(items, modelo=MODELO_POR_DEFECTO, patrones=None, clave=''):
     """
     Genera una sugerencia EARS por item. Cada item es (DatosRequisito, patron_obligatorio | None).
     `patrones` es {nombre: plantilla} del catálogo.
@@ -214,7 +221,7 @@ def proponer_lote(items, modelo=MODELO_POR_DEFECTO, patrones=None):
             f'Acción: {d.accion or "—"} · Objeto: {d.objeto or "—"} · Condición: {d.condicion or "—"}'
             + (f'\n    Patrón obligatorio: {patron}' if patron else ''))
     contenido = 'Escribe la sugerencia EARS de cada requisito (usa el mismo índice):\n\n' + '\n\n'.join(bloques)
-    datos = _pedir_json(modelo, sistema, contenido, esquema, esfuerzo='medium')
+    datos = _pedir_json(modelo, sistema, contenido, esquema, esfuerzo='medium', clave=clave)
 
     resultado = []
     for (_, patron), r in zip(items, _por_indice(datos['propuestas'], len(items), 'sugerencia')):
@@ -240,7 +247,7 @@ Reglas:
 6. No repitas los criterios que el requisito ya tiene."""
 
 
-def proponer_criterios(enunciado, datos, existentes=(), modelo=MODELO_POR_DEFECTO):
+def proponer_criterios(enunciado, datos, existentes=(), modelo=MODELO_POR_DEFECTO, clave=''):
     """
     Propone criterios Given-When-Then para un requisito. `datos` es un
     ears.DatosRequisito; `existentes` son (dado, cuando, entonces) ya guardados.
@@ -265,7 +272,8 @@ def proponer_criterios(enunciado, datos, existentes=(), modelo=MODELO_POR_DEFECT
     if existentes:
         contenido += '\n\nCriterios que ya tiene (no los repitas):\n' + '\n'.join(
             f'- Dado {d}, cuando {c}, entonces {e}' for d, c, e in existentes)
-    datos_json = _pedir_json(modelo, SISTEMA_CRITERIOS, contenido, esquema, esfuerzo='medium', max_tokens=4000)
+    datos_json = _pedir_json(modelo, SISTEMA_CRITERIOS, contenido, esquema, esfuerzo='medium', max_tokens=4000,
+                             clave=clave)
     limpiar = lambda t: ' '.join(t.split()).rstrip('.')
     return [Criterio(limpiar(c['dado']), limpiar(c['cuando']), limpiar(c['entonces']))
             for c in datos_json['criterios'] if c['dado'].strip() and c['cuando'].strip() and c['entonces'].strip()][:3]
@@ -284,7 +292,7 @@ SISTEMA_ORGANIZACION = """Eres un analista de requisitos de software. Para un re
 - justificacion: una frase breve en español que cite la expresión o la razón que motivó la prioridad."""
 
 
-def proponer_organizacion(enunciado, datos, modulos_existentes=(), modelo=MODELO_POR_DEFECTO):
+def proponer_organizacion(enunciado, datos, modulos_existentes=(), modelo=MODELO_POR_DEFECTO, clave=''):
     """Módulo y prioridad MoSCoW para un requisito. Devuelve (modulo, prioridad, justificacion)."""
     esquema = {
         'type': 'object',
@@ -301,7 +309,7 @@ def proponer_organizacion(enunciado, datos, modulos_existentes=(), modelo=MODELO
         f'Texto original del interesado: «{datos.texto_origen or "(no disponible)"}»\n'
         f'Tipo: {datos.tipo} · ISO 25010: {datos.subcaracteristica or "—"} · Actor: {datos.actor or "—"}\n'
         f'Módulos existentes del proyecto: {", ".join(modulos_existentes) or "(ninguno todavía)"}')
-    r = _pedir_json(modelo, SISTEMA_ORGANIZACION, contenido, esquema, esfuerzo='low', max_tokens=2000)
+    r = _pedir_json(modelo, SISTEMA_ORGANIZACION, contenido, esquema, esfuerzo='low', max_tokens=2000, clave=clave)
     modulo = ' '.join(r['modulo'].split()).rstrip('.')[:80]
     # Si coincide con uno existente salvo mayúsculas, se usa el existente (no se duplica el módulo)
     modulo = next((m for m in modulos_existentes if m.lower() == modulo.lower()), modulo)
@@ -324,7 +332,7 @@ Reglas:
    común), para que el analista pueda defenderlo ante el cliente."""
 
 
-def proponer_valores(enunciado, datos, items, modelo=MODELO_POR_DEFECTO, sistema=''):
+def proponer_valores(enunciado, datos, items, modelo=MODELO_POR_DEFECTO, sistema='', clave=''):
     """
     Un valor por marcador. `items` = [(etiqueta, marcador, texto donde aparece)].
     Devuelve [(valor, motivo)] en el mismo orden.
@@ -349,6 +357,7 @@ def proponer_valores(enunciado, datos, items, modelo=MODELO_POR_DEFECTO, sistema
         f'Tipo: {datos.tipo} · ISO 25010: {datos.subcaracteristica or "—"} · Actor: {datos.actor or "—"}\n\n'
         'Propón un valor para cada marcador (usa el mismo índice):\n' + '\n'.join(
             f'[{i}] {marcador} en {etiqueta}: «{texto}»' for i, (etiqueta, marcador, texto) in enumerate(items)))
-    datos_json = _pedir_json(modelo, SISTEMA_VALORES, contenido, esquema, esfuerzo='medium', max_tokens=4000)
+    datos_json = _pedir_json(modelo, SISTEMA_VALORES, contenido, esquema, esfuerzo='medium', max_tokens=4000,
+                             clave=clave)
     return [(' '.join(r['valor'].split()), ' '.join(r['motivo'].split()))
             for r in _por_indice(datos_json['valores'], len(items), 'valor')]

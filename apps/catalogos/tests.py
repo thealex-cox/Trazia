@@ -115,6 +115,36 @@ class CatalogosTests(TestCase):
         openai.refresh_from_db()
         self.assertFalse(openai.activo)
 
+    def test_clave_del_modelo_se_guarda_cifrada_y_no_se_muestra(self):
+        claude = ModeloLenguaje.objects.get(proveedor='Anthropic')
+        url = reverse('catalogos:editar', args=['modelo', claude.pk])
+        datos = {'nombre': claude.nombre, 'proveedor': 'Anthropic', 'identificador_api': claude.identificador_api,
+                 'activo': 'on'}
+        self.client.post(url, {**datos, 'clave': 'sk-ant-prueba-1234567890'})
+        claude.refresh_from_db()
+        self.assertEqual(claude.clave(), 'sk-ant-prueba-1234567890')
+        self.assertNotIn('sk-ant-prueba', claude.clave_cifrada)  # no queda en texto plano
+        pagina = self.client.get(url)
+        self.assertNotContains(pagina, 'sk-ant-prueba')
+        self.assertContains(pagina, '…7890')
+        # Vacío conserva la clave; "borrar" la quita
+        self.client.post(url, datos)
+        claude.refresh_from_db()
+        self.assertTrue(claude.tiene_clave)
+        self.client.post(url, {**datos, 'borrar_clave': 'on'})
+        claude.refresh_from_db()
+        self.assertFalse(claude.tiene_clave)
+
+    def test_clave_del_modelo_se_usa_antes_que_el_env(self):
+        from unittest import mock
+        from apps.nlp import proveedores
+        claude = ModeloLenguaje.objects.get(proveedor='Anthropic')
+        with mock.patch.dict('os.environ', {'ANTHROPIC_API_KEY': '', 'ANTHROPIC_AUTH_TOKEN': ''}):
+            with self.assertRaises(Exception):
+                proveedores.validar(claude)
+            claude.guardar_clave('sk-ant-propia')
+            proveedores.validar(claude)  # ya no falla: usa la clave propia
+
     def test_patron_inactivo_no_se_ofrece_al_validar(self):
         opcional = PatronEars.objects.get(nombre='Opcional')
         self.client.post(reverse('catalogos:alternar', args=['patron', opcional.pk]))

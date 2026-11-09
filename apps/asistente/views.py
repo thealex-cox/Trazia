@@ -101,7 +101,8 @@ def configuracion(request):
     con_ia, motivo = servicio.ia_disponible(actual)
     return render(request, 'asistente/configuracion.html', {
         'form': form, 'configuracion': actual, 'con_ia': con_ia, 'motivo': motivo,
-        'clave_configurada': claude.disponible(), 'prompt_por_defecto': PROMPT_POR_DEFECTO,
+        'clave_configurada': claude.disponible(actual.modelo.clave() if actual.modelo else ''),
+        'clave_propia': bool(actual.modelo and actual.modelo.tiene_clave), 'prompt_por_defecto': PROMPT_POR_DEFECTO,
         'totales': {'conversaciones': Conversacion.objects.count(), 'notas': NotaMemoria.objects.count()},
     })
 
@@ -120,7 +121,7 @@ def probar(request):
         texto, _ = conversar(request.user, actual.modelo.identificador_api, actual.prompt_sistema,
                              'Prueba de conexión desde la pantalla de configuración.',
                              [{'role': 'user', 'content': 'Responde solo: «Conexión correcta».'}],
-                             con_herramientas=False, esfuerzo='low', max_tokens=200)
+                             con_herramientas=False, esfuerzo='low', max_tokens=200, clave=actual.modelo.clave())
         messages.success(request, f'Claude respondió: {texto[:120]}')
     except claude.ErrorClaude as error:
         messages.error(request, str(error))

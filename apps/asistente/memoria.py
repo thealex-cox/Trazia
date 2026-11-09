@@ -49,7 +49,7 @@ def actualizar(conversacion, configuracion):
         'additionalProperties': False,
     }
     resultado = claude.pedir_json(configuracion.modelo.identificador_api, PROMPT_MEMORIA, contenido, esquema,
-                                  esfuerzo='low', max_tokens=2000)
+                                  esfuerzo='low', max_tokens=2000, clave=configuracion.modelo.clave())
     notas = [n.strip()[:200] for n in resultado.get('notas', []) if n and n.strip()]
     notas = list(dict.fromkeys(notas))[:configuracion.max_notas_memoria]  # sin repetidas y con límite
     with transaction.atomic():

@@ -94,9 +94,11 @@
       <div class="p-3 d-flex justify-content-between align-items-center"><strong class="small">Modelos de lenguaje (fases 2 y 4)</strong><a href="{% url 'catalogos:nuevo' 'modelo' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nuevo modelo</a></div>
       <div class="table-responsive">
         <table class="table table-hover align-middle">
-          <thead><tr><th>Nombre</th><th>Proveedor</th><th>Identificador</th><th>Ejecuciones</th><th>Activo</th><th></th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Proveedor</th><th>Identificador</th><th>Clave de la API</th><th>Ejecuciones</th><th>Activo</th><th></th></tr></thead>
           <tbody>{% for m in modelos %}<tr{% if not m.activo %} class="text-muted"{% endif %}>
-            <td class="fw-semibold">{{ m.nombre }}</td><td>{{ m.proveedor }}</td><td><code>{{ m.identificador_api }}</code></td><td class="small">{{ m.usos }}</td>
+            <td class="fw-semibold">{{ m.nombre }}</td><td>{{ m.proveedor }}</td><td><code>{{ m.identificador_api }}</code></td>
+            <td class="small">{% if m.proveedor|lower != 'anthropic' %}<span class="text-muted">No usa</span>{% elif m.tiene_clave %}<span class="badge badge-soft-success"><i class="bi bi-key me-1"></i>Guardada {{ m.clave_visible }}</span>{% elif clave_env %}<span class="badge badge-soft-primary">Del archivo .env</span>{% else %}<span class="badge badge-soft-danger">Falta</span>{% endif %}</td>
+            <td class="small">{{ m.usos }}</td>
             <td>{% include 'catalogos/_interruptor.html' with tipo='modelo' obj=m activo=m.activo %}</td>
             <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='modelo' obj=m usos=m.usos %}</td>
           </tr>{% endfor %}</tbody>
