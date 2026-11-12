@@ -207,6 +207,12 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 
 .gwt { font-size: .85rem; }
 .gwt b { display: inline-block; min-width: 72px; color: var(--primary-ink); }
+/* Campos Dado · Cuando · Entonces: uno por fila, a todo el ancho; crecen con el texto */
+.campos-criterio label { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .4rem; font-size: .85rem; }
+.campos-criterio b { flex: 0 0 72px; padding-top: .3rem; color: var(--primary-ink); }
+.campos-criterio textarea { flex: 1; min-width: 0; field-sizing: content; resize: vertical; }
+/* Aviso que sigue a la vista cuando la página vuelve al punto donde estaba el usuario */
+.aviso-fijo { position: sticky; top: 4.25rem; z-index: 1010; }
 
 /* Matriz de trazabilidad */
 .matrix td.check { text-align: center; color: var(--ok); font-size: 1.05rem; }

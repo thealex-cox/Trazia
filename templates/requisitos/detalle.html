@@ -8,7 +8,7 @@
     <h1><span class="req-id fs-4">{{ requisito.codigo }}</span>{% if requisito.modulo %} · {{ requisito.modulo }}{% endif %}
       <span class="badge badge-soft-{{ requisito.estado|color_estado }} fs-6 align-middle" data-bs-toggle="tooltip" title="Estado de la revisión">{{ requisito.get_estado_display }}</span>
       {% if requisito.enunciado_final %}<span class="badge badge-soft-success fs-6 align-middle" data-bs-toggle="tooltip" title="El analista aceptó o corrigió el enunciado propuesto"><i class="bi bi-person-check"></i> Redacción validada</span>{% endif %}</h1>
-    <p>{{ requisito.get_tipo_display }}{% if requisito.subcaracteristica_calidad %} · {{ requisito.subcaracteristica_calidad.caracteristica_calidad }} / {{ requisito.subcaracteristica_calidad.nombre }}{% endif %}{% if requisito.patron_ears %} · Patrón EARS: {{ requisito.patron_ears }}{% endif %}</p>
+    <p>{{ requisito.get_tipo_display }}{% if requisito.subcaracteristica_calidad %} · {{ requisito.subcaracteristica_calidad.caracteristica_calidad }} / {{ requisito.subcaracteristica_calidad.nombre }}{% endif %}{% if requisito.patron_ears %} · Patrón EARS: {{ requisito.patron_ears }} <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#ayudaPatrones" title="¿Qué significa cada patrón EARS?" aria-label="¿Qué significa cada patrón EARS?"><i class="bi bi-question-circle"></i></button>{% endif %}</p>
   </div>
   <div class="d-flex gap-2">
     <div class="btn-group">
@@ -78,7 +78,7 @@
         <div class="text-ears mb-3"><i class="bi bi-check2-circle me-1"></i> {{ requisito.enunciado_final|resaltar_marcadores }}</div>
         {% if tiene_marcadores %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i> Completa los <mark class="defecto">[marcadores]</mark> con valores concretos antes de enviar a revisión.{% if editable and valores_propuestos.ambito != 'enunciado' %} <form method="post" action="{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}" class="d-inline m-0" data-espera>{% csrf_token %}<input type="hidden" name="ambito" value="enunciado"><button class="btn btn-sm btn-outline-primary py-0 ms-1"><i class="bi bi-stars"></i> Proponer valores</button></form>{% endif %}</div>{% endif %}
         {% endif %}
-        {% if valores_propuestos.ambito == 'enunciado' %}{% include 'requisitos/_valores_propuestos.html' %}{% endif %}
+        {% if valores_propuestos.ambito == 'enunciado' %}<div class="mb-3"><button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#valores"><i class="bi bi-stars"></i> Ver valores propuestos</button></div>{% endif %}
 
         {% if sugerencia %}
         <label class="form-label small text-muted fw-semibold">SUGERENCIA DEL SISTEMA <span class="fw-normal">· {{ sugerencia.modelo_lenguaje }}</span></label>
@@ -91,10 +91,11 @@
         <form method="post" action="{% url 'requisitos:decision_ears' proyecto.pk requisito.codigo %}">{% csrf_token %}
           <label class="form-label small text-muted fw-semibold" for="texto">ENUNCIADO (EDITABLE)</label>
           <div class="row g-2 mb-2">
-            <div class="col-md-4">
-              <select name="patron" class="form-select form-select-sm" id="patron">
+            <div class="col-md-4 d-flex align-items-center gap-2">
+              <select name="patron" class="form-select form-select-sm" id="patron" aria-label="Patrón EARS">
                 {% for p in plantillas %}<option value="{{ p.pk }}" data-plantilla="{{ p.plantilla }}" {% if p.pk == requisito.patron_ears_id %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
               </select>
+              <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#ayudaPatrones" title="¿Qué significa cada patrón EARS?" aria-label="¿Qué significa cada patrón EARS?"><i class="bi bi-question-circle"></i></button>
             </div>
             <div class="col-md-8 small text-muted d-flex align-items-center"><code id="plantilla"></code></div>
           </div>
@@ -117,7 +118,8 @@
 
     <div class="card mb-3" id="criterios">
       <div class="card-header">Criterios de aceptación (Dado · Cuando · Entonces)
-        {% if form_criterio %}<div class="d-flex gap-1">
+        {% if form_criterio %}<div class="d-flex flex-wrap justify-content-end align-items-center gap-1">
+          {% if not requisito.enunciado_final %}<span class="small fw-normal text-muted me-1"><i class="bi bi-lock me-1"></i>Primero valida el enunciado EARS</span>{% endif %}
           <form method="post" action="{% url 'requisitos:sugerir_criterios' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
             <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% endif %}><i class="bi bi-stars"></i> <span>Sugerir con IA</span></button>
           </form>
@@ -137,11 +139,7 @@
           {% for i, c, notas in criterios_sugeridos.lista %}{% if c %}
           <form method="post" action="{% url 'requisitos:nuevo_criterio' proyecto.pk requisito.codigo %}" class="bg-body border rounded p-2 mb-2">{% csrf_token %}
             <input type="hidden" name="sugerencia" value="{{ i }}">
-            <div class="row g-2">
-              <div class="col-md-4"><label class="form-label small mb-0"><b>Dado</b></label><textarea name="dado" rows="2" class="form-control form-control-sm" required>{{ c.dado }}</textarea></div>
-              <div class="col-md-4"><label class="form-label small mb-0"><b>Cuando</b></label><textarea name="cuando" rows="2" class="form-control form-control-sm" required>{{ c.cuando }}</textarea></div>
-              <div class="col-md-4"><label class="form-label small mb-0"><b>Entonces</b></label><textarea name="entonces" rows="2" class="form-control form-control-sm" required>{{ c.entonces }}</textarea></div>
-            </div>
+            {% include 'requisitos/_campos_criterio.html' with c=c %}
             {% if notas %}<div class="small text-muted mt-1">{% for n in notas %}<div><i class="bi bi-lightbulb me-1"></i>{{ n }}</div>{% endfor %}</div>{% endif %}
             <button class="btn btn-sm btn-primary mt-2"><i class="bi bi-plus-lg"></i> Agregar este criterio</button>
           </form>
@@ -172,17 +170,13 @@
           </div>
           {% if form_criterio %}
           <form method="post" action="{% url 'requisitos:editar_criterio' proyecto.pk requisito.codigo c.pk %}" class="collapse mt-2" id="criterio{{ c.pk }}">{% csrf_token %}
-            <div class="row g-2">
-              <div class="col-md-4"><label class="form-label small">Dado</label><textarea name="dado" rows="2" class="form-control form-control-sm" required>{{ c.dado }}</textarea></div>
-              <div class="col-md-4"><label class="form-label small">Cuando</label><textarea name="cuando" rows="2" class="form-control form-control-sm" required>{{ c.cuando }}</textarea></div>
-              <div class="col-md-4"><label class="form-label small">Entonces</label><textarea name="entonces" rows="2" class="form-control form-control-sm" required>{{ c.entonces }}</textarea></div>
-            </div>
+            {% include 'requisitos/_campos_criterio.html' with c=c %}
             <button class="btn btn-sm btn-primary mt-2">Guardar criterio</button>
           </form>
           {% endif %}
         </div>
         {% if forloop.last %}
-        {% if valores_propuestos.ambito == 'criterios' %}<div class="mt-2">{% include 'requisitos/_valores_propuestos.html' %}</div>
+        {% if valores_propuestos.ambito == 'criterios' %}<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#valores"><i class="bi bi-stars"></i> Ver valores propuestos</button></div>
         {% elif marcadores_criterios %}<div class="alert alert-warning small py-2 mb-0 mt-2"><i class="bi bi-exclamation-triangle me-1"></i> Hay criterios con <mark class="defecto">[marcadores]</mark> sin completar. <form method="post" action="{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}" class="d-inline m-0" data-espera>{% csrf_token %}<input type="hidden" name="ambito" value="criterios"><button class="btn btn-sm btn-outline-primary py-0 ms-1"><i class="bi bi-stars"></i> Proponer valores</button></form></div>{% endif %}
         {% endif %}
         {% empty %}
@@ -190,11 +184,7 @@
         {% endfor %}
         {% if form_criterio %}
         <form method="post" action="{% url 'requisitos:nuevo_criterio' proyecto.pk requisito.codigo %}" class="collapse border rounded p-3 mt-2" id="nuevoCriterio">{% csrf_token %}
-          <div class="row g-2">
-            <div class="col-md-4"><label class="form-label small">Dado</label>{{ form_criterio.dado }}</div>
-            <div class="col-md-4"><label class="form-label small">Cuando</label>{{ form_criterio.cuando }}</div>
-            <div class="col-md-4"><label class="form-label small">Entonces</label>{{ form_criterio.entonces }}</div>
-          </div>
+          {% include 'requisitos/_campos_criterio.html' with c=None %}
           <button class="btn btn-sm btn-primary mt-2"><i class="bi bi-plus-lg"></i> Agregar criterio</button>
         </form>
         {% endif %}
@@ -235,11 +225,15 @@
 
   <div class="col-lg-4">
     <div class="card mb-3">
-      <div class="card-header">Atributos y entidades
+      <div class="card-header"><span>Atributos y entidades
+        <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#ayudaAtributos" title="¿Qué significa cada atributo?" aria-label="¿Qué significa cada atributo?"><i class="bi bi-question-circle"></i></button></span>
         {% if form_atributos %}
-        <form method="post" action="{% url 'requisitos:sugerir_organizacion' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
-          <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% else %}title="Proponer módulo y prioridad MoSCoW"{% endif %}><i class="bi bi-stars"></i> Sugerir con IA</button>
-        </form>
+        <div class="text-end">
+          <form method="post" action="{% url 'requisitos:sugerir_organizacion' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
+            <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% else %}title="Proponer módulo y prioridad MoSCoW"{% endif %}><i class="bi bi-stars"></i> Sugerir con IA</button>
+          </form>
+          {% if not requisito.enunciado_final %}<div class="small fw-normal text-muted mt-1"><i class="bi bi-lock me-1"></i>Primero valida el enunciado EARS</div>{% endif %}
+        </div>
         {% endif %}
       </div>
       {% if form_atributos %}
@@ -332,8 +326,56 @@
 </div>
 {% endif %}
 
+{% if valores_propuestos %}{% include 'requisitos/_valores_propuestos.html' %}{% endif %}
+
+{% include 'requisitos/_ayuda.html' %}
+
 {% if editable %}
 <script>
+// Cada acción de esta página la recarga: se vuelve al mismo punto para que el contenido no salte.
+// Con un error se sube arriba, donde está el aviso; los demás avisos acompañan al desplazamiento.
+// Los valores propuestos se muestran en una ventana, que se abre sola justo después de pedirlos.
+(function () {
+  var CLAVE = 'detalle-posicion', VALORES = "{% url 'requisitos:proponer_valores' proyecto.pk requisito.codigo %}";
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (e.defaultPrevented || !form.closest('.app-content') || (form.method || '').toLowerCase() !== 'post') return;
+    try {
+      sessionStorage.setItem(CLAVE, JSON.stringify({
+        ruta: location.pathname, y: window.scrollY, hora: Date.now(),
+        valores: (form.getAttribute('action') || '') === VALORES}));
+    } catch (error) {}
+  });
+  window.addEventListener('load', function () {
+    var ventana = document.getElementById('valores'), previo = null, sinMemoria = false;
+    try { previo = JSON.parse(sessionStorage.getItem(CLAVE)); sessionStorage.removeItem(CLAVE); } catch (error) { sinMemoria = true; }
+    if (previo && (previo.ruta !== location.pathname || Date.now() - previo.hora > 120000)) previo = null;
+    if (previo) {
+      if (document.querySelector('.app-content > .alert-danger')) {
+        window.scrollTo(0, 0);
+      } else {
+        window.scrollTo(0, previo.y);
+        document.querySelectorAll('.app-content > .alert-dismissible').forEach(function (aviso) {
+          aviso.classList.add('aviso-fijo', 'shadow-sm');
+        });
+      }
+    }
+    if (ventana && ((previo && previo.valores) || sinMemoria)) bootstrap.Modal.getOrCreateInstance(ventana).show();
+  });
+})();
+// Los campos de un criterio crecen con el texto (donde el navegador no lo hace solo con CSS)
+if (!(window.CSS && CSS.supports('field-sizing', 'content'))) {
+  (function () {
+    function ajustar(campo) { campo.style.height = 'auto'; campo.style.height = (campo.scrollHeight + 2) + 'px'; }
+    document.querySelectorAll('.campos-criterio textarea').forEach(function (campo) {
+      campo.addEventListener('input', function () { ajustar(campo); });
+      if (campo.offsetParent) ajustar(campo);
+    });
+    document.addEventListener('shown.bs.collapse', function (e) {
+      e.target.querySelectorAll('.campos-criterio textarea').forEach(ajustar);
+    });
+  })();
+}
 // «Sugerir con IA» puede tardar unos segundos: se muestra que está trabajando
 document.querySelectorAll('form[data-espera]').forEach(function (form) {
   form.addEventListener('submit', function () {

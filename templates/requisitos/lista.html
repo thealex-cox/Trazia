@@ -43,7 +43,7 @@
   {% if requisitos %}
   <div class="table-responsive">
     <table class="table table-hover">
-      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado</th><th>Módulo</th><th>Tipo / ISO 25010</th><th>MoSCoW</th><th>Defectos</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th style="min-width:340px">Enunciado · patrón EARS <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#ayudaPatrones" title="¿Qué significa cada patrón EARS?" aria-label="¿Qué significa cada patrón EARS?"><i class="bi bi-question-circle"></i></button></th><th>Módulo</th><th class="text-nowrap">Tipo / ISO 25010 <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#ayudaAtributos" title="¿Qué significan el tipo y la característica ISO 25010?" aria-label="¿Qué significan el tipo y la característica ISO 25010?"><i class="bi bi-question-circle"></i></button></th><th class="text-nowrap">MoSCoW <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#ayudaAtributos" title="¿Qué significa cada prioridad MoSCoW?" aria-label="¿Qué significa cada prioridad MoSCoW?"><i class="bi bi-question-circle"></i></button></th><th>Defectos</th><th>Estado</th><th></th></tr></thead>
       <tbody>
       {% for r in requisitos %}
       <tr>
@@ -70,4 +70,5 @@
   </div>
   {% endif %}
 </div>
+{% include 'requisitos/_ayuda.html' %}
 {% endblock %}

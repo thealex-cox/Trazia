@@ -23,6 +23,16 @@ NO_DESEADO = 'No deseado'
 OPCIONAL = 'Opcional'
 COMPLEJO = 'Complejo'
 
+# Para qué sirve cada patrón, en palabras sencillas (ayuda «?» de la pantalla del requisito)
+USO_PATRON = {
+    UBICUO: 'Algo que el sistema debe cumplir siempre, sin ninguna condición.',
+    EVENTO: 'El sistema reacciona a algo que ocurre (un disparador). Empieza con «Cuando».',
+    ESTADO: 'Se cumple mientras el sistema permanece en una situación. Empieza con «Mientras».',
+    NO_DESEADO: 'Qué hacer ante un error, un fallo o algo que no debería pasar. Empieza con «Si…, entonces».',
+    OPCIONAL: 'Solo aplica si el sistema incluye cierta característica o módulo. Empieza con «Donde».',
+    COMPLEJO: 'Combina una situación y un evento a la vez: «Mientras…, cuando…».',
+}
+
 PATRON_POR_CONECTOR = {
     'cuando': EVENTO, 'una vez que': EVENTO, 'antes de que': EVENTO, 'después de que': EVENTO,
     'si': NO_DESEADO, 'en caso de que': NO_DESEADO,

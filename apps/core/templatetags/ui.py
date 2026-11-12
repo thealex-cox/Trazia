@@ -55,6 +55,13 @@ def nombre_usuario(usuario):
 
 
 @register.filter
+def uso_patron(patron_ears):
+    """Explicación sencilla de un patrón EARS ('' si el catálogo tiene uno que no se conoce)."""
+    from apps.nlp.ears import USO_PATRON
+    return USO_PATRON.get(str(patron_ears), '')
+
+
+@register.filter
 def resaltar_marcadores(texto):
     """Resalta los [marcadores] que el analista debe completar. Escapa el resto del texto."""
     return mark_safe(re.sub(r'(\[[^\]]+\])', r'<mark class="defecto">\1</mark>', escape(texto or '')))

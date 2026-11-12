@@ -53,6 +53,7 @@ def lista(request, pk):
         'tipos': TipoRequisito.choices,
         'prioridades': Prioridad.choices,
         'modulos': proyecto.modulos.all(),
+        'plantillas': PatronEars.objects.filter(activo=True),   # ayuda «?» de los patrones EARS
         'primer_pendiente': sin_validar.values_list('codigo', flat=True).first(),
         'pendientes': sin_validar.count(),
         'listos_para_enviar': sum(1 for r in proyecto.requisitos.filter(estado__in=flujo.ENVIABLES)
