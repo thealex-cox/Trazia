@@ -1,0 +1,86 @@
+{% load ui %}
+{# Ventanas de ayuda «?»: atributos y entidades (#ayudaAtributos) y patrones EARS (#ayudaPatrones). #}
+{# Necesita `plantillas` (patrones activos); en el detalle marca además el patrón del requisito. #}
+<div class="modal fade" id="ayudaAtributos" tabindex="-1" aria-labelledby="ayudaAtributos-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div>
+          <h2 class="modal-title fs-6" id="ayudaAtributos-titulo"><i class="bi bi-question-circle text-primary me-1"></i>Atributos y entidades</h2>
+          <div class="small text-muted">Son los datos que clasifican el requisito y las piezas con las que se arma su enunciado. El sistema los propone y el analista los corrige.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body py-2 small">
+        <div class="py-2">
+          <strong>Tipo</strong>
+          <div><b>Funcional:</b> lo que el sistema hace (una función). Ej.: «permitir al paciente agendar una cita».</div>
+          <div><b>No funcional:</b> qué tan bien lo hace (rapidez, seguridad, facilidad de uso…). Ej.: «responder en menos de 2 segundos».</div>
+        </div>
+        <div class="py-2 border-top">
+          <strong>Característica ISO/IEC 25010</strong>
+          <div>Norma internacional que clasifica la calidad del software. Indica a qué aspecto de calidad apunta el requisito; se usa sobre todo en los no funcionales.</div>
+          <ul class="mb-0 mt-1 ps-3">
+            <li><b>Adecuación funcional:</b> hace lo que el usuario necesita, completo y correcto.</li>
+            <li><b>Eficiencia de desempeño:</b> tiempos de respuesta, consumo de recursos y capacidad.</li>
+            <li><b>Compatibilidad:</b> convive e intercambia datos con otros sistemas.</li>
+            <li><b>Usabilidad:</b> fácil de aprender y usar, accesible y evita errores del usuario.</li>
+            <li><b>Fiabilidad:</b> está disponible, tolera fallos y se recupera.</li>
+            <li><b>Seguridad:</b> protege la información y comprueba quién hace qué.</li>
+            <li><b>Mantenibilidad:</b> fácil de modificar, probar y reutilizar.</li>
+            <li><b>Portabilidad:</b> se instala y adapta a otros entornos.</li>
+          </ul>
+        </div>
+        <div class="py-2 border-top">
+          <strong>Módulo</strong>
+          <div>Parte del sistema a la que pertenece el requisito (p. ej. Agendamiento, Pagos). Sirve para agruparlos en el documento y en la matriz de trazabilidad. Si escribes uno que no existe, se crea.</div>
+        </div>
+        <div class="py-2 border-top">
+          <strong>Prioridad MoSCoW</strong>
+          <div>Técnica para ordenar los requisitos según cuánto se necesitan:</div>
+          <ul class="mb-0 mt-1 ps-3">
+            <li><b>Must</b> (debe tenerlo): imprescindible; sin él el sistema no sirve.</li>
+            <li><b>Should</b> (debería tenerlo): importante, pero el sistema funciona sin él.</li>
+            <li><b>Could</b> (podría tenerlo): deseable si alcanzan el tiempo y los recursos.</li>
+            <li><b>Won't</b> (no por ahora): se deja fuera de esta versión.</li>
+          </ul>
+        </div>
+        <div class="py-2 border-top">
+          <strong>Entidades del enunciado</strong>
+          <div>Piezas que el sistema extrae del texto original para redactar el requisito:</div>
+          <ul class="mb-0 mt-1 ps-3">
+            <li><b>Actor:</b> quién usa o se beneficia de la función (paciente, administrador…).</li>
+            <li><b>Acción:</b> qué se hace (registrar, consultar, cancelar…).</li>
+            <li><b>Objeto:</b> sobre qué recae la acción (una cita, un pago…).</li>
+            <li><b>Condición:</b> cuándo o en qué situación aplica («cuando el pago falle»). De ella sale el patrón EARS.</li>
+          </ul>
+          <div class="text-muted mt-1">Ej.: «Cuando el pago falle <i>(condición)</i>, el sistema deberá permitir al paciente <i>(actor)</i> reintentar <i>(acción)</i> el pago <i>(objeto)</i>».</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="ayudaPatrones" tabindex="-1" aria-labelledby="ayudaPatrones-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div>
+          <h2 class="modal-title fs-6" id="ayudaPatrones-titulo"><i class="bi bi-question-circle text-primary me-1"></i>Patrones EARS</h2>
+          <div class="small text-muted">EARS es una forma de redactar requisitos con frases fijas, para que no sean ambiguos. El patrón depende de cuándo debe cumplirse el requisito.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body py-2">
+        {% for p in plantillas %}
+        <div class="py-2{% if not forloop.first %} border-top{% endif %}">
+          <div><strong>{{ p.nombre }}</strong>{% if p.pk == requisito.patron_ears_id %} <span class="badge badge-soft-success">el de este requisito</span>{% endif %}</div>
+          {% if p|uso_patron %}<div class="small">{{ p|uso_patron }}</div>{% endif %}
+          <div class="small mt-1"><code>{{ p.plantilla }}</code></div>
+          <div class="small text-muted"><i class="bi bi-chat-left-quote me-1"></i>{{ p.ejemplo }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>

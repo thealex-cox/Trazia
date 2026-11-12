@@ -1,0 +1,7 @@
+{# Campos Dado · Cuando · Entonces de un criterio: uno por fila, a todo el ancho, y crecen con el texto. #}
+{# Uso: include con c=criterio (o sin c para un criterio nuevo). #}
+<div class="campos-criterio">
+  <label><b>Dado</b><textarea name="dado" rows="2" class="form-control form-control-sm" placeholder="la situación de partida" required>{{ c.dado }}</textarea></label>
+  <label><b>Cuando</b><textarea name="cuando" rows="2" class="form-control form-control-sm" placeholder="la acción o el evento" required>{{ c.cuando }}</textarea></label>
+  <label><b>Entonces</b><textarea name="entonces" rows="2" class="form-control form-control-sm" placeholder="el resultado esperado" required>{{ c.entonces }}</textarea></label>
+</div>
