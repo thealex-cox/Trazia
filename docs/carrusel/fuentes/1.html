@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,500&family=JetBrains+Mono:wght@600&display=block" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="base.css" rel="stylesheet">
+<style>
+  .minuta { left: 0; top: 115px; width: 300px; transform: rotate(-4deg); background: #fffdf6; }
+  .minuta p { font-style: italic; font-size: 19px; line-height: 1.55; color: #4b5563; margin-top: 14px; }
+  .minuta .linea { height: 10px; border-radius: 5px; background: #efe9d8; margin-top: 12px; }
+  .flecha { left: 318px; top: 228px; }
+  .req { right: 0; top: 95px; width: 330px; }
+  .req h3 { font-size: 26px; margin-top: 10px; }
+  .req p { font-size: 21px; line-height: 1.45; font-weight: 600; margin: 14px 0 18px; }
+  .req p b { color: var(--primary-ink); }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; }
+</style></head>
+<body><div class="escena">
+  <div class="tarjeta minuta">
+    <div class="etiqueta"><i class="bi bi-chat-quote"></i> Minuta de reunión</div>
+    <p>“Bueno, la idea es que los pacientes puedan sacar su cita desde el celular sin tener que llamar.”</p>
+    <div class="linea" style="width:90%"></div><div class="linea" style="width:70%"></div><div class="linea" style="width:80%"></div>
+  </div>
+  <div class="circulo flecha"><i class="bi bi-magic"></i></div>
+  <div class="tarjeta req">
+    <div class="etiqueta"><i class="bi bi-check2-circle" style="color:var(--primary)"></i> Requisito EARS</div>
+    <h3 class="codigo">RF-001</h3>
+    <p><b>El sistema deberá</b> permitir al paciente agendar una cita desde su celular.</p>
+    <div class="fila"><span class="chip verde">Funcional</span><span class="chip lila">Ubicuo</span><span class="chip rojo">Must</span></div>
+  </div>
+</div></body></html>

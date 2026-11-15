@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,500&family=JetBrains+Mono:wght@600&display=block" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="base.css" rel="stylesheet">
+<style>
+  .frase { left: 30px; top: 70px; width: 560px; }
+  .frase p { font-size: 27px; line-height: 1.5; font-style: italic; color: #374151; margin-top: 12px; font-weight: 500; }
+  .aviso { position: absolute; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; font-size: 16px; font-weight: 700;
+           box-shadow: 0 14px 30px rgba(176, 74, 92, .18); background: #fff; border: 1px solid #f3c9d1; color: var(--danger-fg); }
+  .aviso small { font-weight: 600; color: var(--muted); font-size: 13px; }
+  .a1 { left: 400px; top: 18px; }
+  .a2 { right: 0; top: 210px; border-color: #f1d9b8; color: var(--warn-fg); box-shadow: 0 14px 30px rgba(150, 98, 42, .16); }
+  .bien { left: 100px; bottom: 10px; width: 600px; background: var(--ok-bg); border-color: var(--primary-100); }
+  .bien p { font-size: 21px; line-height: 1.45; font-weight: 600; color: #22543f; margin-top: 10px; }
+  .bien .etiqueta { color: var(--ok-fg); }
+  .flecha { left: 40px; top: 300px; width: 52px; height: 52px; font-size: 22px; }
+</style></head>
+<body><div class="escena">
+  <div class="aviso a1"><i class="bi bi-exclamation-triangle-fill"></i> Ambigüedad <small>«rápido»</small></div>
+  <div class="tarjeta frase">
+    <div class="etiqueta"><i class="bi bi-chat-quote"></i> Texto de origen</div>
+    <p>“Que el sistema sea <mark class="mal">rápido</mark> y que no se demore <mark class="mal">mucho</mark> al cargar los horarios.”</p>
+  </div>
+  <div class="aviso a2"><i class="bi bi-rulers"></i> No verificable <small>«mucho»</small></div>
+  <div class="circulo flecha"><i class="bi bi-arrow-down"></i></div>
+  <div class="tarjeta bien">
+    <div class="etiqueta"><i class="bi bi-patch-check-fill"></i> Requisito verificable</div>
+    <p>…el sistema deberá mostrarlos en <u>2 segundos o menos</u> para el 95 % de las solicitudes.</p>
+  </div>
+</div></body></html>
