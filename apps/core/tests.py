@@ -131,3 +131,84 @@ class BuscarTests(TestCase):
         respuesta = self.buscar('<script>')
         self.assertNotContains(respuesta, '«<script>»')
         self.assertContains(respuesta, '&lt;script&gt;')
+
+
+class AuditoriaTests(TestCase):
+    """Módulo de auditoría: solo el Administrador lo ve, y la bitácora sobrevive a todo."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.cuentas.roles import ADMINISTRADOR
+        cls.admin = crear_usuario('jefe', ADMINISTRADOR, 'Roberto')
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+        cls.revisor = crear_usuario('revisor', REVISOR, 'María')
+        cls.proyecto = Proyecto.objects.create(codigo='PRY-001', nombre='Citas', cliente=Cliente.objects.create(
+            nombre='Clínica'), creado_por=cls.analista)
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+
+    def test_solo_el_administrador_entra(self):
+        for usuario in (self.analista, self.revisor):
+            self.client.force_login(usuario)
+            self.assertEqual(self.client.get(reverse('core:auditoria')).status_code, 403)
+            self.assertEqual(self.client.get(reverse('core:auditoria_csv')).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('core:auditoria')).status_code, 200)
+
+    def test_registra_sesiones_con_ip_e_ingresos_fallidos(self):
+        self.client.post(reverse('cuentas:login'), {'username': 'analista', 'password': 'mala'},
+                         REMOTE_ADDR='10.0.0.7')
+        fallido = RegistroActividad.objects.get(accion='ingreso_fallido')
+        self.assertIsNone(fallido.usuario)
+        self.assertIn('analista', fallido.descripcion)
+        self.assertEqual(fallido.ip, '10.0.0.7')
+
+        self.client.post(reverse('cuentas:login'), {'username': 'analista', 'password': 'x'}, REMOTE_ADDR='10.0.0.8')
+        entrada = RegistroActividad.objects.get(accion='iniciar_sesion')
+        self.assertEqual((entrada.usuario, entrada.ip), (self.analista, '10.0.0.8'))
+
+    def test_registra_cambios_de_rol(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('cuentas:editar_usuario', args=[self.revisor.pk]), {
+            'username': 'revisor', 'first_name': 'María', 'last_name': '', 'email': 'm@x.com',
+            'is_active': 'on', 'rol': ANALISTA})
+        registro = RegistroActividad.objects.get(accion='editar_usuario')
+        self.assertEqual(registro.usuario, self.admin)
+        self.assertIn(f'{REVISOR} → {ANALISTA}', registro.descripcion)
+
+    def test_la_bitacora_sobrevive_a_eliminar_el_proyecto(self):
+        registrar(self.analista, self.proyecto, 'crear_proyecto', 'Creó el proyecto PRY-001')
+        self.client.force_login(self.admin)
+        self.client.post(reverse('proyectos:eliminar', args=[self.proyecto.pk]), {'confirmacion': 'PRY-001'})
+        self.assertFalse(Proyecto.objects.exists())
+        creado = RegistroActividad.objects.get(accion='crear_proyecto')
+        self.assertIsNone(creado.proyecto)
+        self.assertEqual(creado.proyecto_codigo, 'PRY-001')
+        self.assertTrue(RegistroActividad.objects.filter(accion='eliminar_proyecto', usuario=self.admin).exists())
+
+        pagina = self.client.get(reverse('core:auditoria'), {'proyecto': 'PRY-001'})
+        self.assertContains(pagina, 'Creó el proyecto PRY-001')
+
+    def test_filtros_y_csv(self):
+        registrar(self.analista, self.proyecto, 'aceptar_ears', 'Aceptó la sugerencia EARS de RF-001')
+        registrar(self.revisor, self.proyecto, 'aprobar_requisito', 'Aprobó RF-001')
+        self.client.force_login(self.admin)
+
+        def tabla(**filtros):  # solo la tabla: la campanita del admin también muestra actividad
+            pagina = self.client.get(reverse('core:auditoria'), filtros).context['pagina']
+            return [r.descripcion for r in pagina]
+
+        self.assertEqual(tabla(categoria='revision'), ['Aprobó RF-001'])
+        self.assertEqual(tabla(usuario=self.analista.pk), ['Aceptó la sugerencia EARS de RF-001'])
+
+        csv = self.client.get(reverse('core:auditoria_csv'), {'q': 'Aprobó'}).content.decode('utf-8-sig')
+        self.assertIn('Aprobó RF-001', csv)
+        self.assertIn('Revisión', csv)
+        self.assertNotIn('Aceptó', csv)
+
+    def test_nadie_la_edita_desde_el_admin_de_django(self):
+        from django.contrib import admin
+        modelo_admin = admin.site._registry[RegistroActividad]
+        self.assertFalse(modelo_admin.has_change_permission(None))
+        self.assertFalse(modelo_admin.has_delete_permission(None))

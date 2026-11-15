@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST
 
+from apps.core.actividad import registrar
 from apps.core.busqueda import buscar_en
 from apps.core.modal import es_modal, guardado
 
@@ -81,10 +82,13 @@ def resolver_solicitud(request, pk):
     try:
         if request.POST.get('accion') == 'aprobar':
             solicitudes.aprobar(solicitud, request.user, request.POST.get('rol', ''))
+            registrar(request.user, None, 'aprobar_cuenta',
+                      f'Aprobó la cuenta de {nombre} como {request.POST.get("rol")}')
             messages.success(request, f'Cuenta de {nombre} activada como {request.POST.get("rol")}. '
                                       'Ya puede iniciar sesión; recuerda asignarle sus proyectos.')
         else:
             solicitudes.rechazar(solicitud, request.user, request.POST.get('motivo', ''))
+            registrar(request.user, None, 'rechazar_cuenta', f'Rechazó la solicitud de cuenta de {nombre}')
             messages.info(request, f'Solicitud de {nombre} rechazada.')
     except (solicitudes.SolicitudYaResuelta, ValueError) as error:
         messages.error(request, str(error))
@@ -143,6 +147,8 @@ def crear_usuario(request):
     form = UsuarioForm(request.POST, actor=request.user)
     if form.is_valid():
         usuario = form.save()
+        registrar(request.user, None, 'crear_usuario',
+                  f'Creó la cuenta «{usuario.username}» como {form.cleaned_data["rol"]}')
         messages.success(request, f'Cuenta «{usuario.username}» creada como {form.cleaned_data["rol"]}.')
         return redirect('cuentas:usuarios')
     contexto = _contexto_usuarios(request, form)
@@ -156,12 +162,27 @@ def editar_usuario(request, pk):
     # En el modal, ids propios: la lista ya tiene el formulario de "Nuevo usuario" con los mismos campos
     form = UsuarioForm(request.POST if request.method == 'POST' else None, instance=usuario, actor=request.user,
                        auto_id='editar_%s' if es_modal(request) else 'id_%s')
+    antes = {'rol': rol_de(usuario), 'activa': usuario.is_active}
     if request.method == 'POST' and form.is_valid():
         form.save()
+        registrar(request.user, None, 'editar_usuario',
+                  f'Editó la cuenta «{usuario.username}»{_cambios_de_cuenta(antes, form)}')
         messages.success(request, f'Cuenta «{usuario.username}» actualizada.')
         return guardado(request, redirect('cuentas:usuarios'))
     plantilla = 'cuentas/_modal_editar.html' if es_modal(request) else 'cuentas/usuario_form.html'
     return render(request, plantilla, {'form': form, 'usuario': usuario})
+
+
+def _cambios_de_cuenta(antes, form):
+    """Lo importante para auditar al editar una cuenta: rol, estado y contraseña."""
+    datos, cambios = form.cleaned_data, []
+    if datos.get('rol') and datos['rol'] != antes['rol']:
+        cambios.append(f'rol {antes["rol"] or "sin rol"} → {datos["rol"]}')
+    if datos.get('is_active') != antes['activa']:
+        cambios.append('la activó' if datos.get('is_active') else 'la desactivó')
+    if datos.get('password1'):
+        cambios.append('cambió la contraseña')
+    return f': {", ".join(cambios)}' if cambios else ''
 
 
 @acceso('usuarios')
@@ -191,6 +212,7 @@ def perfil(request):
             if form_clave.is_valid():
                 form_clave.save()
                 update_session_auth_hash(request, form_clave.user)  # no cerrar la sesión actual
+                registrar(request.user, None, 'cambiar_clave', 'Cambió su contraseña')
                 messages.success(request, 'Contraseña actualizada.')
                 return redirect('cuentas:perfil')
         else:

@@ -110,7 +110,7 @@
 <div class="card border-danger mt-4">
   <div class="card-body d-flex flex-wrap gap-3 align-items-center">
     <div class="flex-grow-1 small"><strong class="text-danger"><i class="bi bi-exclamation-octagon me-1"></i> Eliminar proyecto</strong>
-      <div class="text-muted">Borra para siempre sus textos, requisitos, revisiones, versiones del SRS e historial. No se puede deshacer.</div></div>
+      <div class="text-muted">Borra para siempre sus textos, requisitos, revisiones y versiones del SRS. No se puede deshacer. El registro de auditoría se conserva.</div></div>
     <form method="post" action="{% url 'proyectos:eliminar' proyecto.pk %}" class="d-flex gap-2 m-0"
           onsubmit="return confirm('¿Eliminar {{ proyecto.codigo }} y todos sus datos? No se puede deshacer.')">{% csrf_token %}
       <input name="confirmacion" class="form-control form-control-sm" style="width:170px" placeholder="Escribe {{ proyecto.codigo }}" required autocomplete="off">

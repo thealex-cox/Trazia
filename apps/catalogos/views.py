@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from apps.core.actividad import registrar
 from apps.core.modal import es_modal, guardado
 from apps.portada.models import Diapositiva, PreguntaFrecuente
 from apps.cuentas.roles import acceso
@@ -61,6 +62,8 @@ def formulario(request, tipo, pk=None):
                                initial={'caracteristica_calidad': request.GET.get('caracteristica')})
     if request.method == 'POST' and form.is_valid():
         registro = form.save()
+        registrar(request.user, None, 'editar_catalogo' if instancia else 'crear_catalogo',
+                  f'{"Editó" if instancia else "Creó"} {catalogo.titulo} «{registro}»')
         messages.success(request, f'{catalogo.titulo.capitalize()} «{registro}» guardado.')
         return guardado(request, _volver(catalogo))
     plantilla = 'catalogos/_modal.html' if es_modal(request) else 'catalogos/formulario.html'
@@ -79,6 +82,7 @@ def eliminar(request, tipo, pk):
     try:
         with transaction.atomic():
             instancia.delete()
+            registrar(request.user, None, 'eliminar_catalogo', f'Eliminó {catalogo.titulo} «{nombre}»')
         messages.success(request, f'Se eliminó «{nombre}».')
     except ProtectedError:
         alternativa = ' Desactívalo en su lugar.' if catalogo.campo_activo else ''
@@ -100,5 +104,7 @@ def alternar(request, tipo, pk):
         return _volver(catalogo)
     setattr(instancia, catalogo.campo_activo, activo)
     instancia.save(update_fields=[catalogo.campo_activo])
+    registrar(request.user, None, 'activar_catalogo' if activo else 'desactivar_catalogo',
+              f'{"Activó" if activo else "Desactivó"} {catalogo.titulo} «{instancia}»')
     messages.success(request, f'«{instancia}» {"activado" if activo else "desactivado"}.')
     return _volver(catalogo)

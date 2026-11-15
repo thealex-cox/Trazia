@@ -51,6 +51,8 @@ def iniciales(usuario):
 
 @register.filter
 def nombre_usuario(usuario):
+    if usuario is None:
+        return 'Desconocido'
     return usuario.get_full_name() or usuario.get_username()
 
 

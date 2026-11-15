@@ -113,6 +113,7 @@ def eliminar(request, pk):
         return redirect('proyectos:detalle', pk=pk)
     codigo, nombre = proyecto.codigo, proyecto.nombre
     eliminar_proyecto(proyecto)
+    registrar(request.user, None, 'eliminar_proyecto', f'Eliminó el proyecto {codigo} · {nombre}')
     request.session.pop('proyecto_actual', None)
     messages.success(request, f'Se eliminó el proyecto {codigo} · {nombre} con todos sus datos.')
     return redirect('proyectos:lista')

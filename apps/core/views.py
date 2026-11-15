@@ -1,7 +1,11 @@
+import csv
+
 from django.contrib.auth.decorators import login_not_required
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.cuentas.roles import ACCESOS, ROLES, acceso, rol_de
@@ -9,6 +13,7 @@ from apps.proyectos.permisos import proyectos_visibles
 from apps.proyectos.servicios import con_resumen
 from apps.requisitos.models import Requisito
 
+from . import auditoria as bitacora
 from . import avisos, metricas
 from .busqueda import buscar_en, patron
 from .models import RegistroActividad
@@ -86,3 +91,39 @@ def buscar(request):
         'q': q, 'busqueda': q, 'proyectos': proyectos, 'requisitos': requisitos,
         'total_requisitos': total_requisitos, 'limite': LIMITE_BUSQUEDA,
     })
+
+
+@acceso('auditoria')
+def auditoria(request):
+    """Bitácora completa de la plataforma, con filtros. Solo lectura."""
+    registros, filtros = bitacora.filtrar(request.GET)
+    pagina = Paginator(registros, bitacora.POR_PAGINA).get_page(request.GET.get('pagina'))
+    for r in pagina:
+        r.cat_clave, r.cat_nombre, r.cat_color = bitacora.categoria(r.accion)
+    consulta = request.GET.copy()
+    consulta.pop('pagina', None)
+    return render(request, 'core/auditoria.html', {
+        'pagina': pagina, 'filtros': filtros, 'consulta': consulta.urlencode(),
+        'hay_filtros': any(filtros.values()), **bitacora.opciones_de_filtro(),
+    })
+
+
+@acceso('auditoria')
+def auditoria_csv(request):
+    """Los mismos registros filtrados, para abrir en Excel o adjuntar a un informe."""
+    registros, _ = bitacora.filtrar(request.GET)
+    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
+    respuesta['Content-Disposition'] = 'attachment; filename="auditoria_trazia.csv"'
+    respuesta.write('﻿')  # BOM: Excel reconoce las tildes
+    escritor = csv.writer(respuesta)
+    escritor.writerow(['Fecha', 'Usuario', 'Nombre', 'Categoría', 'Acción', 'Proyecto', 'Requisito',
+                       'Descripción', 'IP'])
+    for r in registros.iterator():
+        u = r.usuario
+        escritor.writerow([
+            timezone.localtime(r.creado_en).strftime('%d/%m/%Y %H:%M:%S'),
+            u.username if u else '', (u.get_full_name() if u else '') or '',
+            bitacora.categoria(r.accion)[1], r.accion, r.proyecto_codigo,
+            r.requisito.codigo if r.requisito else '', r.descripcion, r.ip or '',
+        ])
+    return respuesta

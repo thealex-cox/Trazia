@@ -29,10 +29,11 @@
     <a href="{% url 'revision:bandeja' %}" class="{% if ruta == 'revision' %}active{% endif %}"><i class="bi bi-clipboard-check"></i> Bandeja de revisión {% if pendientes_revision %}<span class="badge badge-soft-warning ms-auto">{{ pendientes_revision }}</span>{% endif %}</a>
     {% endif %}
 
-    {% if puede.usuarios or puede.catalogos %}
+    {% if puede.usuarios or puede.catalogos or puede.auditoria %}
     <span class="nav-section">Administración</span>
     {% if puede.usuarios %}<a href="{% url 'cuentas:usuarios' %}" class="{% if ruta == 'cuentas' and vista != 'perfil' %}active{% endif %}"><i class="bi bi-people"></i> Usuarios y roles</a>{% endif %}
     {% if puede.catalogos %}<a href="{% url 'catalogos:index' %}" class="{% if ruta == 'catalogos' %}active{% endif %}"><i class="bi bi-journal-bookmark"></i> Catálogos</a>{% endif %}
+    {% if puede.auditoria %}<a href="{% url 'core:auditoria' %}" class="{% if vista == 'auditoria' %}active{% endif %}"><i class="bi bi-shield-check"></i> Auditoría</a>{% endif %}
     {% endif %}
   </nav>
 

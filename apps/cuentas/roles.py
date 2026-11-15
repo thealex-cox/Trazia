@@ -39,6 +39,7 @@ ACCESOS = {
     'revisar': ('Aprobar u observar requisitos', [REVISOR]),
     'usuarios': ('Usuarios y roles', [ADMINISTRADOR]),
     'catalogos': ('Catálogos y configuración del asistente', [ADMINISTRADOR]),
+    'auditoria': ('Auditoría: quién hizo cada cosa', [ADMINISTRADOR]),
     'asistente': ('Asistente virtual (consulta tus proyectos)', TODOS),
 }
 

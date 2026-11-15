@@ -69,7 +69,8 @@ def _duracion(ms):
 def eliminar_proyecto(proyecto):
     """
     Borra el proyecto con todo lo que cuelga de él (textos, ejecuciones,
-    requisitos, versiones del SRS e historial) y sus archivos en media/.
+    requisitos y versiones del SRS) y sus archivos en media/. La bitácora de
+    auditoría se conserva: sus registros quedan con el código del proyecto.
     Los requisitos van primero porque protegen a los actores y módulos.
     """
     from django.db import transaction

@@ -3,9 +3,20 @@ from django.db import models
 
 
 class RegistroActividad(models.Model):
-    """Historial de cambios: qué hizo cada usuario en un proyecto o requisito."""
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='actividades')
-    proyecto = models.ForeignKey('proyectos.Proyecto', on_delete=models.CASCADE, related_name='actividades')
+    """
+    Bitácora de auditoría: quién hizo qué, cuándo y desde dónde.
+
+    Cubre lo que pasa dentro de un proyecto (requisitos, revisión, SRS) y fuera de él
+    (sesiones, cuentas, catálogos: proyecto vacío). Es de solo escritura: nada en la
+    plataforma la edita ni la borra. Si se elimina un proyecto, sus registros se
+    conservan con el código en `proyecto_codigo`.
+    """
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                related_name='actividades')  # vacío: intento de ingreso fallido
+    proyecto = models.ForeignKey('proyectos.Proyecto', on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='actividades')
+    proyecto_codigo = models.CharField(max_length=30, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
     requisito = models.ForeignKey(
         'requisitos.Requisito', on_delete=models.SET_NULL, null=True, blank=True, related_name='actividades')
     accion = models.CharField(max_length=60)
@@ -17,6 +28,7 @@ class RegistroActividad(models.Model):
         verbose_name = 'registro de actividad'
         verbose_name_plural = 'registros de actividad'
         ordering = ['-creado_en']
+        indexes = [models.Index(fields=['accion']), models.Index(fields=['creado_en'])]
 
     def __str__(self):
         return f'{self.usuario}: {self.descripcion}'
