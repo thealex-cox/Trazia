@@ -4,6 +4,10 @@ Roles de la plataforma (RBAC) y matriz de acceso por módulo.
 Los roles se implementan como grupos de Django. Esta matriz es la única
 fuente de verdad: la usan el decorador de vistas, el menú lateral y la
 pantalla de usuarios.
+
+Separación de funciones: quien administra la plataforma no participa en el
+contenido. El Administrador gestiona cuentas, catálogos y equipos y ve todo
+en solo lectura; el Analista redacta y el Revisor aprueba.
 """
 
 from functools import wraps
@@ -23,15 +27,16 @@ ACCESOS = {
     'proyectos': ('Proyectos', TODOS),
     'gestion_proyectos': ('Crear proyectos y asignar equipo', [ADMINISTRADOR, ANALISTA]),
     'ayuda': ('Ayuda: roles y flujo', TODOS),
-    'ingesta': ('Cargar texto', [ADMINISTRADOR, ANALISTA]),
-    'pipeline': ('Procesamiento', [ADMINISTRADOR, ANALISTA]),
+    'ingesta': ('Cargar texto', [ANALISTA]),
+    'pipeline': ('Procesamiento', [ANALISTA]),
     'requisitos': ('Requisitos', TODOS),
-    'editar_requisitos': ('Validar y editar requisitos (EARS)', [ADMINISTRADOR, ANALISTA]),
+    'editar_requisitos': ('Validar y editar requisitos (EARS)', [ANALISTA]),
     'trazabilidad': ('Matriz de trazabilidad', TODOS),
     'srs': ('Documento SRS', TODOS),
-    'generar_srs': ('Generar versiones del SRS y editar el glosario', [ADMINISTRADOR, ANALISTA]),
-    'aprobar_srs': ('Aprobar la versión final del SRS', [ADMINISTRADOR, REVISOR]),
-    'revision': ('Bandeja de revisión', [ADMINISTRADOR, REVISOR]),
+    'generar_srs': ('Generar versiones del SRS y editar el glosario', [ANALISTA]),
+    'aprobar_srs': ('Aprobar la versión final del SRS', [REVISOR]),
+    'revision': ('Ver la bandeja de revisión', [ADMINISTRADOR, REVISOR]),
+    'revisar': ('Aprobar u observar requisitos', [REVISOR]),
     'usuarios': ('Usuarios y roles', [ADMINISTRADOR]),
     'catalogos': ('Catálogos y configuración del asistente', [ADMINISTRADOR]),
     'asistente': ('Asistente virtual (consulta tus proyectos)', TODOS),

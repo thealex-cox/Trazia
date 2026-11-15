@@ -116,7 +116,7 @@ def detalle(request, pk, codigo):
         'tiene_marcadores': ears.tiene_marcadores(requisito.enunciado_final),
         # Parte 7: flujo de revisión
         'problemas_envio': flujo.problemas_para_enviar(requisito) if editable else [],
-        'puede_revisar': tiene_acceso(request.user, 'revision') and requisito.estado == EstadoFlujo.EN_REVISION,
+        'puede_revisar': tiene_acceso(request.user, 'revisar') and requisito.estado == EstadoFlujo.EN_REVISION,
         'dictamenes': requisito.dictamenes.select_related('revisor'),
         'categorias': CategoriaObservacion.choices,
     })

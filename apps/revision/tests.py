@@ -125,9 +125,29 @@ class FlujoRevisionTests(BaseRequisitos):
         respuesta = self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, 'RF-001']))
         self.assertEqual(respuesta.status_code, 404)
 
-    def test_administrador_puede_revisar(self):
+    def test_administrador_ve_la_bandeja_en_solo_lectura(self):
+        """Separación de funciones: el administrador supervisa, pero no aprueba ni observa."""
         self.preparar()
         self.enviar_todos()
         self.client.force_login(crear_usuario('jefe', ADMINISTRADOR))
-        self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, 'RF-001']))
-        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.APROBADO)
+
+        bandeja = self.client.get(reverse('revision:bandeja'))
+        self.assertEqual(bandeja.status_code, 200)
+        self.assertContains(bandeja, 'RF-001')
+        self.assertNotContains(bandeja, reverse('revision:aprobar', args=[self.proyecto.pk, 'RF-001']))
+
+        aprobar = self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, 'RF-001']))
+        observar = self.client.post(reverse('revision:observar', args=[self.proyecto.pk, 'RF-001']),
+                                    {'categoria': 'redaccion', 'texto': 'Debe precisar el tiempo.'})
+        self.assertEqual(aprobar.status_code, 403)
+        self.assertEqual(observar.status_code, 403)
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.EN_REVISION)
+
+    def test_administrador_no_edita_ni_genera_srs(self):
+        self.preparar()
+        self.client.force_login(crear_usuario('jefe', ADMINISTRADOR))
+        for url in (reverse('proyectos:ingesta', args=[self.proyecto.pk]),
+                    reverse('proyectos:pipeline', args=[self.proyecto.pk])):
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        self.assertEqual(self.client.post(reverse('revision:enviar_listos', args=[self.proyecto.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('documentos:srs', args=[self.proyecto.pk])).status_code, 200)

@@ -45,7 +45,8 @@ RESPUESTAS = [
      'Given-When-Then, módulo y prioridad. El revisor puede **aprobarlo** u **observarlo**; si lo observa, corriges, '
      'marcas la observación como resuelta y lo reenvías. Estados: Borrador → En revisión → Observado / Aprobado.'),
     (['rol', 'admin', 'analista', 'revisor', 'permiso', 'quién', 'quien'],
-     'Hay 3 roles:\n- **Administrador:** gestiona cuentas y catálogos; ve todos los proyectos.\n'
+     'Hay 3 roles:\n- **Administrador:** gestiona cuentas, catálogos y equipos; ve todos los proyectos '
+     'en solo lectura (no edita ni aprueba requisitos).\n'
      '- **Analista:** crea proyectos, sube textos, ejecuta el pipeline, valida los requisitos y genera el SRS.\n'
      '- **Revisor:** aprueba u observa los requisitos y aprueba el SRS final.\n'
      'Más detalle en [Ayuda: roles](/ayuda/).'),

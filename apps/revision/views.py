@@ -57,7 +57,7 @@ def bandeja(request):
     })
 
 
-@acceso('revision')
+@acceso('revisar')
 @require_POST
 def aprobar(request, pk, codigo):
     requisito = _requisito(request, pk, codigo)
@@ -69,7 +69,7 @@ def aprobar(request, pk, codigo):
     return _volver(request, 'revision:bandeja')
 
 
-@acceso('revision')
+@acceso('revisar')
 @require_POST
 def observar(request, pk, codigo):
     requisito = _requisito(request, pk, codigo)

@@ -6,7 +6,7 @@
   <div>
     {% include 'partials/migas.html' with actual='Bandeja de revisión' %}
     <h1>Bandeja de revisión</h1>
-    <p>Requisitos enviados por los analistas que esperan tu observación o aprobación.</p>
+    <p>{% if puede.revisar %}Requisitos enviados por los analistas que esperan tu observación o aprobación.{% else %}Requisitos que esperan la decisión del revisor. Como administrador los ves en solo lectura.{% endif %}</p>
   </div>
 </div>
 
@@ -51,6 +51,7 @@
             {% for o in r.observaciones.all %}<div class="mt-1"><strong>{{ o.autor|nombre_usuario }}</strong> · {{ o.get_categoria_display }}: {{ o.texto }} <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %}">{{ o.get_estado_display }}</span></div>{% endfor %}
           </details>
           {% endif %}
+          {% if puede.revisar %}
           <div class="d-flex gap-2 flex-wrap">
             <form method="post" action="{% url 'revision:aprobar' r.proyecto_id r.codigo %}" class="m-0">{% csrf_token %}
               <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
@@ -67,6 +68,7 @@
             <div class="form-check small mt-2"><input class="form-check-input" type="checkbox" name="solicitar_cambio" id="cambio{{ r.pk }}"><label class="form-check-label" for="cambio{{ r.pk }}">Es un cambio de alcance (no solo de redacción)</label></div>
             <button class="btn btn-sm btn-warning mt-2">Enviar observación</button>
           </form>
+          {% endif %}
         </div>
         {% empty %}
         <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay requisitos esperando revisión.</div>
