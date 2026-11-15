@@ -101,6 +101,19 @@ class ClaudeTests(SimpleTestCase):
         contenido = cliente.peticiones[0]['messages'][0]['content']
         self.assertIn('«los pacientes puedan sacar su cita»', contenido)
         self.assertIn('Patrón obligatorio: Dirigido por evento', contenido)
+        self.assertNotIn('Defectos detectados', contenido)  # sin defectos, no se agrega la línea
+
+    def test_envia_los_defectos_de_las_reglas_para_que_los_corrija(self):
+        cliente = self.usar(respuesta({'propuestas': [
+            {'indice': 0, 'patron': 'Ubicuo', 'texto': 'El sistema deberá mostrar la agenda en [N] segundos.'}]}))
+        datos = DatosRequisito('no_funcional', 'Comportamiento temporal', '', 'mostrar', 'agenda', '',
+                               texto_origen='que la agenda cargue rápido',
+                               defectos=(('Ambigüedad', 'rápido', 'Solicitar métrica cuantificable'),))
+        claude.proponer_lote([(datos, None)], 'claude-opus-5-5', PATRONES)
+        peticion = cliente.peticiones[0]
+        self.assertIn('Defectos detectados: «rápido» (Ambigüedad: Solicitar métrica cuantificable)',
+                      peticion['messages'][0]['content'])
+        self.assertNotIn('Defectos detectados:', peticion['system'])  # van en el mensaje: el sistema se sigue cacheando
 
     # --- Errores ---
 

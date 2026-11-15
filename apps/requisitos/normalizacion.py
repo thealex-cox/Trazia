@@ -32,7 +32,10 @@ def _datos(requisito):
         actor=requisito.actor.nombre if requisito.actor else '',
         accion=requisito.accion, objeto=requisito.objeto, condicion=requisito.condicion,
         sistema_es_sujeto=bool(re.search(r'\bel sistema\b', origen, re.IGNORECASE)),
-        texto_origen=origen)
+        texto_origen=origen,
+        defectos=tuple(
+            (d.tipo_defecto.nombre, d.termino, d.regla_lexica.accion_sugerida if d.regla_lexica else d.detalle)
+            for d in requisito.defectos.filter(resuelto=False).select_related('tipo_defecto', 'regla_lexica')))
 
 
 def generar_sugerencias(requisitos, modelo_lenguaje, patron=None):

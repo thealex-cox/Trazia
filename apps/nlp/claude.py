@@ -187,7 +187,12 @@ Reglas:
    para que el analista lo complete, por ejemplo "[N] segundos", "[P] %", "[mecanismo de autenticación]".
 5. Conserva al actor indicado: "el sistema deberá permitir al <actor> <acción>..." cuando el actor es una persona.
 6. Usa como guía los datos ya extraídos (actor, acción, objeto, condición), pero corrígelos si el texto
-   original dice otra cosa."""
+   original dice otra cosa.
+7. Si se indican "Defectos detectados" (los encontraron las reglas léxicas del catálogo, según ISO/IEC/IEEE
+   29148), resuélvelos todos aplicando su acción sugerida: el término señalado NO debe aparecer en el
+   enunciado (reemplázalo por un criterio verificable o por un [marcador], según la regla 4). En
+   "Multiplicidad" no puedes dividir el requisito: conserva todas las acciones y el analista decidirá si lo
+   divide."""
 
 
 def proponer_lote(items, modelo=MODELO_POR_DEFECTO, patrones=None, clave=''):
@@ -219,6 +224,8 @@ def proponer_lote(items, modelo=MODELO_POR_DEFECTO, patrones=None, clave=''):
             f'[{i}] Texto original: «{d.texto_origen or "(no disponible)"}»\n'
             f'    Tipo: {d.tipo} · ISO 25010: {d.subcaracteristica or "—"} · Actor: {d.actor or "—"} · '
             f'Acción: {d.accion or "—"} · Objeto: {d.objeto or "—"} · Condición: {d.condicion or "—"}'
+            + (f'\n    Defectos detectados: ' + '; '.join(
+                f'«{termino}» ({tipo}: {accion})' for tipo, termino, accion in d.defectos) if d.defectos else '')
             + (f'\n    Patrón obligatorio: {patron}' if patron else ''))
     contenido = 'Escribe la sugerencia EARS de cada requisito (usa el mismo índice):\n\n' + '\n\n'.join(bloques)
     datos = _pedir_json(modelo, sistema, contenido, esquema, esfuerzo='medium', clave=clave)
