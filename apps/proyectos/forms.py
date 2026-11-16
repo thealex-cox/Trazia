@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.utils import timezone
 
 from apps.catalogos.models import TipoFuente
 from apps.cuentas.roles import ANALISTA, REVISOR
@@ -144,9 +145,17 @@ class IngestaForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields['tipo_fuente'].queryset = TipoFuente.objects.filter(activo=True)
         self.fields['tipo_fuente'].widget.attrs['class'] = 'form-select'
-        self.fields['fecha_fuente'].widget.attrs['class'] = 'form-control'
+        # El calendario no permite elegir fechas posteriores a hoy.
+        self.fields['fecha_fuente'].widget.attrs.update({
+            'class': 'form-control', 'max': timezone.localdate().isoformat()})
         self.fields['contenido'].widget.attrs['class'] = 'form-control'
         self.fields['archivos'].widget.attrs.update({'accept': ','.join(EXTENSIONES_PERMITIDAS), 'class': 'd-none'})
+
+    def clean_fecha_fuente(self):
+        fecha = self.cleaned_data.get('fecha_fuente')
+        if fecha and fecha > timezone.localdate():
+            raise forms.ValidationError('La fecha de la fuente no puede ser posterior a hoy.')
+        return fecha
 
     def _validar_texto(self, contenido, nombre='El texto'):
         """Devuelve (texto limpio, idioma) o lanza ValidationError."""
