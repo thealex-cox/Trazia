@@ -1,0 +1,7 @@
+{# Fechas del proyecto `p` en una línea. Uso: {% include 'proyectos/_fechas.html' with p=proyecto %} #}
+{{ p.fecha_inicio|date:"d/m/Y" }} → {% if p.fecha_cierre %}{{ p.fecha_cierre|date:"d/m/Y" }} <span class="text-muted">(cerrado)</span>{% elif p.fecha_fin_estimada %}{{ p.fecha_fin_estimada|date:"d/m/Y" }} <span class="text-muted">(estimada)</span>{% else %}<span class="text-muted">sin fecha de fin</span>{% endif %}
+{% with dias=p.dias_restantes %}{% if dias is not None and p.situacion != 'planificado' %}
+  {% if p.dias_atraso %}<span class="text-danger fw-medium">· {{ p.dias_atraso }} día{{ p.dias_atraso|pluralize }} de atraso</span>
+  {% elif dias == 0 %}<span class="text-warning fw-medium">· vence hoy</span>
+  {% else %}<span class="text-muted">· faltan {{ dias }} día{{ dias|pluralize }}</span>{% endif %}
+{% endif %}{% endwith %}

@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     {% include 'proyectos/_cabecera.html' %}
-    <h1>{{ proyecto.nombre }} <span class="badge badge-soft-{{ proyecto.estado|color_estado }} fs-6 align-middle">{{ proyecto.get_estado_display }}</span></h1>
+    <h1>{{ proyecto.nombre }} <span class="badge badge-soft-{{ proyecto.situacion|color_estado }} fs-6 align-middle" title="Situación según las fechas">{{ proyecto.get_situacion_display }}</span> <span class="badge badge-soft-{{ proyecto.estado|color_estado }} fs-6 align-middle" title="Estado de los requisitos">{{ proyecto.get_estado_display }}</span></h1>
     <p>{{ proyecto.codigo }} · {{ proyecto.cliente }}{% if proyecto.descripcion %} · {{ proyecto.descripcion }}{% endif %}</p>
   </div>
   <div class="d-flex gap-2 flex-wrap">
@@ -68,6 +68,17 @@
 
   <div class="col-lg-4">
     <div class="card mb-3">
+      <div class="card-header">Fechas <span class="badge badge-soft-{{ proyecto.situacion|color_estado }}">{{ proyecto.get_situacion_display }}</span></div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Inicio</span><strong>{{ proyecto.fecha_inicio|date:"d/m/Y" }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Fin estimada</span><strong>{{ proyecto.fecha_fin_estimada|date:"d/m/Y"|default:"—" }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Cierre real</span><strong>{{ proyecto.fecha_cierre|date:"d/m/Y"|default:"—" }}</strong></li>
+        {% if proyecto.dias_atraso %}<li class="list-group-item text-danger"><i class="bi bi-exclamation-triangle me-1"></i> {{ proyecto.dias_atraso }} día{{ proyecto.dias_atraso|pluralize }} de atraso</li>
+        {% elif proyecto.dias_restantes is not None and proyecto.situacion == 'en_curso' %}<li class="list-group-item text-muted">{% if proyecto.dias_restantes %}Faltan {{ proyecto.dias_restantes }} día{{ proyecto.dias_restantes|pluralize }}{% else %}Vence hoy{% endif %}</li>{% endif %}
+        {% if not proyecto.fecha_cierre %}<li class="list-group-item text-muted">El cierre real se registra al aprobarse el SRS definitivo.</li>{% endif %}
+      </ul>
+    </div>
+    <div class="card mb-3">
       <div class="card-header">Equipo {% if puede_gestionar and form_miembro.fields.usuario.queryset.exists %}<button class="btn btn-sm btn-link p-0" data-bs-toggle="modal" data-bs-target="#modalMiembro"><i class="bi bi-person-plus"></i> Agregar</button>{% endif %}</div>
       <ul class="list-group list-group-flush">
         {% for m in equipo %}
@@ -129,6 +140,10 @@
         {% include 'partials/campo.html' with campo=form_editar.nombre %}
         {% include 'partials/campo.html' with campo=form_editar.cliente_nombre %}
         {% include 'partials/campo.html' with campo=form_editar.descripcion %}
+        <div class="row g-2">
+          <div class="col">{% include 'partials/campo.html' with campo=form_editar.fecha_inicio %}</div>
+          <div class="col">{% include 'partials/campo.html' with campo=form_editar.fecha_fin_estimada %}</div>
+        </div>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>
     </form>

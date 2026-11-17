@@ -71,6 +71,10 @@ def generar(proyecto, usuario, plantilla, secciones, numero):
         exportacion.save()
 
     _cerrar_fase6(proyecto, version)
+    if proyecto.fecha_cierre:
+        # Una versión nueva significa que se sigue trabajando: el proyecto se reabre
+        proyecto.fecha_cierre = None
+        proyecto.save(update_fields=['fecha_cierre'])
     tipo = 'borrador' if version.es_borrador else 'definitiva'
     registrar(usuario, proyecto, 'generar_srs', f'Generó la versión {numero} del SRS ({tipo})')
     return version
@@ -107,4 +111,9 @@ def aprobar(version, usuario):
     version.aprobado_por = usuario
     version.aprobado_en = timezone.now()
     version.save(update_fields=['aprobado_por', 'aprobado_en'])
+    # Solo la versión más reciente cierra el proyecto (aprobar una anterior no lo da por terminado)
+    proyecto = version.proyecto
+    if not proyecto.versiones_srs.filter(generado_en__gt=version.generado_en).exists():
+        proyecto.fecha_cierre = timezone.localdate(version.aprobado_en)
+        proyecto.save(update_fields=['fecha_cierre'])
     registrar(usuario, version.proyecto, 'aprobar_srs', f'Aprobó la versión {version.numero_version} del SRS')

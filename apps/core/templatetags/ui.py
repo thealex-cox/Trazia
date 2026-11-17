@@ -15,6 +15,8 @@ ESTADOS = {
     'observado': 'warning', 'Observado': 'warning',
     'aprobado': 'success', 'Aprobado': 'success',
     'completada': 'success', 'en_curso': 'primary', 'pendiente': 'secondary', 'fallida': 'danger',
+    # Situación del proyecto en el tiempo ('en_curso' ya está arriba)
+    'planificado': 'info', 'atrasado': 'danger', 'finalizado': 'success',
 }
 PRIORIDADES = {'Must': 'danger', 'Should': 'warning', 'Could': 'info', "Won't": 'secondary',
                'must': 'danger', 'should': 'warning', 'could': 'info', 'wont': 'secondary'}

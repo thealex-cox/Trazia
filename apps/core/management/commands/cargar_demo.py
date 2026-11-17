@@ -10,12 +10,14 @@ Uso:
 """
 
 import re
+from datetime import timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from apps.catalogos.models import ModeloLenguaje, PatronEars, PlantillaSrs, TipoFuente
 from apps.core.actividad import registrar
@@ -148,10 +150,12 @@ class Command(BaseCommand):
     def _crear(self):
         usuarios = get_user_model().objects
         analista, revisor = usuarios.get(username='analista'), usuarios.get(username='revisor')
+        hoy = timezone.localdate()
 
         # 1. Proyecto y equipo
         proyecto = Proyecto.objects.create(
             codigo=ProyectoForm.siguiente_codigo(), nombre=NOMBRE, descripcion=DESCRIPCION,
+            fecha_inicio=hoy - timedelta(days=30), fecha_fin_estimada=hoy + timedelta(days=30),
             cliente=Cliente.objects.get_or_create(nombre=CLIENTE)[0], creado_por=analista)
         ProyectoMiembro.objects.create(proyecto=proyecto, usuario=analista, rol_en_proyecto=RolMiembro.ANALISTA)
         ProyectoMiembro.objects.create(proyecto=proyecto, usuario=revisor, rol_en_proyecto=RolMiembro.REVISOR)

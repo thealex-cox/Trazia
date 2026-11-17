@@ -131,6 +131,9 @@ def listar_proyectos(usuario):
     proyectos = con_resumen(proyectos_visibles(usuario).order_by('codigo'))
     return {'proyectos': [{
         'codigo': p.codigo, 'nombre': p.nombre, 'cliente': p.cliente.nombre, 'estado': p.get_estado_display(),
+        'situacion': p.get_situacion_display(), 'fecha_inicio': f'{p.fecha_inicio:%d/%m/%Y}',
+        'fecha_fin_estimada': f'{p.fecha_fin_estimada:%d/%m/%Y}' if p.fecha_fin_estimada else None,
+        'fecha_cierre': f'{p.fecha_cierre:%d/%m/%Y}' if p.fecha_cierre else None,
         'requisitos': p.total_requisitos, 'aprobados': p.aprobados, 'fases_completadas': f'{p.fase} de 6',
         'analistas': [u.get_full_name() or u.username for u in p.analistas],
         'revisores': [u.get_full_name() or u.username for u in p.revisores],

@@ -4,15 +4,19 @@ Pruebas de la Parte 2: proyectos, visibilidad por rol y gestión del equipo.
 Ejecutar:  python manage.py test apps.proyectos
 """
 
+from datetime import date, timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import RegistroActividad
 from apps.cuentas.roles import ADMINISTRADOR, ANALISTA, REVISOR
 
-from .models import Cliente, Proyecto, ProyectoMiembro, RolMiembro
+from .models import Cliente, Proyecto, ProyectoMiembro, RolMiembro, SituacionProyecto, filtro_situacion
 
 
 def crear_usuario(username, rol, nombre=''):
@@ -37,7 +41,7 @@ class ProyectosTests(TestCase):
         self.client.force_login(usuario or self.analista)
         datos = {'nombre': 'Sistema de citas', 'cliente_nombre': 'Clínica San Rafael',
                  'descripcion': 'Agendamiento', 'analista': self.analista.pk,
-                 'revisor': self.revisor.pk, **datos}
+                 'revisor': self.revisor.pk, 'fecha_inicio': timezone.localdate().isoformat(), **datos}
         return self.client.post(reverse('proyectos:crear'), datos)
 
     # --- Crear ---
@@ -125,7 +129,8 @@ class ProyectosTests(TestCase):
         self.crear_proyecto()
         proyecto = Proyecto.objects.get()
         self.client.post(reverse('proyectos:editar', args=[proyecto.pk]),
-                         {'nombre': 'Citas v2', 'cliente_nombre': 'Nuevo cliente', 'descripcion': ''})
+                         {'nombre': 'Citas v2', 'cliente_nombre': 'Nuevo cliente', 'descripcion': '',
+                          'fecha_inicio': proyecto.fecha_inicio.isoformat()})
         proyecto.refresh_from_db()
         self.assertEqual((proyecto.nombre, proyecto.cliente.nombre), ('Citas v2', 'Nuevo cliente'))
 
@@ -152,3 +157,95 @@ class ProyectosTests(TestCase):
         respuesta = self.client.post(reverse('proyectos:agregar_miembro', args=[proyecto.pk]),
                                      {'usuario': self.analista2.pk})
         self.assertEqual(respuesta.status_code, 403)
+
+
+class FechasProyectoTests(TestCase):
+    """Fecha de inicio, fin estimada, cierre y la situación que se calcula con ellas."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
+        cls.revisor = crear_usuario('revisor', REVISOR, 'María')
+        cls.cliente = Cliente.objects.create(nombre='Clínica')
+
+    def setUp(self):
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+        self.client.force_login(self.analista)
+        self.hoy = timezone.localdate()
+
+    def proyecto(self, codigo, inicio=0, fin=None, cierre=None):
+        """Fechas como días desde hoy (negativo = pasado)."""
+        dia = lambda n: None if n is None else self.hoy + timedelta(days=n)
+        proyecto = Proyecto.objects.create(
+            codigo=codigo, nombre=codigo, cliente=self.cliente, creado_por=self.analista,
+            fecha_inicio=dia(inicio), fecha_fin_estimada=dia(fin), fecha_cierre=dia(cierre))
+        ProyectoMiembro.objects.create(proyecto=proyecto, usuario=self.analista, rol_en_proyecto=RolMiembro.ANALISTA)
+        return proyecto
+
+    def crear(self, **datos):
+        datos = {'nombre': 'Citas', 'cliente_nombre': 'Clínica', 'analista': self.analista.pk,
+                 'fecha_inicio': self.hoy.isoformat(), **datos}
+        return self.client.post(reverse('proyectos:crear'), datos)
+
+    def test_crear_con_fechas(self):
+        self.crear(fecha_inicio='2026-12-01', fecha_fin_estimada='2027-03-31')
+        proyecto = Proyecto.objects.get()
+        self.assertEqual(proyecto.fecha_inicio, date(2026, 12, 1))
+        self.assertEqual(proyecto.fecha_fin_estimada, date(2027, 3, 31))
+        self.assertIsNone(proyecto.fecha_cierre)
+
+    def test_fecha_fin_es_opcional_y_inicio_obligatorio(self):
+        self.crear(fecha_fin_estimada='')
+        self.assertIsNone(Proyecto.objects.get().fecha_fin_estimada)
+        respuesta = self.crear(nombre='Otro', fecha_inicio='')
+        self.assertIn('fecha_inicio', respuesta.context['form'].errors)
+        self.assertEqual(Proyecto.objects.count(), 1)
+
+    def test_fin_anterior_al_inicio_se_rechaza(self):
+        respuesta = self.crear(fecha_inicio='2026-12-01', fecha_fin_estimada='2026-11-30')
+        self.assertIn('fecha_fin_estimada', respuesta.context['form'].errors)
+        self.assertFalse(Proyecto.objects.exists())
+
+    def test_la_base_de_datos_tambien_rechaza_fechas_invertidas(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.proyecto('PRY-001', inicio=5, fin=1)
+
+    def test_editar_fechas(self):
+        proyecto = self.proyecto('PRY-001')
+        self.client.post(reverse('proyectos:editar', args=[proyecto.pk]), {
+            'nombre': 'PRY-001', 'cliente_nombre': 'Clínica',
+            'fecha_inicio': '2026-10-01', 'fecha_fin_estimada': '2026-12-15'})
+        proyecto.refresh_from_db()
+        self.assertEqual((proyecto.fecha_inicio, proyecto.fecha_fin_estimada), (date(2026, 10, 1), date(2026, 12, 15)))
+
+    def test_situacion_segun_las_fechas(self):
+        casos = {
+            self.proyecto('PRY-001', inicio=10): SituacionProyecto.PLANIFICADO,
+            self.proyecto('PRY-002', inicio=-10): SituacionProyecto.EN_CURSO,
+            self.proyecto('PRY-003', inicio=-10, fin=0): SituacionProyecto.EN_CURSO,     # vence hoy
+            self.proyecto('PRY-004', inicio=-10, fin=-1): SituacionProyecto.ATRASADO,
+            self.proyecto('PRY-005', inicio=-10, fin=-1, cierre=-2): SituacionProyecto.FINALIZADO,
+        }
+        for proyecto, esperada in casos.items():
+            with self.subTest(proyecto=proyecto.codigo):
+                self.assertEqual(proyecto.situacion, esperada)
+                # El filtro de la BD da el mismo resultado que la propiedad
+                self.assertTrue(Proyecto.objects.filter(filtro_situacion(esperada), pk=proyecto.pk).exists())
+                otras = [s for s in SituacionProyecto.values if s != esperada]
+                for otra in otras:
+                    self.assertFalse(Proyecto.objects.filter(filtro_situacion(otra), pk=proyecto.pk).exists())
+
+    def test_dias_de_atraso(self):
+        self.assertEqual(self.proyecto('PRY-001', inicio=-10, fin=-3).dias_atraso, 3)
+        self.assertEqual(self.proyecto('PRY-002', inicio=-10, fin=4).dias_restantes, 4)
+        self.assertIsNone(self.proyecto('PRY-003', inicio=-10, fin=-3, cierre=0).dias_restantes)
+
+    def test_lista_filtra_por_situacion(self):
+        self.proyecto('PRY-001', inicio=10)
+        self.proyecto('PRY-002', inicio=-10, fin=-1)
+        respuesta = self.client.get(reverse('proyectos:lista'), {'situacion': 'atrasado'})
+        self.assertEqual([p.codigo for p in respuesta.context['proyectos']], ['PRY-002'])
+        self.assertContains(respuesta, '1 día de atraso')
+        # Un valor desconocido no filtra
+        respuesta = self.client.get(reverse('proyectos:lista'), {'situacion': 'xyz'})
+        self.assertEqual(len(respuesta.context['proyectos']), 2)

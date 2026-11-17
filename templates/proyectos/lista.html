@@ -21,12 +21,16 @@
       <option value="">Todos los estados</option>
       {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
     </select>
+    <select name="situacion" class="form-select" style="max-width:180px" onchange="this.form.submit()">
+      <option value="">Cualquier situación</option>
+      {% for valor, etiqueta in situaciones %}<option value="{{ valor }}" {% if filtros.situacion == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+    </select>
     <select name="analista" class="form-select" style="max-width:200px" onchange="this.form.submit()">
       <option value="">Todos los analistas</option>
       {% for u in analistas %}<option value="{{ u.pk }}" {% if filtros.analista == u.pk|stringformat:'s' %}selected{% endif %}>{{ u|nombre_usuario }}</option>{% endfor %}
     </select>
     <button class="btn btn-light border">Buscar</button>
-    {% if filtros.q or filtros.estado or filtros.analista %}<a href="{% url 'proyectos:lista' %}" class="btn btn-link">Limpiar</a>{% endif %}
+    {% if filtros.q or filtros.estado or filtros.analista or filtros.situacion %}<a href="{% url 'proyectos:lista' %}" class="btn btn-link">Limpiar</a>{% endif %}
   </div>
 </form>
 
@@ -37,10 +41,14 @@
       <div class="card-body d-flex flex-column">
         <div class="d-flex justify-content-between align-items-start mb-2">
           <span class="req-id">{{ p.codigo }}</span>
-          <span class="badge badge-soft-{{ p.estado|color_estado }}">{{ p.get_estado_display }}</span>
+          <span class="d-flex gap-1">
+            <span class="badge badge-soft-{{ p.situacion|color_estado }}" title="Situación según las fechas">{{ p.get_situacion_display }}</span>
+            <span class="badge badge-soft-{{ p.estado|color_estado }}" title="Estado de los requisitos">{{ p.get_estado_display }}</span>
+          </span>
         </div>
         <h5 class="fw-semibold mb-1"><a href="{% url 'proyectos:detalle' p.pk %}" class="text-body stretched-link">{{ p.nombre }}</a></h5>
-        <p class="text-muted small mb-3">{{ p.cliente }}{% if p.descripcion %} · {{ p.descripcion|truncatechars:110 }}{% endif %}</p>
+        <p class="text-muted small mb-2">{{ p.cliente }}{% if p.descripcion %} · {{ p.descripcion|truncatechars:110 }}{% endif %}</p>
+        <p class="small mb-3"><i class="bi bi-calendar3 text-muted"></i> {% include 'proyectos/_fechas.html' %}</p>
         <div class="d-flex justify-content-between small mb-1"><span>Requisitos aprobados</span><strong>{{ p.aprobados }}/{{ p.total_requisitos }}</strong></div>
         <div class="progress mb-3" style="height:6px"><div class="progress-bar bg-success" style="width: {{ p.aprobados|porcentaje:p.total_requisitos }}%"></div></div>
         <div class="pipeline-mini mb-1">{% for i in "123456" %}<span class="{% if forloop.counter <= p.fase %}done{% elif forloop.counter == p.fase|add:1 and p.fase %}current{% endif %}"></span>{% endfor %}</div>
@@ -59,7 +67,7 @@
   <div class="col-12">
     <div class="card card-body text-center text-muted py-5">
       <i class="bi bi-folder2-open fs-1 mb-2"></i>
-      {% if filtros.q or filtros.estado or filtros.analista %}
+      {% if filtros.q or filtros.estado or filtros.analista or filtros.situacion %}
         Ningún proyecto coincide con los filtros.
       {% elif puede.gestion_proyectos %}
         Aún no hay proyectos. Crea el primero con <strong>Nuevo proyecto</strong>.
@@ -86,6 +94,10 @@
           {% for e in form.cliente_nombre.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
         </div>
         {% include 'partials/campo.html' with campo=form.descripcion %}
+        <div class="row g-2">
+          <div class="col">{% include 'partials/campo.html' with campo=form.fecha_inicio %}</div>
+          <div class="col">{% include 'partials/campo.html' with campo=form.fecha_fin_estimada %}</div>
+        </div>
         <div class="row g-2">
           <div class="col">{% include 'partials/campo.html' with campo=form.analista %}</div>
           <div class="col">{% include 'partials/campo.html' with campo=form.revisor %}</div>

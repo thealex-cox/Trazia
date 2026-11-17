@@ -35,12 +35,23 @@ class ProyectoForm(forms.ModelForm):
 
     class Meta:
         model = Proyecto
-        fields = ['nombre', 'descripcion']
-        labels = {'nombre': 'Nombre del proyecto', 'descripcion': 'Descripción'}
+        fields = ['nombre', 'descripcion', 'fecha_inicio', 'fecha_fin_estimada']
+        labels = {'nombre': 'Nombre del proyecto', 'descripcion': 'Descripción',
+                  'fecha_inicio': 'Fecha de inicio', 'fecha_fin_estimada': 'Fecha fin estimada'}
+        help_texts = {'fecha_fin_estimada': 'Opcional. Si pasa sin cerrarse el proyecto, se marca como atrasado.'}
         widgets = {
             'nombre': forms.TextInput(attrs={'placeholder': 'Ej. Sistema de citas médicas'}),
             'descripcion': forms.Textarea(attrs={'rows': 3}),
+            'fecha_inicio': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'fecha_fin_estimada': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
+
+    def clean(self):
+        datos = super().clean()
+        inicio, fin = datos.get('fecha_inicio'), datos.get('fecha_fin_estimada')
+        if inicio and fin and fin < inicio:
+            self.add_error('fecha_fin_estimada', 'La fecha fin estimada no puede ser anterior a la fecha de inicio.')
+        return datos
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

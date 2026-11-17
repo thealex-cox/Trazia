@@ -11,9 +11,11 @@ import tempfile
 from docx import Document as DocumentoWord
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalogos.models import PlantillaSrs, SeccionSrs
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo
+from apps.proyectos.models import SituacionProyecto
 from apps.requisitos.models import Requisito
 from apps.requisitos.tests import BaseRequisitos
 
@@ -119,6 +121,22 @@ class SrsTests(BaseRequisitos):
         definitiva.refresh_from_db()
         self.assertIsNone(borrador.aprobado_por)
         self.assertEqual(definitiva.aprobado_por, self.revisor)
+
+    def test_aprobar_el_srs_cierra_el_proyecto_y_una_version_nueva_lo_reabre(self):
+        self.aprobar_todo()
+        self.generar('1.0')
+        self.proyecto.refresh_from_db()
+        self.assertIsNone(self.proyecto.fecha_cierre)
+        self.client.force_login(self.revisor)
+        self.client.post(reverse('documentos:aprobar', args=[self.proyecto.pk, VersionSrs.objects.get().pk]))
+        self.proyecto.refresh_from_db()
+        self.assertEqual(self.proyecto.fecha_cierre, timezone.localdate())
+        self.assertEqual(self.proyecto.situacion, SituacionProyecto.FINALIZADO)
+        self.client.force_login(self.analista)
+        self.generar('1.1')
+        self.proyecto.refresh_from_db()
+        self.assertIsNone(self.proyecto.fecha_cierre)
+        self.assertEqual(self.proyecto.situacion, SituacionProyecto.EN_CURSO)
 
     def test_analista_no_aprueba_y_revisor_no_genera(self):
         self.aprobar_todo()

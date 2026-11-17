@@ -5,6 +5,8 @@ glosario) y las transacciones de ingesta de texto y ejecución del pipeline.
 
 from django.conf import settings
 from django.db import models
+from django.db.models import F, Q
+from django.utils import timezone
 
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo, restriccion_opciones
 
@@ -25,12 +27,41 @@ class Cliente(models.Model):
         return self.nombre
 
 
+class SituacionProyecto(models.TextChoices):
+    """
+    Situación en el tiempo. No se guarda: se calcula con las fechas y el día de
+    hoy, así nunca queda desactualizada.
+    """
+    PLANIFICADO = 'planificado', 'Planificado'
+    EN_CURSO = 'en_curso', 'En curso'
+    ATRASADO = 'atrasado', 'Atrasado'
+    FINALIZADO = 'finalizado', 'Finalizado'
+
+
+def filtro_situacion(situacion, hoy=None):
+    """Condición Q equivalente a Proyecto.situacion, para filtrar en la base de datos."""
+    hoy = hoy or timezone.localdate()
+    abierto = Q(fecha_cierre__isnull=True)
+    iniciado = abierto & Q(fecha_inicio__lte=hoy)
+    return {
+        SituacionProyecto.FINALIZADO: Q(fecha_cierre__isnull=False),
+        SituacionProyecto.PLANIFICADO: abierto & Q(fecha_inicio__gt=hoy),
+        SituacionProyecto.ATRASADO: iniciado & Q(fecha_fin_estimada__lt=hoy),
+        SituacionProyecto.EN_CURSO: iniciado & (Q(fecha_fin_estimada__isnull=True)
+                                                | Q(fecha_fin_estimada__gte=hoy)),
+    }[situacion]
+
+
 class Proyecto(models.Model):
     codigo = models.CharField(max_length=12, unique=True)
     nombre = models.CharField(max_length=150)
     descripcion = models.TextField(blank=True)
     cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name='proyectos')
     estado = models.CharField(max_length=12, choices=EstadoFlujo.choices, default=EstadoFlujo.BORRADOR)
+    fecha_inicio = models.DateField(default=timezone.localdate)
+    fecha_fin_estimada = models.DateField(null=True, blank=True)
+    # La pone el sistema al aprobarse el SRS definitivo; se borra si se genera otra versión
+    fecha_cierre = models.DateField(null=True, blank=True)
     miembros = models.ManyToManyField(
         settings.AUTH_USER_MODEL, through='ProyectoMiembro', related_name='proyectos')
     creado_por = models.ForeignKey(
@@ -43,10 +74,39 @@ class Proyecto(models.Model):
         ordering = ['codigo']
         constraints = [
             restriccion_opciones('proyectos_proyecto', 'estado', EstadoFlujo),
+            models.CheckConstraint(
+                condition=Q(fecha_fin_estimada__isnull=True) | Q(fecha_fin_estimada__gte=F('fecha_inicio')),
+                name='proyectos_proyecto_fechas_validas'),
         ]
 
     def __str__(self):
         return f'{self.codigo} – {self.nombre}'
+
+    @property
+    def situacion(self):
+        hoy = timezone.localdate()
+        if self.fecha_cierre:
+            return SituacionProyecto.FINALIZADO
+        if self.fecha_inicio > hoy:
+            return SituacionProyecto.PLANIFICADO
+        if self.fecha_fin_estimada and self.fecha_fin_estimada < hoy:
+            return SituacionProyecto.ATRASADO
+        return SituacionProyecto.EN_CURSO
+
+    def get_situacion_display(self):
+        return self.situacion.label
+
+    @property
+    def dias_restantes(self):
+        """Días hasta la fecha fin estimada (negativo si ya pasó); None si no aplica."""
+        if self.fecha_cierre or not self.fecha_fin_estimada:
+            return None
+        return (self.fecha_fin_estimada - timezone.localdate()).days
+
+    @property
+    def dias_atraso(self):
+        dias = self.dias_restantes
+        return -dias if dias is not None and dias < 0 else 0
 
 
 class RolMiembro(models.TextChoices):

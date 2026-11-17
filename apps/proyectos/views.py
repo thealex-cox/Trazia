@@ -22,7 +22,7 @@ from apps.revision.models import EstadoObservacion, Observacion
 from . import pasos
 from . import pipeline as motor
 from .forms import EjecucionForm, IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
-from .models import ProyectoMiembro, RolMiembro
+from .models import ProyectoMiembro, RolMiembro, SituacionProyecto, filtro_situacion
 from .permisos import obtener_proyecto, proyectos_visibles, puede_gestionar
 from .servicios import avance_pipeline, con_resumen, eliminar_proyecto
 from .texto import estadisticas
@@ -33,7 +33,7 @@ def lista(request):
     proyectos = proyectos_visibles(request.user)
 
     # Filtros de la barra superior (llegan por GET: ?q=...&estado=...&analista=...)
-    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'estado', 'analista')}
+    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'estado', 'analista', 'situacion')}
     if filtros['q']:
         proyectos = proyectos.filter(
             Q(nombre__iregex=patron(filtros['q'])) | Q(cliente__nombre__iregex=patron(filtros['q']))
@@ -44,12 +44,15 @@ def lista(request):
         proyectos = proyectos.filter(
             proyectomiembro__usuario_id=filtros['analista'],
             proyectomiembro__rol_en_proyecto=RolMiembro.ANALISTA)
+    if filtros['situacion'] in SituacionProyecto.values:
+        proyectos = proyectos.filter(filtro_situacion(filtros['situacion']))
 
     form = ProyectoForm(initial={'analista': request.user.pk})
     return render(request, 'proyectos/lista.html', {
         'proyectos': con_resumen(proyectos),
         'filtros': filtros,
         'estados': EstadoFlujo.choices,
+        'situaciones': SituacionProyecto.choices,
         'analistas': usuarios_con_rol(ANALISTA),
         'form': form,
     })
@@ -67,7 +70,8 @@ def crear(request):
     # Con errores se vuelve a mostrar la lista con el modal abierto
     return render(request, 'proyectos/lista.html', {
         'proyectos': con_resumen(proyectos_visibles(request.user)),
-        'filtros': {}, 'estados': EstadoFlujo.choices, 'analistas': usuarios_con_rol(ANALISTA),
+        'filtros': {}, 'estados': EstadoFlujo.choices, 'situaciones': SituacionProyecto.choices,
+        'analistas': usuarios_con_rol(ANALISTA),
         'form': form, 'abrir_modal': True,
     })
 
