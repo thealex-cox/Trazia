@@ -40,7 +40,7 @@
       </div>
     </div>
 
-    {% if puede.generar_srs and total %}
+    {% if es_lider and total %}
     <form method="post" action="{% url 'documentos:generar' proyecto.pk %}" class="card mb-3" data-procesando="Generando el DOCX y el PDF…">{% csrf_token %}
       <div class="card-header">Nueva versión</div>
       <div class="card-body small">
@@ -122,10 +122,10 @@
         {% if glosario %}
         <table class="table table-sm small">
           <tbody>{% for t in glosario %}<tr><th style="width:28%">{{ t.termino }}</th><td>{{ t.definicion }}</td>
-            <td class="text-end">{% if puede.generar_srs %}<form method="post" action="{% url 'documentos:eliminar_termino' proyecto.pk t.pk %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-light border" title="Quitar"><i class="bi bi-x-lg"></i></button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+            <td class="text-end">{% if es_lider %}<form method="post" action="{% url 'documentos:eliminar_termino' proyecto.pk t.pk %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-light border" title="Quitar"><i class="bi bi-x-lg"></i></button></form>{% endif %}</td></tr>{% endfor %}</tbody>
         </table>
         {% else %}<p class="small text-muted">Sin términos definidos.</p>{% endif %}
-        {% if puede.generar_srs %}
+        {% if es_lider %}
         {% if candidatos %}<div class="small mb-2">Sugeridos: {% for c in candidatos %}<button type="button" class="chip border-0 sugerencia">{{ c }}</button> {% endfor %}</div>{% endif %}
         <form method="post" action="{% url 'documentos:agregar_termino' proyecto.pk %}" class="row g-2">{% csrf_token %}
           <div class="col-md-3"><input name="termino" id="termino" class="form-control form-control-sm" placeholder="Término" maxlength="80" required></div>

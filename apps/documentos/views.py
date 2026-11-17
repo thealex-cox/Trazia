@@ -1,6 +1,7 @@
 from collections import Counter
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,10 +12,18 @@ from apps.core.actividad import registrar
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
 from apps.proyectos.models import TerminoGlosario
-from apps.proyectos.permisos import obtener_proyecto
+from apps.proyectos.permisos import es_lider, obtener_proyecto
 
 from . import srs, versiones
 from .models import FormatoExportacion
+
+
+def _proyecto_del_lider(request, pk):
+    """Generar versiones del SRS y editar el glosario es tarea del analista líder del proyecto."""
+    proyecto = obtener_proyecto(request, pk)
+    if not es_lider(request.user, proyecto):
+        raise PermissionDenied('Solo el analista líder del proyecto genera el SRS y edita el glosario.')
+    return proyecto
 
 
 def _plantilla_y_secciones(datos):
@@ -45,6 +54,7 @@ def srs_vista(request, pk):
     documento = srs.armar(proyecto, secciones)
     total = proyecto.requisitos.count()
     aprobados = proyecto.requisitos.filter(estado=EstadoFlujo.APROBADO).count()
+    lider = tiene_acceso(request.user, 'generar_srs') and es_lider(request.user, proyecto)
     return render(request, 'documentos/srs.html', {
         'proyecto': proyecto,
         'documento': documento,
@@ -59,14 +69,15 @@ def srs_vista(request, pk):
         'total': total,
         'aprobados': aprobados,
         'glosario': proyecto.glosario.all(),
-        'candidatos': _candidatos_glosario(proyecto) if tiene_acceso(request.user, 'generar_srs') else [],
+        'candidatos': _candidatos_glosario(proyecto) if lider else [],
+        'es_lider': lider,
     })
 
 
 @acceso('generar_srs')
 @require_POST
 def generar(request, pk):
-    proyecto = obtener_proyecto(request, pk)
+    proyecto = _proyecto_del_lider(request, pk)
     plantilla, secciones = _plantilla_y_secciones(request.POST)
     try:
         version = versiones.generar(proyecto, request.user, plantilla, secciones,
@@ -110,7 +121,7 @@ def aprobar(request, pk, version_pk):
 @acceso('generar_srs')
 @require_POST
 def agregar_termino(request, pk):
-    proyecto = obtener_proyecto(request, pk)
+    proyecto = _proyecto_del_lider(request, pk)
     termino = request.POST.get('termino', '').strip()[:80]
     definicion = request.POST.get('definicion', '').strip()
     if not termino or len(definicion) < 5:
@@ -127,7 +138,7 @@ def agregar_termino(request, pk):
 @acceso('generar_srs')
 @require_POST
 def eliminar_termino(request, pk, termino_pk):
-    proyecto = obtener_proyecto(request, pk)
+    proyecto = _proyecto_del_lider(request, pk)
     termino = get_object_or_404(proyecto.glosario, pk=termino_pk)
     termino.delete()
     registrar(request.user, proyecto, 'glosario', f'Quitó «{termino.termino}» del glosario')

@@ -237,6 +237,7 @@ class CargarDemoTests(TestCase):
         funciones = set(proyecto.proyectomiembro_set.filter(rol_en_proyecto=RolMiembro.REVISOR)
                         .values_list('funcion_revision__nombre', flat=True))
         self.assertEqual(funciones, {'Negocio', 'Técnica', 'Calidad (QA)'})
+        self.assertEqual(proyecto.proyectomiembro_set.get(es_lider=True).usuario.username, 'analista')
         estados = list(proyecto.requisitos.values_list('estado', flat=True))
         self.assertEqual((estados.count('aprobado'), estados.count('observado'), estados.count('en_revision')),
                          (10, 1, 1))

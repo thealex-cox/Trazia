@@ -37,6 +37,7 @@
       <select name="tipo" class="form-select form-select-sm" style="width:150px" onchange="this.form.submit()"><option value="">Todos los tipos</option>{% for v, e in tipos %}<option value="{{ v }}" {% if filtros.tipo == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
       <select name="modulo" class="form-select form-select-sm" style="width:160px" onchange="this.form.submit()"><option value="">Todos los módulos</option>{% for m in modulos %}<option value="{{ m.pk }}" {% if filtros.modulo == m.pk|stringformat:'s' %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
       <select name="prioridad" class="form-select form-select-sm" style="width:140px" onchange="this.form.submit()"><option value="">MoSCoW</option>{% for v, e in prioridades %}<option value="{{ v }}" {% if filtros.prioridad == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      {% if mis_modulos %}<div class="form-check form-switch small ms-1"><input class="form-check-input" type="checkbox" role="switch" name="mios" value="1" id="mios" {% if filtros.mios %}checked{% endif %} onchange="this.form.submit()"><label class="form-check-label" for="mios">Solo mis módulos</label></div>{% endif %}
     </div>
     <span class="small text-muted fw-normal">{{ requisitos|length }} requisito{{ requisitos|length|pluralize }}</span>
   </form>
@@ -65,7 +66,7 @@
   </div>
   {% else %}
   <div class="card-body text-center text-muted small py-5">
-    {% if filtros.q or filtros.tipo or filtros.modulo or filtros.prioridad or filtros.estado %}Ningún requisito coincide con los filtros. <a href="{% url 'requisitos:lista' proyecto.pk %}">Limpiar filtros</a>
+    {% if filtros.q or filtros.tipo or filtros.modulo or filtros.prioridad or filtros.estado or filtros.mios %}Ningún requisito coincide con los filtros. <a href="{% url 'requisitos:lista' proyecto.pk %}">Limpiar filtros</a>
     {% else %}Aún no hay requisitos. Se generan al ejecutar el pipeline sobre los textos cargados.{% endif %}
   </div>
   {% endif %}

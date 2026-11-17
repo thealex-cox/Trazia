@@ -44,6 +44,23 @@ python manage.py test apps
 La matriz de acceso está en `apps/cuentas/roles.py` (`ACCESOS`). Además, cada usuario solo ve los
 proyectos de los que es miembro (`apps/proyectos/permisos.py`); el administrador ve todos.
 
+### Equipo de analistas
+
+Un proyecto puede tener varios analistas:
+
+| | Analista líder (uno por proyecto) | Analista por módulo |
+|---|---|---|
+| Gestiona el equipo y los datos del proyecto | ✔ | — |
+| Organiza los requisitos (fase 5) | ✔ | — |
+| Genera el SRS y edita el glosario | ✔ | — |
+| Carga textos y ejecuta el pipeline | ✔ | ✔ |
+| Valida, edita y envía requisitos | Todos | Los de sus módulos (y los que aún no tienen módulo) |
+
+- Quien crea el proyecto elige al analista líder. El liderazgo se pasa desde **Equipo → ⋯ → Hacer líder**.
+- Los módulos se asignan en **Equipo → ⋯ → Asignar módulos**. Un analista sin módulos trabaja en todos.
+- Al líder no se le puede quitar del equipo sin pasar antes el liderazgo a otro analista.
+- La lógica está en `apps/proyectos/permisos.py` (`es_lider`, `puede_editar_requisito`).
+
 ### Revisión por funciones
 
 Cada revisor del proyecto tiene una **función** (catálogo **Funciones de revisión**). Cada función tiene un alcance

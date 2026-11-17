@@ -123,6 +123,11 @@ class ProyectoMiembro(models.Model):
     # Solo para revisores. Vacía = revisor general: revisa todos los requisitos sin lista de verificación
     funcion_revision = models.ForeignKey(
         'catalogos.FuncionRevision', on_delete=models.PROTECT, null=True, blank=True, related_name='miembros')
+    # Solo para analistas. El líder gestiona el equipo, organiza el proyecto y genera el SRS (uno por proyecto)
+    es_lider = models.BooleanField(default=False)
+    # Módulos a cargo del analista; vacío = todos los módulos
+    modulos = models.ManyToManyField('Modulo', blank=True, related_name='analistas',
+                                     db_table='proyectos_proyecto_miembro_modulo')
     asignado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -135,6 +140,11 @@ class ProyectoMiembro(models.Model):
             models.CheckConstraint(
                 condition=Q(rol_en_proyecto=RolMiembro.REVISOR) | Q(funcion_revision__isnull=True),
                 name='proyectos_proyecto_miembro_funcion_solo_revisor'),
+            models.CheckConstraint(
+                condition=Q(rol_en_proyecto=RolMiembro.ANALISTA) | Q(es_lider=False),
+                name='proyectos_proyecto_miembro_lider_solo_analista'),
+            models.UniqueConstraint(fields=['proyecto'], condition=Q(es_lider=True),
+                                    name='proyectos_proyecto_miembro_un_lider'),
         ]
 
     def __str__(self):
@@ -143,6 +153,13 @@ class ProyectoMiembro(models.Model):
     @property
     def nombre_funcion(self):
         return self.funcion_revision.nombre if self.funcion_revision_id else 'General'
+
+    def descripcion_alcance(self):
+        """Texto corto de lo que tiene a cargo un analista."""
+        if self.es_lider:
+            return 'Líder · todo el proyecto'
+        nombres = [m.nombre for m in self.modulos.all()]
+        return ', '.join(nombres) if nombres else 'Todos los módulos'
 
 
 class Modulo(models.Model):

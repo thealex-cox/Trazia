@@ -164,7 +164,8 @@ class Command(BaseCommand):
             codigo=ProyectoForm.siguiente_codigo(), nombre=NOMBRE, descripcion=DESCRIPCION,
             fecha_inicio=hoy - timedelta(days=30), fecha_fin_estimada=hoy + timedelta(days=30),
             cliente=Cliente.objects.get_or_create(nombre=CLIENTE)[0], creado_por=analista)
-        ProyectoMiembro.objects.create(proyecto=proyecto, usuario=analista, rol_en_proyecto=RolMiembro.ANALISTA)
+        ProyectoMiembro.objects.create(proyecto=proyecto, usuario=analista, rol_en_proyecto=RolMiembro.ANALISTA,
+                                       es_lider=True)
         # Tres revisores, cada uno con su función
         revisores = {}
         for usuario, funcion in EQUIPO_REVISION:

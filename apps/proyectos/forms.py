@@ -10,7 +10,7 @@ from apps.catalogos.models import FuncionRevision, TipoFuente
 from apps.cuentas.roles import ANALISTA, REVISOR
 
 from . import texto as utilidades_texto
-from .models import Cliente, FuenteTexto, MedioCarga, Proyecto, ProyectoMiembro, RolMiembro
+from .models import Cliente, FuenteTexto, MedioCarga, Modulo, Proyecto, ProyectoMiembro, RolMiembro
 
 
 def usuarios_con_rol(rol):
@@ -29,7 +29,7 @@ class ProyectoForm(forms.ModelForm):
     se crea. Al crear se eligen el analista y el revisor iniciales.
     """
     cliente_nombre = forms.CharField(label='Cliente / organización', max_length=120)
-    analista = UsuarioChoiceField(label='Analista', queryset=usuarios_con_rol(ANALISTA))
+    analista = UsuarioChoiceField(label='Analista líder', queryset=usuarios_con_rol(ANALISTA))
     revisor = UsuarioChoiceField(label='Revisor', queryset=usuarios_con_rol(REVISOR), required=False,
                                  empty_label='Sin asignar')
     funcion_revisor = forms.ModelChoiceField(
@@ -90,8 +90,9 @@ class ProyectoForm(forms.ModelForm):
             proyecto.creado_por = creado_por
         proyecto.save()
         if es_nuevo:
-            ProyectoMiembro.objects.create(
-                proyecto=proyecto, usuario=self.cleaned_data['analista'], rol_en_proyecto=RolMiembro.ANALISTA)
+            ProyectoMiembro.objects.create(  # el analista inicial es el líder del proyecto
+                proyecto=proyecto, usuario=self.cleaned_data['analista'], rol_en_proyecto=RolMiembro.ANALISTA,
+                es_lider=True)
             if self.cleaned_data.get('revisor'):
                 ProyectoMiembro.objects.create(
                     proyecto=proyecto, usuario=self.cleaned_data['revisor'], rol_en_proyecto=RolMiembro.REVISOR,
@@ -101,14 +102,20 @@ class ProyectoForm(forms.ModelForm):
 
 class MiembroForm(forms.Form):
     """
-    Agregar un usuario al equipo del proyecto. El rol en el proyecto sale de su
-    rol en la plataforma; a los revisores se les asigna además una función.
+    Agregar un usuario al equipo del proyecto en dos pasos: primero se elige
+    qué se agrega (analista o revisor) y luego la persona y lo propio del rol:
+    módulos para el analista, función para el revisor.
     """
+    rol = forms.ChoiceField(label='¿Qué vas a agregar?', choices=RolMiembro.choices, required=False)
     usuario = UsuarioChoiceField(label='Usuario', queryset=get_user_model().objects.none())
     funcion_revision = forms.ModelChoiceField(
         label='Función (solo revisores)', queryset=FuncionRevision.objects.none(), required=False,
         empty_label='General (revisa todo)',
         help_text='Cada función revisa los requisitos de su alcance con su propia lista de verificación.')
+    modulos = forms.ModelMultipleChoiceField(
+        label='Módulos a su cargo (solo analistas)', queryset=Modulo.objects.none(), required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text='Sin marcar ninguno, el analista trabaja en todos los módulos.')
 
     def __init__(self, *args, proyecto, **kwargs):
         super().__init__(*args, **kwargs)
@@ -120,20 +127,59 @@ class MiembroForm(forms.Form):
         self.fields['usuario'].widget.attrs['class'] = 'form-select'
         self.fields['funcion_revision'].queryset = FuncionRevision.objects.filter(activa=True)
         self.fields['funcion_revision'].widget.attrs['class'] = 'form-select'
+        self.fields['modulos'].queryset = proyecto.modulos.all()
+
+    # Personas que se pueden agregar, separadas por rol (cada paso de la ventana muestra las suyas)
+    @property
+    def analistas_disponibles(self):
+        return self.fields['usuario'].queryset.filter(groups__name=ANALISTA)
+
+    @property
+    def revisores_disponibles(self):
+        return self.fields['usuario'].queryset.filter(groups__name=REVISOR)
 
     def clean(self):
         datos = super().clean()
         usuario = datos.get('usuario')
-        self.es_analista = bool(usuario) and usuario.groups.filter(name=ANALISTA).exists()
+        es_analista_en_plataforma = bool(usuario) and usuario.groups.filter(name=ANALISTA).exists()
+        rol = datos.get('rol') or (RolMiembro.ANALISTA if es_analista_en_plataforma else RolMiembro.REVISOR)
+        if usuario and (rol == RolMiembro.ANALISTA) != es_analista_en_plataforma:
+            nombre = usuario.get_full_name() or usuario.username
+            self.add_error('usuario', f'{nombre} no tiene el rol de {RolMiembro(rol).label.lower()} en la plataforma.')
+        self.es_analista = rol == RolMiembro.ANALISTA
         if self.es_analista and datos.get('funcion_revision'):
             self.add_error('funcion_revision', 'La función de revisión solo se asigna a revisores.')
+        if usuario and not self.es_analista and datos.get('modulos'):
+            self.add_error('modulos', 'Los módulos solo se asignan a analistas.')
         return datos
 
     def save(self):
-        return ProyectoMiembro.objects.create(
+        miembro = ProyectoMiembro.objects.create(
             proyecto=self.proyecto, usuario=self.cleaned_data['usuario'],
             rol_en_proyecto=RolMiembro.ANALISTA if self.es_analista else RolMiembro.REVISOR,
             funcion_revision=None if self.es_analista else self.cleaned_data.get('funcion_revision'))
+        if self.es_analista:
+            miembro.modulos.set(self.cleaned_data.get('modulos') or [])
+        return miembro
+
+
+class ModulosAnalistaForm(forms.Form):
+    """Cambiar los módulos a cargo de un analista del proyecto."""
+    modulos = forms.ModelMultipleChoiceField(
+        label='Módulos a su cargo', queryset=Modulo.objects.none(), required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text='Sin marcar ninguno, el analista trabaja en todos los módulos.')
+
+    def __init__(self, *args, miembro, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.miembro = miembro
+        self.fields['modulos'].queryset = miembro.proyecto.modulos.all()
+        if not self.is_bound:
+            self.initial['modulos'] = list(miembro.modulos.values_list('pk', flat=True))
+
+    def save(self):
+        self.miembro.modulos.set(self.cleaned_data.get('modulos') or [])
+        return self.miembro
 
 
 # --- Ingesta de texto (Parte 3) ---

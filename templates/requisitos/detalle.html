@@ -24,6 +24,10 @@
   </div>
 </div>
 
+{% if fuera_de_alcance %}
+<div class="alert alert-info small"><i class="bi bi-person-lock me-1"></i> {{ fuera_de_alcance }} Puedes consultarlo, pero solo lo modifica el analista de ese módulo o el líder del proyecto.</div>
+{% endif %}
+
 {% if editable and problemas_envio and requisito.enunciado_final %}
 <div class="alert alert-warning small"><strong><i class="bi bi-list-check me-1"></i> Antes de enviar a revisión:</strong>
   <ul class="mb-0">{% for p in problemas_envio %}<li>{{ p }}</li>{% endfor %}</ul>

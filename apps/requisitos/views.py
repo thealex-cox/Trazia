@@ -16,7 +16,8 @@ from apps.cuentas.roles import acceso, tiene_acceso
 from apps.nlp import ears
 from apps.nlp.claude import ErrorClaude
 from apps.nlp.proveedores import ProveedorNoSoportado
-from apps.proyectos.permisos import obtener_proyecto
+from apps.proyectos.permisos import (miembro_analista, modulos_a_cargo, motivo_fuera_de_alcance,
+                                     obtener_proyecto, puede_editar_requisito)
 from apps.revision import flujo
 from apps.revision.models import CategoriaObservacion
 
@@ -32,7 +33,11 @@ def lista(request, pk):
         'modulo', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad'
     ).prefetch_related('defectos__tipo_defecto')
 
-    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'tipo', 'modulo', 'prioridad', 'estado')}
+    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'tipo', 'modulo', 'prioridad', 'estado', 'mios')}
+    # Analista con módulos asignados: puede ver solo los suyos (y los que aún no tienen módulo)
+    mis_modulos = modulos_a_cargo(request.user, proyecto) if miembro_analista(request.user, proyecto) else None
+    if filtros['mios'] and mis_modulos:
+        requisitos = requisitos.filter(Q(modulo_id__in=mis_modulos) | Q(modulo__isnull=True))
     if filtros['q']:
         requisitos = requisitos.filter(
             Q(codigo__iregex=patron(filtros['q'])) | Q(enunciado_final__iregex=patron(filtros['q']))
@@ -57,8 +62,9 @@ def lista(request, pk):
         'primer_pendiente': sin_validar.values_list('codigo', flat=True).first(),
         'pendientes': sin_validar.count(),
         'listos_para_enviar': sum(1 for r in proyecto.requisitos.filter(estado__in=flujo.ENVIABLES)
-                                  .prefetch_related('criterios')
-                                  if not flujo.problemas_para_enviar(r)),
+                                  .select_related('proyecto', 'modulo').prefetch_related('criterios')
+                                  if not flujo.problemas_para_enviar(r) and puede_editar_requisito(request.user, r)),
+        'mis_modulos': mis_modulos,
     })
 
 
@@ -77,7 +83,7 @@ def _requisito(request, pk, codigo):
 
 
 def _puede_editar(request, requisito):
-    return tiene_acceso(request.user, 'editar_requisitos') and requisito.estado in ESTADOS_EDITABLES
+    return requisito.estado in ESTADOS_EDITABLES and puede_editar_requisito(request.user, requisito)
 
 
 @acceso('requisitos')
@@ -116,6 +122,8 @@ def detalle(request, pk, codigo):
         'tiene_marcadores': ears.tiene_marcadores(requisito.enunciado_final),
         # Parte 7: flujo de revisión
         'problemas_envio': flujo.problemas_para_enviar(requisito) if editable else [],
+        'fuera_de_alcance': motivo_fuera_de_alcance(request.user, requisito)
+                            if tiene_acceso(request.user, 'editar_requisitos') else '',
         # La fila de la función que le toca dictaminar al usuario (None si no le toca)
         'mi_fila': flujo.fila_del_revisor(requisito, request.user) if tiene_acceso(request.user, 'revisar') else None,
         'funciones_revision': flujo.estado_revision(requisito) if requisito.estado != EstadoFlujo.BORRADOR else [],
@@ -127,6 +135,10 @@ def detalle(request, pk, codigo):
 def _bloquear_si_no_editable(request, requisito):
     if not tiene_acceso(request.user, 'editar_requisitos'):
         raise PermissionDenied('Validar y editar requisitos')
+    motivo = motivo_fuera_de_alcance(request.user, requisito)
+    if motivo:
+        messages.error(request, f'No puedes modificarlo: {motivo}')
+        return True
     if requisito.estado not in ESTADOS_EDITABLES:
         messages.error(request, f'{requisito.codigo} está {requisito.get_estado_display().lower()} '
                                 'y no se puede modificar.')

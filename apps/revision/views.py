@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
-from apps.proyectos.permisos import obtener_proyecto, proyectos_visibles
+from apps.proyectos.permisos import motivo_fuera_de_alcance, obtener_proyecto, proyectos_visibles
 from apps.requisitos.models import Requisito
 
 from . import flujo
@@ -112,6 +112,10 @@ def observar(request, pk, codigo):
 @require_POST
 def enviar(request, pk, codigo):
     requisito = _requisito(request, pk, codigo)
+    motivo = motivo_fuera_de_alcance(request.user, requisito)
+    if motivo:
+        messages.error(request, f'No puedes enviarlo: {motivo}')
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
     enviados, omitidos = flujo.enviar([requisito], request.user)
     if enviados:
         messages.success(request, f'{codigo} enviado a revisión.')
@@ -123,9 +127,11 @@ def enviar(request, pk, codigo):
 @acceso('editar_requisitos')
 @require_POST
 def enviar_listos(request, pk):
-    """Envía a revisión todos los requisitos del proyecto que cumplen los controles."""
+    """Envía a revisión los requisitos del proyecto (de los módulos del analista) que cumplen los controles."""
     proyecto = obtener_proyecto(request, pk)
-    candidatos = proyecto.requisitos.filter(estado__in=flujo.ENVIABLES).prefetch_related('criterios')
+    candidatos = [r for r in proyecto.requisitos.filter(estado__in=flujo.ENVIABLES)
+                  .select_related('proyecto', 'modulo').prefetch_related('criterios')
+                  if not motivo_fuera_de_alcance(request.user, r)]
     enviados, omitidos = flujo.enviar(candidatos, request.user)
     if enviados:
         messages.success(request, f'{len(enviados)} requisito(s) enviados a revisión.')
@@ -140,6 +146,10 @@ def enviar_listos(request, pk):
 def resolver_observacion(request, pk, codigo, observacion_pk):
     requisito = _requisito(request, pk, codigo)
     observacion = get_object_or_404(requisito.observaciones, pk=observacion_pk, estado=EstadoObservacion.ABIERTA)
+    motivo = motivo_fuera_de_alcance(request.user, requisito)
+    if motivo:
+        messages.error(request, f'No puedes resolverla: {motivo}')
+        return redirect('requisitos:detalle', pk=pk, codigo=codigo)
     flujo.resolver_observacion(observacion, request.user)
     messages.success(request, 'Observación marcada como resuelta.')
     return redirect('requisitos:detalle', pk=pk, codigo=codigo)

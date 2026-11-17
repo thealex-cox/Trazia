@@ -23,9 +23,9 @@ from apps.revision.models import EstadoObservacion, Observacion
 
 from . import pasos
 from . import pipeline as motor
-from .forms import EjecucionForm, IngestaForm, MiembroForm, ProyectoForm, usuarios_con_rol
+from .forms import EjecucionForm, IngestaForm, MiembroForm, ModulosAnalistaForm, ProyectoForm, usuarios_con_rol
 from .models import ProyectoMiembro, RolMiembro, SituacionProyecto, filtro_situacion
-from .permisos import obtener_proyecto, proyectos_visibles, puede_gestionar
+from .permisos import es_lider, obtener_proyecto, proyectos_visibles, puede_gestionar
 from .servicios import avance_pipeline, con_resumen, eliminar_proyecto
 from .texto import estadisticas
 
@@ -96,7 +96,9 @@ def detalle(request, pk):
             requisito__proyecto=proyecto, estado=EstadoObservacion.ABIERTA).count(),
         'fuentes': proyecto.fuentes.select_related('tipo_fuente'),
         'equipo': proyecto.proyectomiembro_set.select_related('usuario', 'funcion_revision')
-                  .order_by('rol_en_proyecto', 'funcion_revision__orden', 'pk'),
+                  .prefetch_related('modulos')
+                  .order_by('rol_en_proyecto', '-es_lider', 'funcion_revision__orden', 'pk'),
+        'modulos_proyecto': proyecto.modulos.all(),
         'historial': proyecto.actividades.select_related('usuario')[:8],
         'puede_gestionar': gestiona,
         'form_editar': ProyectoForm(instance=proyecto) if gestiona else None,
@@ -166,6 +168,9 @@ def quitar_miembro(request, pk, miembro_pk):
     if miembro.rol_en_proyecto == RolMiembro.ANALISTA and analistas.count() == 1:
         messages.error(request, 'El proyecto debe tener al menos un analista.')
         return redirect('proyectos:detalle', pk=pk)
+    if miembro.es_lider:
+        messages.error(request, 'Es el analista líder: primero pasa el liderazgo a otro analista.')
+        return redirect('proyectos:detalle', pk=pk)
     nombre = miembro.usuario.get_full_name() or miembro.usuario.username
     era_revisor = miembro.rol_en_proyecto == RolMiembro.REVISOR
     with transaction.atomic():
@@ -176,6 +181,44 @@ def quitar_miembro(request, pk, miembro_pk):
     messages.success(request, f'{nombre} ya no forma parte del equipo.'
                      + (f' {aprobados} requisito(s) quedaron aprobados: ya tenían el visto bueno de las '
                         f'demás funciones.' if aprobados else ''))
+    return redirect('proyectos:detalle', pk=pk)
+
+
+def _analista_del_equipo(request, pk, miembro_pk):
+    proyecto = _proyecto_gestionable(request, pk)
+    miembro = get_object_or_404(ProyectoMiembro.objects.select_related('usuario'), pk=miembro_pk,
+                                proyecto=proyecto, rol_en_proyecto=RolMiembro.ANALISTA)
+    return proyecto, miembro
+
+
+@require_POST
+def hacer_lider(request, pk, miembro_pk):
+    """Pasa el liderazgo del proyecto a otro analista del equipo (solo hay un líder)."""
+    proyecto, miembro = _analista_del_equipo(request, pk, miembro_pk)
+    with transaction.atomic():
+        proyecto.proyectomiembro_set.filter(es_lider=True).update(es_lider=False)
+        miembro.es_lider = True
+        miembro.save(update_fields=['es_lider'])
+        miembro.modulos.clear()  # el líder responde por todo el proyecto
+        nombre = miembro.usuario.get_full_name() or miembro.usuario.username
+        registrar(request.user, proyecto, 'asignar_miembro', f'Nombró a {nombre} analista líder')
+    messages.success(request, f'{nombre} es ahora el analista líder del proyecto.')
+    return redirect('proyectos:detalle', pk=pk)
+
+
+@require_POST
+def modulos_miembro(request, pk, miembro_pk):
+    """Cambia los módulos a cargo de un analista."""
+    proyecto, miembro = _analista_del_equipo(request, pk, miembro_pk)
+    form = ModulosAnalistaForm(request.POST, miembro=miembro)
+    if form.is_valid():
+        form.save()
+        nombre = miembro.usuario.get_full_name() or miembro.usuario.username
+        registrar(request.user, proyecto, 'asignar_miembro',
+                  f'Asignó a {nombre}: {miembro.descripcion_alcance()}')
+        messages.success(request, f'Módulos de {nombre}: {miembro.descripcion_alcance()}.')
+    else:
+        messages.error(request, 'Elige módulos válidos del proyecto.')
     return redirect('proyectos:detalle', pk=pk)
 
 
@@ -283,7 +326,7 @@ def pipeline(request, pk):
             'actor', 'subcaracteristica_calidad__caracteristica_calidad', 'patron_ears', 'modulo'
         ).prefetch_related('defectos__tipo_defecto'),
         'puede_reprocesar': ultima is not None and motor.puede_reprocesar(proyecto),
-        'puede_organizar': organizacion.puede_organizar(proyecto),
+        'puede_organizar': organizacion.puede_organizar(proyecto) and es_lider(request.user, proyecto),
         'primer_pendiente': proyecto.requisitos.filter(enunciado_final='')
                                      .values_list('codigo', flat=True).first(),
     })
@@ -322,6 +365,9 @@ def reprocesar(request, pk):
 def organizar(request, pk):
     """Fase 5: módulos, MoSCoW y criterios Given-When-Then (solo completa lo vacío)."""
     proyecto = obtener_proyecto(request, pk)
+    if not es_lider(request.user, proyecto):
+        messages.error(request, 'La organización modular la hace el analista líder del proyecto.')
+        return redirect('proyectos:pipeline', pk=pk)
     if not organizacion.puede_organizar(proyecto):
         faltan = organizacion.pendientes_de_validar(proyecto)
         messages.error(request, f'Primero valida los enunciados EARS: faltan {faltan}.')

@@ -79,17 +79,32 @@
       </ul>
     </div>
     <div class="card mb-3">
-      <div class="card-header">Equipo {% if puede_gestionar and form_miembro.fields.usuario.queryset.exists %}<button class="btn btn-sm btn-link p-0" data-bs-toggle="modal" data-bs-target="#modalMiembro"><i class="bi bi-person-plus"></i> Agregar</button>{% endif %}</div>
+      <div class="card-header">Equipo {% if puede_gestionar and form_miembro.fields.usuario.queryset.exists %}<button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalMiembro"><i class="bi bi-person-plus me-1"></i> Agregar analista o revisor</button>{% endif %}</div>
+      {% if puede_gestionar and not form_miembro.fields.usuario.queryset.exists %}<div class="px-3 pt-2 small text-muted">Todos los analistas y revisores activos ya están en el equipo. Para sumar a alguien más, el administrador debe crear su usuario.</div>{% endif %}
+      {% if not puede_gestionar and puede.gestion_proyectos %}<div class="px-3 pt-2 small text-muted"><i class="bi bi-info-circle me-1"></i>Solo el analista líder del proyecto o el administrador agregan miembros al equipo.</div>{% endif %}
       <ul class="list-group list-group-flush">
         {% for m in equipo %}
         <li class="list-group-item d-flex gap-2 align-items-center">
           <span class="avatar">{{ m.usuario|iniciales }}</span>
           <div class="flex-grow-1"><strong class="d-block">{{ m.usuario|nombre_usuario }}</strong><small class="text-muted">{{ m.get_rol_en_proyecto_display }}</small>
-            {% if m.rol_en_proyecto == 'revisor' %}<span class="badge badge-soft-primary ms-1"><i class="bi {{ m.funcion_revision.icono|default:'bi-person-check' }} me-1"></i>{{ m.nombre_funcion }}</span>{% endif %}</div>
+            {% if m.rol_en_proyecto == 'revisor' %}<span class="badge badge-soft-primary ms-1"><i class="bi {{ m.funcion_revision.icono|default:'bi-person-check' }} me-1"></i>{{ m.nombre_funcion }}</span>
+            {% elif m.es_lider %}<span class="badge badge-soft-success ms-1"><i class="bi bi-star-fill me-1"></i>Líder</span>
+            {% else %}<span class="badge badge-soft-secondary ms-1" title="Módulos a su cargo"><i class="bi bi-grid me-1"></i>{{ m.descripcion_alcance }}</span>{% endif %}</div>
           {% if puede_gestionar %}
+          {% if m.rol_en_proyecto == 'analista' and not m.es_lider %}
+          <div class="dropdown">
+            <button class="btn btn-sm btn-light border" data-bs-toggle="dropdown" title="Opciones del analista"><i class="bi bi-three-dots"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              {% if modulos_proyecto %}<li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalModulos{{ m.pk }}"><i class="bi bi-grid me-1"></i> Asignar módulos</button></li>{% endif %}
+              <li><form method="post" action="{% url 'proyectos:hacer_lider' proyecto.pk m.pk %}" class="m-0">{% csrf_token %}<button class="dropdown-item"><i class="bi bi-star me-1"></i> Hacer líder</button></form></li>
+            </ul>
+          </div>
+          {% endif %}
+          {% if not m.es_lider %}
           <form method="post" action="{% url 'proyectos:quitar_miembro' proyecto.pk m.pk %}" class="m-0">{% csrf_token %}
             <button class="btn btn-sm btn-light border" title="Quitar del equipo"><i class="bi bi-x-lg"></i></button>
           </form>
+          {% endif %}
           {% endif %}
         </li>
         {% empty %}
@@ -152,16 +167,104 @@
 </div>
 <div class="modal fade" id="modalMiembro" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
-    <form method="post" action="{% url 'proyectos:agregar_miembro' proyecto.pk %}" class="modal-content">{% csrf_token %}
+    <form method="post" action="{% url 'proyectos:agregar_miembro' proyecto.pk %}" class="modal-content" id="formMiembro">{% csrf_token %}
       <div class="modal-header"><h5 class="modal-title">Agregar al equipo</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
-        {% include 'partials/campo.html' with campo=form_miembro.usuario %}
-        <div class="form-text mb-3">El rol en el proyecto (analista o revisor) se toma del rol del usuario en la plataforma.</div>
-        {% include 'partials/campo.html' with campo=form_miembro.funcion_revision %}
+        {# Paso 1: qué se agrega #}
+        <div class="small fw-semibold mb-2">1. ¿Qué vas a agregar?</div>
+        <div class="row g-2 mb-3">
+          {% with analistas=form_miembro.analistas_disponibles revisores=form_miembro.revisores_disponibles %}
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="rol" value="analista" id="rolAnalista" autocomplete="off" {% if not analistas %}disabled{% endif %}>
+            <label class="btn btn-outline-primary w-100 h-100 text-start p-3" for="rolAnalista">
+              <i class="bi bi-pencil-square fs-4 d-block mb-1"></i><strong>Analista</strong>
+              <div class="small">Redacta, valida y envía requisitos de sus módulos.</div>
+              {% if not analistas %}<div class="small fst-italic mt-1">No quedan analistas por agregar.</div>{% endif %}
+            </label>
+          </div>
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="rol" value="revisor" id="rolRevisor" autocomplete="off" {% if not revisores %}disabled{% endif %}>
+            <label class="btn btn-outline-primary w-100 h-100 text-start p-3" for="rolRevisor">
+              <i class="bi bi-eye fs-4 d-block mb-1"></i><strong>Revisor</strong>
+              <div class="small">Aprueba u observa requisitos desde su función.</div>
+              {% if not revisores %}<div class="small fst-italic mt-1">No quedan revisores por agregar.</div>{% endif %}
+            </label>
+          </div>
+
+          {# Paso 2 (analista): persona y módulos #}
+          <div class="col-12 d-none" data-paso="analista">
+            <div class="small fw-semibold mb-2 mt-2">2. Elige al analista y sus módulos</div>
+            <label class="form-label" for="usuarioAnalista">Analista</label>
+            <select name="usuario" id="usuarioAnalista" class="form-select mb-3" required disabled>
+              <option value="">Selecciona…</option>
+              {% for u in analistas %}<option value="{{ u.pk }}">{{ u|nombre_usuario }} ({{ u.username }})</option>{% endfor %}
+            </select>
+            <label class="form-label">Módulos a su cargo</label>
+            {% if modulos_proyecto %}
+            {% for mod in modulos_proyecto %}
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="modulos" value="{{ mod.pk }}" id="nuevoMod{{ mod.pk }}" disabled>
+              <label class="form-check-label" for="nuevoMod{{ mod.pk }}">{{ mod }}</label></div>
+            {% endfor %}
+            <div class="form-text">Sin marcar ninguno, trabaja en todos los módulos. Solo podrá editar y enviar los requisitos de sus módulos.</div>
+            {% else %}
+            <div class="form-text mt-0">El proyecto todavía no tiene módulos: se crean al <strong>organizar los requisitos</strong> (fase 5). Por ahora trabajará en todo; después podrás asignarle módulos desde el botón <i class="bi bi-three-dots"></i> junto a su nombre.</div>
+            {% endif %}
+          </div>
+
+          {# Paso 2 (revisor): persona y función #}
+          <div class="col-12 d-none" data-paso="revisor">
+            <div class="small fw-semibold mb-2 mt-2">2. Elige al revisor y su función</div>
+            <label class="form-label" for="usuarioRevisor">Revisor</label>
+            <select name="usuario" id="usuarioRevisor" class="form-select mb-3" required disabled>
+              <option value="">Selecciona…</option>
+              {% for u in revisores %}<option value="{{ u.pk }}">{{ u|nombre_usuario }} ({{ u.username }})</option>{% endfor %}
+            </select>
+            <label class="form-label" for="funcionRevisor">Función</label>
+            <select name="funcion_revision" id="funcionRevisor" class="form-select" disabled>
+              <option value="">General (revisa todo, sin lista de verificación)</option>
+              {% for f in form_miembro.fields.funcion_revision.queryset %}<option value="{{ f.pk }}" title="{{ f.descripcion }}">{{ f.nombre }} — {{ f.get_alcance_display|lower }}</option>{% endfor %}
+            </select>
+            <div class="form-text">Cada función revisa los requisitos de su alcance con su propia lista de verificación.</div>
+          </div>
+          {% endwith %}
+        </div>
       </div>
-      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Agregar</button></div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" id="btnAgregarMiembro" disabled>Agregar</button></div>
+    </form>
+    <script>
+      // Muestra solo el paso del rol elegido; los campos ocultos van deshabilitados para que no se envíen
+      document.addEventListener('DOMContentLoaded', function () {
+        var form = document.getElementById('formMiembro');
+        form.querySelectorAll('input[name="rol"]').forEach(function (radio) {
+          radio.addEventListener('change', function () {
+            form.querySelectorAll('[data-paso]').forEach(function (paso) {
+              var activo = paso.dataset.paso === radio.value;
+              paso.classList.toggle('d-none', !activo);
+              paso.querySelectorAll('select, input').forEach(function (campo) { campo.disabled = !activo; });
+            });
+            document.getElementById('btnAgregarMiembro').disabled = false;
+          });
+        });
+      });
+    </script>
+  </div>
+</div>
+{% for m in equipo %}{% if m.rol_en_proyecto == 'analista' and not m.es_lider and modulos_proyecto %}
+<div class="modal fade" id="modalModulos{{ m.pk }}" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'proyectos:modulos_miembro' proyecto.pk m.pk %}" class="modal-content">{% csrf_token %}
+      <div class="modal-header"><h5 class="modal-title">Módulos de {{ m.usuario|nombre_usuario }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        {% for mod in modulos_proyecto %}
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="modulos" value="{{ mod.pk }}" id="mod{{ m.pk }}-{{ mod.pk }}" {% if mod in m.modulos.all %}checked{% endif %}>
+          <label class="form-check-label" for="mod{{ m.pk }}-{{ mod.pk }}">{{ mod }}</label></div>
+        {% endfor %}
+        <div class="form-text">Sin marcar ninguno, trabaja en todos los módulos. Solo podrá validar, editar y enviar los requisitos de sus módulos (y los que aún no tienen módulo).</div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>
     </form>
   </div>
 </div>
+{% endif %}{% endfor %}
 {% endif %}
 {% endblock %}
