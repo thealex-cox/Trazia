@@ -102,6 +102,7 @@
           <div class="col">{% include 'partials/campo.html' with campo=form.analista %}</div>
           <div class="col">{% include 'partials/campo.html' with campo=form.revisor %}</div>
         </div>
+        {% include 'partials/campo.html' with campo=form.funcion_revisor %}
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Crear proyecto</button></div>
     </form>

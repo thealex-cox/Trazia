@@ -2,6 +2,7 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,6 +18,7 @@ from apps.nlp.claude import ErrorClaude
 from apps.nlp.proveedores import ProveedorNoSoportado
 from apps.requisitos import organizacion
 from apps.requisitos.models import Requisito
+from apps.revision import flujo
 from apps.revision.models import EstadoObservacion, Observacion
 
 from . import pasos
@@ -93,7 +95,8 @@ def detalle(request, pk):
         'observaciones_abiertas': Observacion.objects.filter(
             requisito__proyecto=proyecto, estado=EstadoObservacion.ABIERTA).count(),
         'fuentes': proyecto.fuentes.select_related('tipo_fuente'),
-        'equipo': proyecto.proyectomiembro_set.select_related('usuario').order_by('rol_en_proyecto'),
+        'equipo': proyecto.proyectomiembro_set.select_related('usuario', 'funcion_revision')
+                  .order_by('rol_en_proyecto', 'funcion_revision__orden', 'pk'),
         'historial': proyecto.actividades.select_related('usuario')[:8],
         'puede_gestionar': gestiona,
         'form_editar': ProyectoForm(instance=proyecto) if gestiona else None,
@@ -144,11 +147,14 @@ def agregar_miembro(request, pk):
     if form.is_valid():
         miembro = form.save()
         nombre = miembro.usuario.get_full_name() or miembro.usuario.username
-        registrar(request.user, proyecto, 'asignar_miembro',
-                  f'Agregó a {nombre} como {miembro.get_rol_en_proyecto_display()}')
+        rol = miembro.get_rol_en_proyecto_display()
+        if miembro.rol_en_proyecto == RolMiembro.REVISOR:
+            rol += f' ({miembro.nombre_funcion})'
+        registrar(request.user, proyecto, 'asignar_miembro', f'Agregó a {nombre} como {rol}')
         messages.success(request, f'{nombre} se agregó al equipo.')
     else:
-        messages.error(request, 'Selecciona un usuario válido.')
+        messages.error(request, ' '.join(e for lista in form.errors.values() for e in lista)
+                       or 'Selecciona un usuario válido.')
     return redirect('proyectos:detalle', pk=pk)
 
 
@@ -161,9 +167,15 @@ def quitar_miembro(request, pk, miembro_pk):
         messages.error(request, 'El proyecto debe tener al menos un analista.')
         return redirect('proyectos:detalle', pk=pk)
     nombre = miembro.usuario.get_full_name() or miembro.usuario.username
-    miembro.delete()
-    registrar(request.user, proyecto, 'quitar_miembro', f'Quitó a {nombre} del equipo')
-    messages.success(request, f'{nombre} ya no forma parte del equipo.')
+    era_revisor = miembro.rol_en_proyecto == RolMiembro.REVISOR
+    with transaction.atomic():
+        miembro.delete()
+        registrar(request.user, proyecto, 'quitar_miembro', f'Quitó a {nombre} del equipo')
+        # Sin ese revisor puede que a algunos requisitos ya no les falte ninguna función
+        aprobados = flujo.reevaluar_proyecto(proyecto, request.user) if era_revisor else 0
+    messages.success(request, f'{nombre} ya no forma parte del equipo.'
+                     + (f' {aprobados} requisito(s) quedaron aprobados: ya tenían el visto bueno de las '
+                        f'demás funciones.' if aprobados else ''))
     return redirect('proyectos:detalle', pk=pk)
 
 

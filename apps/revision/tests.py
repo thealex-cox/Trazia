@@ -4,11 +4,14 @@ Pruebas de la Parte 7: flujo de revisión (enviar, aprobar, observar, reenviar).
 Ejecutar:  python manage.py test apps.revision
 """
 
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 
+from apps.catalogos.models import FuncionRevision, SubcaracteristicaCalidad
+from apps.core.models import RegistroActividad
 from apps.core.opciones import EstadoFlujo
-from apps.cuentas.roles import ADMINISTRADOR
-from apps.proyectos.models import Proyecto
+from apps.cuentas.roles import ADMINISTRADOR, ANALISTA, REVISOR
+from apps.proyectos.models import Proyecto, ProyectoMiembro, RolMiembro
 from apps.proyectos.tests import crear_usuario
 from apps.requisitos.models import Requisito
 from apps.requisitos.tests import BaseRequisitos
@@ -58,7 +61,7 @@ class FlujoRevisionTests(BaseRequisitos):
         self.assertEqual(len(bandeja.context['requisitos']), 3)
         self.assertEqual(bandeja.context['pendientes_revision'], 3)  # insignia del menú
         detalle = self.client.get(reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-002']))
-        self.assertContains(detalle, 'Aprobar requisito')
+        self.assertContains(detalle, 'Este requisito espera tu revisión')
         self.client.post(reverse('revision:observar', args=[self.proyecto.pk, 'RF-002']),
                          {'categoria': 'incompletitud', 'texto': 'Indica qué datos lleva el correo.'})
         self.assertEqual(self.r('RF-002').estado, EstadoFlujo.OBSERVADO)
@@ -143,6 +146,16 @@ class FlujoRevisionTests(BaseRequisitos):
         self.assertEqual(observar.status_code, 403)
         self.assertEqual(self.r('RF-001').estado, EstadoFlujo.EN_REVISION)
 
+    def test_revisor_general_aprueba_sin_lista_de_verificacion(self):
+        """Compatibilidad: un único revisor sin función aprueba solo, como antes."""
+        self.preparar()
+        self.enviar_todos()
+        self.como_revisor()
+        self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, 'RF-001']))
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.APROBADO)
+        dictamen = self.r('RF-001').dictamenes.get()
+        self.assertEqual((dictamen.funcion_revision, dictamen.ronda, dictamen.verificacion), (None, 1, []))
+
     def test_administrador_no_edita_ni_genera_srs(self):
         self.preparar()
         self.client.force_login(crear_usuario('jefe', ADMINISTRADOR))
@@ -151,3 +164,195 @@ class FlujoRevisionTests(BaseRequisitos):
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.post(reverse('revision:enviar_listos', args=[self.proyecto.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse('documentos:srs', args=[self.proyecto.pk])).status_code, 200)
+
+
+class RevisionPorFuncionesTests(BaseRequisitos):
+    """
+    Tres revisores con función: Negocio (el revisor de la base), Técnica y
+    Calidad (QA). RF-001 y RF-002 son funcionales; RNF-001 es de rendimiento.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.negocio, cls.tecnica, cls.calidad, cls.seguridad = (
+            FuncionRevision.objects.get(nombre=n) for n in ('Negocio', 'Técnica', 'Calidad (QA)', 'Seguridad'))
+        cls.proyecto.proyectomiembro_set.filter(usuario=cls.revisor).update(funcion_revision=cls.negocio)
+        cls.revisor_tec = crear_usuario('tecnico', REVISOR, 'Jorge')
+        cls.revisor_qa = crear_usuario('qa', REVISOR, 'Lucía')
+        for usuario, funcion in ((cls.revisor_tec, cls.tecnica), (cls.revisor_qa, cls.calidad)):
+            ProyectoMiembro.objects.create(proyecto=cls.proyecto, usuario=usuario,
+                                           rol_en_proyecto=RolMiembro.REVISOR, funcion_revision=funcion)
+
+    def r(self, codigo):
+        return Requisito.objects.get(codigo=codigo)
+
+    def en_revision(self):
+        self.preparar()
+        self.enviar_todos()
+
+    def aprobar(self, usuario, codigo, todos=True):
+        """Aprueba como `usuario`, confirmando (o no) toda su lista de verificación."""
+        self.client.force_login(usuario)
+        fila = flujo.fila_del_revisor(self.r(codigo), usuario)
+        verificados = list(range(len(fila['items']))) if fila and todos else []
+        return self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, codigo]),
+                                {'verificado': verificados}, follow=True)
+
+    def nombres(self, codigo):
+        return [f['nombre'] for f in flujo.estado_revision(self.r(codigo))]
+
+    # --- Catálogo ---
+
+    def test_catalogo_trae_cuatro_funciones_con_su_lista(self):
+        self.assertEqual(list(FuncionRevision.objects.values_list('nombre', flat=True)),
+                         ['Negocio', 'Técnica', 'Calidad (QA)', 'Seguridad'])
+        self.assertIn('Admite una sola interpretación (no ambiguo)', self.calidad.items())
+        self.assertEqual(list(self.seguridad.caracteristicas.values_list('nombre', flat=True)), ['Seguridad'])
+
+    # --- Quién revisa qué ---
+
+    def test_cada_requisito_lo_revisan_las_funciones_que_le_corresponden(self):
+        self.assertEqual(self.nombres('RF-001'), ['Negocio', 'Técnica', 'Calidad (QA)'])
+        # Un revisor de Seguridad solo entra en los no funcionales de seguridad
+        ProyectoMiembro.objects.create(proyecto=self.proyecto, usuario=crear_usuario('seg', REVISOR),
+                                       rol_en_proyecto=RolMiembro.REVISOR, funcion_revision=self.seguridad)
+        self.assertNotIn('Seguridad', self.nombres('RF-001'))
+        self.assertNotIn('Seguridad', self.nombres('RNF-001'))      # rendimiento, no seguridad
+        rnf = self.r('RNF-001')
+        rnf.subcaracteristica_calidad = SubcaracteristicaCalidad.objects.get(nombre='Confidencialidad')
+        rnf.save()
+        self.assertIn('Seguridad', self.nombres('RNF-001'))
+
+    def test_si_ninguna_funcion_cubre_el_requisito_cualquier_revisor_lo_aprueba(self):
+        ProyectoMiembro.objects.filter(proyecto=self.proyecto, rol_en_proyecto=RolMiembro.REVISOR).delete()
+        especialista = crear_usuario('seg', REVISOR)
+        ProyectoMiembro.objects.create(proyecto=self.proyecto, usuario=especialista,
+                                       rol_en_proyecto=RolMiembro.REVISOR, funcion_revision=self.seguridad)
+        self.en_revision()
+        self.assertEqual(self.nombres('RF-001'), ['Cualquier revisor'])
+        self.aprobar(especialista, 'RF-001')
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.APROBADO)
+
+    # --- Aprobación ---
+
+    def test_queda_aprobado_solo_cuando_aprueban_todas_las_funciones(self):
+        self.en_revision()
+        respuesta = self.aprobar(self.revisor, 'RF-001')
+        self.assertContains(respuesta, 'Falta: Técnica, Calidad (QA)')
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.EN_REVISION)
+        self.aprobar(self.revisor_tec, 'RF-001')
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.EN_REVISION)
+        self.aprobar(self.revisor_qa, 'RF-001')
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.APROBADO)
+        funciones = set(self.r('RF-001').dictamenes.values_list('funcion_revision__nombre', flat=True))
+        self.assertEqual(funciones, {'Negocio', 'Técnica', 'Calidad (QA)'})
+        self.assertTrue(RegistroActividad.objects.filter(
+            descripcion='RF-001 quedó aprobado por todas las funciones').exists())
+
+    def test_para_aprobar_hay_que_confirmar_toda_la_lista(self):
+        self.en_revision()
+        respuesta = self.aprobar(self.revisor_qa, 'RF-001', todos=False)
+        self.assertContains(respuesta, 'confirma todos los puntos de la lista de verificación de Calidad (QA)')
+        self.assertFalse(self.r('RF-001').dictamenes.exists())
+        self.aprobar(self.revisor_qa, 'RF-001')
+        dictamen = self.r('RF-001').dictamenes.get()
+        self.assertEqual(len(dictamen.verificacion), len(self.calidad.items()))
+        self.assertTrue(all(v['cumple'] for v in dictamen.verificacion))
+
+    def test_una_funcion_no_dictamina_dos_veces_ni_en_lugar_de_otra(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-001')
+        self.assertIsNone(flujo.fila_del_revisor(self.r('RF-001'), self.revisor))
+        with self.assertRaises(flujo.TransicionInvalida):
+            flujo.aprobar(self.r('RF-001'), self.revisor)
+        self.assertEqual(self.r('RF-001').dictamenes.count(), 1)
+
+    def test_dos_revisores_de_la_misma_funcion_basta_uno(self):
+        otro = crear_usuario('tecnico2', REVISOR)
+        ProyectoMiembro.objects.create(proyecto=self.proyecto, usuario=otro,
+                                       rol_en_proyecto=RolMiembro.REVISOR, funcion_revision=self.tecnica)
+        self.en_revision()
+        self.aprobar(otro, 'RF-001')
+        self.assertIsNone(flujo.fila_del_revisor(self.r('RF-001'), self.revisor_tec))
+
+    # --- Bandeja ---
+
+    def test_bandeja_muestra_a_cada_revisor_lo_que_espera_a_su_funcion(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-001')
+        self.client.force_login(self.revisor)
+        bandeja = self.client.get(reverse('revision:bandeja'))
+        self.assertEqual([r.codigo for r in bandeja.context['requisitos']], ['RF-002', 'RNF-001'])
+        self.assertEqual(bandeja.context['en_otras_funciones'], 1)
+        self.assertEqual(bandeja.context['pendientes_revision'], 2)
+        self.assertContains(bandeja, 'Revisas como: Negocio')
+        self.client.force_login(self.revisor_qa)
+        bandeja = self.client.get(reverse('revision:bandeja'))
+        self.assertEqual(len(bandeja.context['requisitos']), 3)
+        self.assertContains(bandeja, 'Admite una sola interpretación')
+
+    # --- Observación y nueva ronda ---
+
+    def test_observacion_de_una_funcion_devuelve_el_requisito_y_abre_otra_ronda(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-002')
+        self.client.force_login(self.revisor_qa)
+        self.client.post(reverse('revision:observar', args=[self.proyecto.pk, 'RF-002']),
+                         {'categoria': 'incompletitud', 'texto': 'Indica qué datos lleva el correo.',
+                          'incumplido': ['3']})
+        requisito = self.r('RF-002')
+        self.assertEqual(requisito.estado, EstadoFlujo.OBSERVADO)
+        observacion = requisito.observaciones.get()
+        self.assertEqual(observacion.funcion_revision, self.calidad)
+        dictamen = requisito.dictamenes.get(decision=DecisionDictamen.OBSERVADO)
+        self.assertEqual(dictamen.incumplidos, ['No le falta información (completo)'])
+
+        # El analista resuelve y reenvía: ronda 2, la aprobación de Negocio ya no cuenta
+        self.client.force_login(self.analista)
+        self.client.post(reverse('revision:resolver_observacion', args=[self.proyecto.pk, 'RF-002', observacion.pk]))
+        self.client.post(reverse('revision:enviar', args=[self.proyecto.pk, 'RF-002']))
+        requisito = self.r('RF-002')
+        self.assertEqual((requisito.estado, requisito.ronda_revision), (EstadoFlujo.EN_REVISION, 2))
+        self.assertFalse(any(f['dictamen'] for f in flujo.estado_revision(requisito)))
+        self.assertIsNotNone(flujo.fila_del_revisor(requisito, self.revisor))
+
+    # --- Equipo ---
+
+    def test_quitar_al_revisor_que_faltaba_aprueba_lo_pendiente(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-001')
+        self.aprobar(self.revisor_tec, 'RF-001')
+        self.client.force_login(self.analista)
+        miembro = ProyectoMiembro.objects.get(proyecto=self.proyecto, usuario=self.revisor_qa)
+        self.client.post(reverse('proyectos:quitar_miembro', args=[self.proyecto.pk, miembro.pk]))
+        self.assertEqual(self.r('RF-001').estado, EstadoFlujo.APROBADO)
+        self.assertEqual(self.r('RF-002').estado, EstadoFlujo.EN_REVISION)
+
+    def test_agregar_revisor_con_funcion(self):
+        self.client.force_login(self.analista)
+        nuevo = crear_usuario('seg', REVISOR, 'Pablo')
+        self.client.post(reverse('proyectos:agregar_miembro', args=[self.proyecto.pk]),
+                         {'usuario': nuevo.pk, 'funcion_revision': self.seguridad.pk})
+        miembro = ProyectoMiembro.objects.get(proyecto=self.proyecto, usuario=nuevo)
+        self.assertEqual((miembro.rol_en_proyecto, miembro.funcion_revision), (RolMiembro.REVISOR, self.seguridad))
+        detalle = self.client.get(reverse('proyectos:detalle', args=[self.proyecto.pk]))
+        self.assertContains(detalle, 'Seguridad')
+
+    def test_un_analista_no_recibe_funcion_de_revision(self):
+        self.client.force_login(self.analista)
+        otro = crear_usuario('analista2', ANALISTA)
+        self.client.post(reverse('proyectos:agregar_miembro', args=[self.proyecto.pk]),
+                         {'usuario': otro.pk, 'funcion_revision': self.calidad.pk})
+        self.assertFalse(ProyectoMiembro.objects.filter(usuario=otro).exists())
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ProyectoMiembro.objects.create(proyecto=self.proyecto, usuario=otro,
+                                           rol_en_proyecto=RolMiembro.ANALISTA, funcion_revision=self.calidad)
+
+    def test_detalle_del_requisito_muestra_el_avance_por_funcion(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-001')
+        self.client.force_login(self.revisor_tec)
+        detalle = self.client.get(reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-001']))
+        self.assertContains(detalle, 'Revisas como: Técnica')
+        self.assertEqual([f['aprobada'] for f in detalle.context['funciones_revision']], [True, False, False])

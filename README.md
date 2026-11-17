@@ -21,7 +21,9 @@ python manage.py runserver 127.0.0.1:8080
 ```
 
 `cargar_demo` recorre el flujo completo con dos textos de una clínica: 12 requisitos (10 aprobados,
-1 observado, 1 en revisión) y la versión 1.0 del SRS. Con `--reiniciar` lo borra y lo vuelve a crear.
+1 observado, 1 en revisión) y la versión 1.0 del SRS. Lo revisan tres revisores con funciones distintas
+(Negocio, Técnica y Calidad); el requisito en revisión ya tiene dos de las tres aprobaciones. Con `--reiniciar`
+lo borra y lo vuelve a crear.
 
 Pruebas automáticas (crean una BD temporal y la borran al terminar):
 
@@ -36,18 +38,42 @@ python manage.py test apps
 | Administrador (también `/admin/`) | `admin` | `Admin2026!` | Usuarios, catálogos; ve todos los proyectos |
 | Analista de requisitos | `analista` | `Analista2026!` | Crea proyectos, carga textos, ejecuta el pipeline, valida, genera el SRS |
 | Revisor / Interesado | `revisor` | `Revisor2026!` | Aprueba u observa requisitos y aprueba el SRS final |
+| Revisor (función Técnica) | `revisor_tecnico` | `Revisor2026!` | Igual que el revisor, desde la función Técnica |
+| Revisor (función Calidad) | `revisor_qa` | `Revisor2026!` | Igual que el revisor, desde la función Calidad (QA) |
 
 La matriz de acceso está en `apps/cuentas/roles.py` (`ACCESOS`). Además, cada usuario solo ve los
 proyectos de los que es miembro (`apps/proyectos/permisos.py`); el administrador ve todos.
 
+### Revisión por funciones
+
+Cada revisor del proyecto tiene una **función** (catálogo **Funciones de revisión**). Cada función tiene un alcance
+y su propia lista de verificación, basada en las características de un buen requisito de ISO/IEC/IEEE 29148:
+
+| Función | Revisa | Verifica que el requisito sea… |
+|---|---|---|
+| Negocio | Todos | Necesario, dentro del alcance, con la prioridad correcta |
+| Técnica | Todos | Factible, consistente, libre de implementación |
+| Calidad (QA) | Todos | No ambiguo, singular, verificable, completo |
+| Seguridad | No funcionales de seguridad | Qué se protege, quién accede, normativa |
+
+- Un requisito queda **aprobado** cuando aprueba cada función que le corresponde y tiene revisor en el proyecto
+  (basta uno por función). Para aprobar hay que confirmar todos los puntos de la lista.
+- Si **cualquier** función lo observa, vuelve al analista. Al reenviarlo empieza una **ronda** nueva y las
+  aprobaciones anteriores dejan de contar, porque el requisito pudo cambiar.
+- Un revisor sin función es **General**: revisa todo sin lista de verificación, como antes. Si ninguna función
+  del equipo cubre un requisito, cualquier revisor puede aprobarlo.
+- La lógica está en `apps/revision/flujo.py` (`estado_revision`, `aprobar`, `observar`).
+
 ## Flujo de trabajo
 
-1. **Proyecto:** el analista lo crea y asigna al revisor.
+1. **Proyecto:** el analista lo crea con su fecha de inicio (y, si la conoce, la de fin estimada) y arma el equipo:
+   uno o más analistas y revisores con su función.
 2. **Ingesta:** pega texto o sube `.txt`/`.md` (español, máx. 5 MB).
 3. **Pipeline (fases 1–4):** segmenta y limpia el texto, extrae entidades, clasifica, detecta defectos y propone EARS.
 4. **Validación (human-in-the-loop):** el analista acepta, edita, regenera o rechaza cada sugerencia y completa los `[marcadores]`.
 5. **Organización (fase 5):** módulos, prioridad MoSCoW y criterios Given-When-Then.
-6. **Revisión:** el analista envía; el revisor aprueba u observa; el analista corrige y reenvía.
+6. **Revisión:** el analista envía; cada función aprueba (con su lista de verificación) u observa; el analista
+   corrige y reenvía. El requisito se aprueba cuando aprueban todas las funciones.
 7. **SRS (fase 6):** versiones 1.0, 1.1… con DOCX y PDF; borrador si hay requisitos sin aprobar. El revisor aprueba la versión definitiva.
 
 ## Pipeline NLP

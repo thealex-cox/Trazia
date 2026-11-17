@@ -5,7 +5,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.core.opciones import EstadoFlujo
-from apps.cuentas.roles import acceso
+from apps.cuentas.roles import acceso, tiene_acceso
 from apps.proyectos.permisos import obtener_proyecto, proyectos_visibles
 from apps.requisitos.models import Requisito
 
@@ -42,14 +42,29 @@ def bandeja(request):
     pendientes = Requisito.objects.filter(
         proyecto__in=proyectos_visibles(request.user), estado=EstadoFlujo.EN_REVISION,
     ).select_related('proyecto', 'modulo', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad'
-    ).prefetch_related('criterios', 'fragmentos', 'defectos__tipo_defecto', 'observaciones__autor')
+    ).prefetch_related('criterios', 'fragmentos', 'defectos__tipo_defecto', 'observaciones__autor',
+                       'observaciones__funcion_revision')
     if seleccionado.isdigit():
         pendientes = pendientes.filter(proyecto_id=seleccionado)
+    pendientes = list(pendientes.order_by('proyecto__codigo', 'codigo'))
+
+    # Cada requisito con el avance por función; el revisor solo ve los que esperan a su función
+    revisa = tiene_acceso(request.user, 'revisar')
+    miembros, requisitos = {}, []
+    for r in pendientes:
+        if r.proyecto_id not in miembros:
+            miembros[r.proyecto_id] = flujo.revisores_del_proyecto(r.proyecto)
+        r.funciones = flujo.estado_revision(r, miembros[r.proyecto_id])
+        r.mi_fila = flujo.fila_del_revisor(r, request.user, miembros[r.proyecto_id]) if revisa else None
+        if r.mi_fila or not revisa:
+            requisitos.append(r)
 
     return render(request, 'revision/bandeja.html', {
         'proyectos': proyectos,
         'seleccionado': seleccionado,
-        'requisitos': pendientes.order_by('proyecto__codigo', 'codigo'),
+        'requisitos': requisitos,
+        # Lo que espera a otras funciones (el revisor ya dictaminó o no le corresponde)
+        'en_otras_funciones': len(pendientes) - len(requisitos),
         'observaciones': Observacion.objects.filter(
             requisito__proyecto__in=proyectos_visibles(request.user)
         ).select_related('autor', 'requisito__proyecto')[:8],
@@ -62,8 +77,13 @@ def bandeja(request):
 def aprobar(request, pk, codigo):
     requisito = _requisito(request, pk, codigo)
     try:
-        flujo.aprobar(requisito, request.user, request.POST.get('comentario', ''))
-        messages.success(request, f'{codigo} aprobado.')
+        completo = flujo.aprobar(requisito, request.user, request.POST.get('comentario', ''),
+                                 request.POST.getlist('verificado'))
+        if completo:
+            messages.success(request, f'{codigo} aprobado.')
+        else:
+            faltan = [f['nombre'] for f in flujo.estado_revision(requisito) if not f['aprobada']]
+            messages.success(request, f'Registraste tu aprobación de {codigo}. Falta: {", ".join(faltan)}.')
     except flujo.TransicionInvalida as error:
         messages.error(request, str(error))
     return _volver(request, 'revision:bandeja')
@@ -79,7 +99,7 @@ def observar(request, pk, codigo):
         return _volver(request, 'revision:bandeja')
     try:
         flujo.observar(requisito, request.user, form.cleaned_data['categoria'], form.cleaned_data['texto'],
-                       form.cleaned_data['solicitar_cambio'])
+                       form.cleaned_data['solicitar_cambio'], request.POST.getlist('incumplido'))
         messages.warning(request, f'{codigo} observado: vuelve al analista para su corrección.')
     except flujo.TransicionInvalida as error:
         messages.error(request, str(error))

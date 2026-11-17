@@ -101,7 +101,7 @@ def detalle(request, pk, codigo):
         'criterios': requisito.criterios.all(),
         'form_criterio': CriterioForm() if editable else None,
         'criterios_sugeridos': _sugeridos(request, requisito) if editable else None,
-        'observaciones': requisito.observaciones.select_related('autor', 'resuelta_por'),
+        'observaciones': requisito.observaciones.select_related('autor', 'resuelta_por', 'funcion_revision'),
         'historial': requisito.actividades.select_related('usuario')[:6],
         'plantillas': PatronEars.objects.filter(activo=True),
         'editable': editable,
@@ -116,8 +116,10 @@ def detalle(request, pk, codigo):
         'tiene_marcadores': ears.tiene_marcadores(requisito.enunciado_final),
         # Parte 7: flujo de revisión
         'problemas_envio': flujo.problemas_para_enviar(requisito) if editable else [],
-        'puede_revisar': tiene_acceso(request.user, 'revisar') and requisito.estado == EstadoFlujo.EN_REVISION,
-        'dictamenes': requisito.dictamenes.select_related('revisor'),
+        # La fila de la función que le toca dictaminar al usuario (None si no le toca)
+        'mi_fila': flujo.fila_del_revisor(requisito, request.user) if tiene_acceso(request.user, 'revisar') else None,
+        'funciones_revision': flujo.estado_revision(requisito) if requisito.estado != EstadoFlujo.BORRADOR else [],
+        'dictamenes': requisito.dictamenes.select_related('revisor', 'funcion_revision'),
         'categorias': CategoriaObservacion.choices,
     })
 

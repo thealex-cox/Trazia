@@ -120,6 +120,9 @@ class ProyectoMiembro(models.Model):
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     rol_en_proyecto = models.CharField(max_length=10, choices=RolMiembro.choices)
+    # Solo para revisores. Vacía = revisor general: revisa todos los requisitos sin lista de verificación
+    funcion_revision = models.ForeignKey(
+        'catalogos.FuncionRevision', on_delete=models.PROTECT, null=True, blank=True, related_name='miembros')
     asignado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -129,10 +132,17 @@ class ProyectoMiembro(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['proyecto', 'usuario'], name='proyectos_proyecto_miembro_uk'),
             restriccion_opciones('proyectos_proyecto_miembro', 'rol_en_proyecto', RolMiembro),
+            models.CheckConstraint(
+                condition=Q(rol_en_proyecto=RolMiembro.REVISOR) | Q(funcion_revision__isnull=True),
+                name='proyectos_proyecto_miembro_funcion_solo_revisor'),
         ]
 
     def __str__(self):
         return f'{self.usuario} en {self.proyecto.codigo}'
+
+    @property
+    def nombre_funcion(self):
+        return self.funcion_revision.nombre if self.funcion_revision_id else 'General'
 
 
 class Modulo(models.Model):

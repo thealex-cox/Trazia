@@ -6,7 +6,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
-from apps.catalogos.models import TipoFuente
+from apps.catalogos.models import FuncionRevision, TipoFuente
 from apps.cuentas.roles import ANALISTA, REVISOR
 
 from . import texto as utilidades_texto
@@ -32,6 +32,10 @@ class ProyectoForm(forms.ModelForm):
     analista = UsuarioChoiceField(label='Analista', queryset=usuarios_con_rol(ANALISTA))
     revisor = UsuarioChoiceField(label='Revisor', queryset=usuarios_con_rol(REVISOR), required=False,
                                  empty_label='Sin asignar')
+    funcion_revisor = forms.ModelChoiceField(
+        label='Función del revisor', queryset=FuncionRevision.objects.none(), required=False,
+        empty_label='General (revisa todo)',
+        help_text='Puedes sumar más revisores con otras funciones desde la tarjeta «Equipo».')
 
     class Meta:
         model = Proyecto
@@ -58,9 +62,10 @@ class ProyectoForm(forms.ModelForm):
         # Los querysets se vuelven a evaluar en cada petición (usuarios nuevos aparecen sin reiniciar)
         self.fields['analista'].queryset = usuarios_con_rol(ANALISTA)
         self.fields['revisor'].queryset = usuarios_con_rol(REVISOR)
+        self.fields['funcion_revisor'].queryset = FuncionRevision.objects.filter(activa=True)
         if self.instance.pk:
             # Al editar, el equipo se gestiona aparte (tarjeta "Equipo")
-            del self.fields['analista'], self.fields['revisor']
+            del self.fields['analista'], self.fields['revisor'], self.fields['funcion_revisor']
             self.fields['cliente_nombre'].initial = self.instance.cliente.nombre
         for campo in self.fields.values():
             campo.widget.attrs.setdefault('class', 'form-select' if isinstance(campo.widget, forms.Select) else 'form-control')
@@ -89,13 +94,21 @@ class ProyectoForm(forms.ModelForm):
                 proyecto=proyecto, usuario=self.cleaned_data['analista'], rol_en_proyecto=RolMiembro.ANALISTA)
             if self.cleaned_data.get('revisor'):
                 ProyectoMiembro.objects.create(
-                    proyecto=proyecto, usuario=self.cleaned_data['revisor'], rol_en_proyecto=RolMiembro.REVISOR)
+                    proyecto=proyecto, usuario=self.cleaned_data['revisor'], rol_en_proyecto=RolMiembro.REVISOR,
+                    funcion_revision=self.cleaned_data.get('funcion_revisor'))
         return proyecto
 
 
 class MiembroForm(forms.Form):
-    """Agregar un usuario al equipo del proyecto. El rol en el proyecto sale de su rol en la plataforma."""
+    """
+    Agregar un usuario al equipo del proyecto. El rol en el proyecto sale de su
+    rol en la plataforma; a los revisores se les asigna además una función.
+    """
     usuario = UsuarioChoiceField(label='Usuario', queryset=get_user_model().objects.none())
+    funcion_revision = forms.ModelChoiceField(
+        label='Función (solo revisores)', queryset=FuncionRevision.objects.none(), required=False,
+        empty_label='General (revisa todo)',
+        help_text='Cada función revisa los requisitos de su alcance con su propia lista de verificación.')
 
     def __init__(self, *args, proyecto, **kwargs):
         super().__init__(*args, **kwargs)
@@ -105,13 +118,22 @@ class MiembroForm(forms.Form):
             get_user_model().objects.filter(is_active=True, groups__name__in=[ANALISTA, REVISOR])
             .exclude(pk__in=ya_miembros).order_by('first_name', 'username'))
         self.fields['usuario'].widget.attrs['class'] = 'form-select'
+        self.fields['funcion_revision'].queryset = FuncionRevision.objects.filter(activa=True)
+        self.fields['funcion_revision'].widget.attrs['class'] = 'form-select'
+
+    def clean(self):
+        datos = super().clean()
+        usuario = datos.get('usuario')
+        self.es_analista = bool(usuario) and usuario.groups.filter(name=ANALISTA).exists()
+        if self.es_analista and datos.get('funcion_revision'):
+            self.add_error('funcion_revision', 'La función de revisión solo se asigna a revisores.')
+        return datos
 
     def save(self):
-        usuario = self.cleaned_data['usuario']
-        es_analista = usuario.groups.filter(name=ANALISTA).exists()
         return ProyectoMiembro.objects.create(
-            proyecto=self.proyecto, usuario=usuario,
-            rol_en_proyecto=RolMiembro.ANALISTA if es_analista else RolMiembro.REVISOR)
+            proyecto=self.proyecto, usuario=self.cleaned_data['usuario'],
+            rol_en_proyecto=RolMiembro.ANALISTA if self.es_analista else RolMiembro.REVISOR,
+            funcion_revision=None if self.es_analista else self.cleaned_data.get('funcion_revision'))
 
 
 # --- Ingesta de texto (Parte 3) ---

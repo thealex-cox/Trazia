@@ -21,6 +21,7 @@
       <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ears"><i class="bi bi-braces me-1"></i> Plantillas EARS</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#iso"><i class="bi bi-diagram-3 me-1"></i> Taxonomía ISO/IEC 25010</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reglas"><i class="bi bi-spellcheck me-1"></i> Reglas y defectos</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#revision"><i class="bi bi-people me-1"></i> Funciones de revisión</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#modelos"><i class="bi bi-cpu me-1"></i> Modelos y fuentes</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#srs"><i class="bi bi-file-earmark-text me-1"></i> Fases y SRS</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#portada"><i class="bi bi-window me-1"></i> Página de inicio</button></li>
@@ -86,6 +87,26 @@
             <td class="fw-semibold">{{ t.nombre }}</td><td class="small text-muted">{{ t.descripcion }}</td><td class="small">{{ t.reglas_n }}</td><td class="small">{{ t.usos }}</td>
             <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='tipo-defecto' obj=t usos=t.reglas_n|add:t.usos %}</td>
           </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="revision">
+      <div class="p-3 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="small text-muted">Cada revisor del proyecto tiene una función. Un requisito queda aprobado cuando aprueban todas las funciones que le corresponden.</span>
+        <a href="{% url 'catalogos:nuevo' 'funcion-revision' %}" data-modal-remoto class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva función</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead><tr><th>Función</th><th>Revisa</th><th>Lista de verificación</th><th>Usos</th><th>Activa</th><th></th></tr></thead>
+          <tbody>{% for f in funciones_revision %}<tr{% if not f.activa %} class="text-muted"{% endif %}>
+            <td><i class="bi {{ f.icono|default:'bi-person-check' }} me-1"></i><strong>{{ f.nombre }}</strong><div class="small text-muted">{{ f.descripcion }}</div></td>
+            <td class="small">{{ f.get_alcance_display }}{% for c in f.caracteristicas.all %}{% if forloop.first %}: {% endif %}{{ c }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+            <td class="small"><ul class="mb-0 ps-3">{% for item in f.items %}<li>{{ item }}</li>{% empty %}<li class="text-muted">Sin puntos</li>{% endfor %}</ul></td>
+            <td class="small">{{ f.usos }}</td>
+            <td>{% include 'catalogos/_interruptor.html' with tipo='funcion-revision' obj=f activo=f.activa %}</td>
+            <td class="text-end text-nowrap">{% include 'catalogos/_acciones.html' with tipo='funcion-revision' obj=f usos=f.usos %}</td>
+          </tr>{% empty %}<tr><td colspan="6" class="small text-muted">No hay funciones. Ejecuta <code>python manage.py cargar_catalogos</code>.</td></tr>{% endfor %}</tbody>
         </table>
       </div>
     </div>

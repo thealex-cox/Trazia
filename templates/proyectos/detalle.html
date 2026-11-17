@@ -84,7 +84,8 @@
         {% for m in equipo %}
         <li class="list-group-item d-flex gap-2 align-items-center">
           <span class="avatar">{{ m.usuario|iniciales }}</span>
-          <div class="flex-grow-1"><strong class="d-block">{{ m.usuario|nombre_usuario }}</strong><small class="text-muted">{{ m.get_rol_en_proyecto_display }}</small></div>
+          <div class="flex-grow-1"><strong class="d-block">{{ m.usuario|nombre_usuario }}</strong><small class="text-muted">{{ m.get_rol_en_proyecto_display }}</small>
+            {% if m.rol_en_proyecto == 'revisor' %}<span class="badge badge-soft-primary ms-1"><i class="bi {{ m.funcion_revision.icono|default:'bi-person-check' }} me-1"></i>{{ m.nombre_funcion }}</span>{% endif %}</div>
           {% if puede_gestionar %}
           <form method="post" action="{% url 'proyectos:quitar_miembro' proyecto.pk m.pk %}" class="m-0">{% csrf_token %}
             <button class="btn btn-sm btn-light border" title="Quitar del equipo"><i class="bi bi-x-lg"></i></button>
@@ -155,7 +156,8 @@
       <div class="modal-header"><h5 class="modal-title">Agregar al equipo</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
         {% include 'partials/campo.html' with campo=form_miembro.usuario %}
-        <div class="form-text">El rol en el proyecto (analista o revisor) se toma del rol del usuario en la plataforma.</div>
+        <div class="form-text mb-3">El rol en el proyecto (analista o revisor) se toma del rol del usuario en la plataforma.</div>
+        {% include 'partials/campo.html' with campo=form_miembro.funcion_revision %}
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Agregar</button></div>
     </form>

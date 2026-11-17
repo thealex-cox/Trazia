@@ -212,3 +212,34 @@ class AuditoriaTests(TestCase):
         modelo_admin = admin.site._registry[RegistroActividad]
         self.assertFalse(modelo_admin.has_change_permission(None))
         self.assertFalse(modelo_admin.has_delete_permission(None))
+
+
+class CargarDemoTests(TestCase):
+    """El proyecto demo recorre el flujo completo con tres revisores por función."""
+
+    def test_demo_con_revision_por_funciones(self):
+        import shutil
+        import tempfile
+        from io import StringIO
+
+        from django.core.management import call_command
+        from django.test import override_settings
+
+        from apps.revision import flujo
+
+        media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=media):
+                call_command('cargar_demo', stdout=StringIO())
+        finally:
+            shutil.rmtree(media, ignore_errors=True)
+        proyecto = Proyecto.objects.get()
+        funciones = set(proyecto.proyectomiembro_set.filter(rol_en_proyecto=RolMiembro.REVISOR)
+                        .values_list('funcion_revision__nombre', flat=True))
+        self.assertEqual(funciones, {'Negocio', 'Técnica', 'Calidad (QA)'})
+        estados = list(proyecto.requisitos.values_list('estado', flat=True))
+        self.assertEqual((estados.count('aprobado'), estados.count('observado'), estados.count('en_revision')),
+                         (10, 1, 1))
+        # El que quedó en revisión ya tiene Negocio y Técnica; le falta Calidad
+        pendiente = proyecto.requisitos.get(estado='en_revision')
+        self.assertEqual([f['aprobada'] for f in flujo.estado_revision(pendiente)], [True, True, False])

@@ -128,6 +128,63 @@ class SubcaracteristicaCalidad(models.Model):
         return f'{self.caracteristica_calidad} / {self.nombre}'
 
 
+class AlcanceFuncion(models.TextChoices):
+    TODOS = 'todos', 'Todos los requisitos'
+    FUNCIONALES = 'funcionales', 'Solo funcionales'
+    NO_FUNCIONALES = 'no_funcionales', 'Solo no funcionales'
+
+
+class FuncionRevision(models.Model):
+    """
+    Especialidad de un revisor (negocio, técnica, calidad, seguridad...). Cada
+    función revisa los requisitos de su alcance con su propia lista de
+    verificación, basada en las características de ISO/IEC/IEEE 29148.
+    """
+    nombre = models.CharField(max_length=60, unique=True)
+    descripcion = models.TextField(blank=True)
+    alcance = models.CharField(max_length=15, choices=AlcanceFuncion.choices, default=AlcanceFuncion.TODOS)
+    # Con alcance «no funcionales»: si se eligen características, solo revisa esas (p. ej. Seguridad)
+    caracteristicas = models.ManyToManyField(
+        CaracteristicaCalidad, blank=True, related_name='funciones_revision',
+        db_table='catalogos_funcion_revision_caracteristica')
+    lista_verificacion = models.TextField(blank=True)  # un punto por línea
+    icono = models.CharField(max_length=40, blank=True, default='bi-person-check')
+    orden = models.PositiveSmallIntegerField(default=0)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'catalogos_funcion_revision'
+        verbose_name = 'función de revisión'
+        verbose_name_plural = 'funciones de revisión'
+        ordering = ['orden', 'nombre']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(alcance__in=AlcanceFuncion.values),
+                                   name='catalogos_funcion_revision_alcance_valido'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+    def items(self):
+        """Los puntos de la lista de verificación (sin líneas vacías)."""
+        return [linea.strip() for linea in self.lista_verificacion.splitlines() if linea.strip()]
+
+    def aplica_a(self, requisito):
+        """¿Este requisito le corresponde a la función?"""
+        from apps.requisitos.models import TipoRequisito  # import local: evita ciclo entre apps
+        if self.alcance == AlcanceFuncion.FUNCIONALES:
+            return requisito.tipo == TipoRequisito.FUNCIONAL
+        if self.alcance == AlcanceFuncion.NO_FUNCIONALES:
+            if requisito.tipo != TipoRequisito.NO_FUNCIONAL:
+                return False
+            caracteristicas = {c.pk for c in self.caracteristicas.all()}
+            if not caracteristicas:
+                return True
+            sub = requisito.subcaracteristica_calidad
+            return sub is not None and sub.caracteristica_calidad_id in caracteristicas
+        return True
+
+
 class TipoDefecto(models.Model):
     """Defecto de redacción según ISO/IEC/IEEE 29148 (ambigüedad, incompletitud, etc.)."""
     nombre = models.CharField(max_length=60, unique=True)

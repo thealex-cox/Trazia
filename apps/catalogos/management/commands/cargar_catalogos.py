@@ -3,7 +3,7 @@ from django.db import transaction
 
 from apps.catalogos import datos_iniciales as datos
 from apps.catalogos.models import (
-    CaracteristicaCalidad, FasePipeline, ModeloLenguaje, PatronEars, PlantillaSrs,
+    CaracteristicaCalidad, FasePipeline, FuncionRevision, ModeloLenguaje, PatronEars, PlantillaSrs,
     ReglaLexica, SeccionSrs, SubcaracteristicaCalidad, TipoDefecto, TipoFuente,
 )
 
@@ -50,6 +50,14 @@ class Command(BaseCommand):
         for numero, titulo in datos.SECCIONES_SRS:
             SeccionSrs.objects.update_or_create(numero=numero, defaults={'titulo': titulo})
 
+        for orden, nombre, icono, alcance, caracteristicas, descripcion, lista in datos.FUNCIONES_REVISION:
+            # get_or_create: si el administrador ya ajustó una función, no se pisan sus cambios
+            funcion, creada = FuncionRevision.objects.get_or_create(nombre=nombre, defaults={
+                'orden': orden, 'icono': icono, 'alcance': alcance, 'descripcion': descripcion,
+                'lista_verificacion': '\n'.join(lista)})
+            if creada:
+                funcion.caracteristicas.set(CaracteristicaCalidad.objects.filter(nombre__in=caracteristicas))
+
         resumen = {
             'Tipos de fuente': TipoFuente.objects.count(),
             'Modelos de lenguaje': ModeloLenguaje.objects.count(),
@@ -61,6 +69,7 @@ class Command(BaseCommand):
             'Reglas léxicas': ReglaLexica.objects.count(),
             'Plantillas SRS': PlantillaSrs.objects.count(),
             'Secciones SRS': SeccionSrs.objects.count(),
+            'Funciones de revisión': FuncionRevision.objects.count(),
         }
         for tabla, total in resumen.items():
             self.stdout.write(f'  {tabla}: {total}')

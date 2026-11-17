@@ -6,7 +6,7 @@
   <div>
     {% include 'partials/migas.html' with actual='Bandeja de revisión' %}
     <h1>Bandeja de revisión</h1>
-    <p>{% if puede.revisar %}Requisitos enviados por los analistas que esperan tu observación o aprobación.{% else %}Requisitos que esperan la decisión del revisor. Como administrador los ves en solo lectura.{% endif %}</p>
+    <p>{% if puede.revisar %}Requisitos que esperan tu dictamen. Cada función (negocio, técnica, calidad…) revisa lo suyo con su lista de verificación; el requisito queda aprobado cuando aprueban todas.{% else %}Requisitos que esperan la decisión del revisor. Como administrador los ves en solo lectura.{% endif %}</p>
   </div>
 </div>
 
@@ -48,31 +48,18 @@
           </div>
           {% if r.observaciones.all %}
           <details class="small mb-3"><summary class="text-muted">Observaciones anteriores ({{ r.observaciones.all|length }})</summary>
-            {% for o in r.observaciones.all %}<div class="mt-1"><strong>{{ o.autor|nombre_usuario }}</strong> · {{ o.get_categoria_display }}: {{ o.texto }} <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %}">{{ o.get_estado_display }}</span></div>{% endfor %}
+            {% for o in r.observaciones.all %}<div class="mt-1"><strong>{{ o.autor|nombre_usuario }}</strong>{% if o.funcion_revision %} ({{ o.funcion_revision }}){% endif %} · {{ o.get_categoria_display }}: {{ o.texto }} <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %}">{{ o.get_estado_display }}</span></div>{% endfor %}
           </details>
           {% endif %}
-          {% if puede.revisar %}
-          <div class="d-flex gap-2 flex-wrap">
-            <form method="post" action="{% url 'revision:aprobar' r.proyecto_id r.codigo %}" class="m-0">{% csrf_token %}
-              <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
-              <button class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Aprobar</button>
-            </form>
-            <button class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#observar{{ r.pk }}"><i class="bi bi-chat-left-text"></i> Observar</button>
-          </div>
-          <form method="post" action="{% url 'revision:observar' r.proyecto_id r.codigo %}" class="collapse border rounded p-3 mt-2" id="observar{{ r.pk }}">{% csrf_token %}
-            <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
-            <div class="row g-2">
-              <div class="col-md-4"><select name="categoria" class="form-select form-select-sm">{% for v, e in categorias %}<option value="{{ v }}">{{ e }}</option>{% endfor %}</select></div>
-              <div class="col-md-8"><textarea name="texto" class="form-control form-control-sm" rows="2" minlength="10" required placeholder="¿Qué debe corregir el analista?"></textarea></div>
-            </div>
-            <div class="form-check small mt-2"><input class="form-check-input" type="checkbox" name="solicitar_cambio" id="cambio{{ r.pk }}"><label class="form-check-label" for="cambio{{ r.pk }}">Es un cambio de alcance (no solo de redacción)</label></div>
-            <button class="btn btn-sm btn-warning mt-2">Enviar observación</button>
-          </form>
-          {% endif %}
+          <div class="small mb-3"><span class="text-muted me-1">Revisión por función:</span>{% include 'revision/_funciones.html' with funciones=r.funciones %}</div>
+          {% if r.mi_fila %}{% include 'revision/_dictaminar.html' with fila=r.mi_fila id=r.pk %}{% endif %}
         </div>
         {% empty %}
-        <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay requisitos esperando revisión.</div>
+        <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay requisitos esperando {% if puede.revisar %}tu revisión{% else %}revisión{% endif %}.</div>
         {% endfor %}
+        {% if puede.revisar and en_otras_funciones %}
+        <div class="list-group-item small text-muted"><i class="bi bi-people me-1"></i>{{ en_otras_funciones }} requisito{{ en_otras_funciones|pluralize }} en revisión esperan a otras funciones (ya diste tu dictamen o no te corresponde).</div>
+        {% endif %}
       </div>
     </div>
   </div>

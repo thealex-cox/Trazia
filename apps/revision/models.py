@@ -19,7 +19,13 @@ class DictamenRequisito(models.Model):
 
     requisito = models.ForeignKey('requisitos.Requisito', on_delete=models.CASCADE, related_name='dictamenes')
     revisor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='dictamenes')
+    # Función con la que dictaminó (vacía = revisor general) y en qué ronda de revisión
+    funcion_revision = models.ForeignKey(
+        'catalogos.FuncionRevision', on_delete=models.PROTECT, null=True, blank=True, related_name='dictamenes')
+    ronda = models.PositiveSmallIntegerField(default=0)
     decision = models.CharField(max_length=20, choices=DecisionDictamen.choices)
+    # Copia de la lista de verificación en ese momento: [{"punto": "...", "cumple": true}, ...]
+    verificacion = models.JSONField(default=list, blank=True)
     creado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -33,6 +39,14 @@ class DictamenRequisito(models.Model):
 
     def __str__(self):
         return f'{self.requisito}: {self.get_decision_display()}'
+
+    @property
+    def nombre_funcion(self):
+        return self.funcion_revision.nombre if self.funcion_revision_id else 'General'
+
+    @property
+    def incumplidos(self):
+        return [v['punto'] for v in self.verificacion if not v.get('cumple')]
 
 
 class CategoriaObservacion(models.TextChoices):
@@ -53,6 +67,8 @@ class Observacion(models.Model):
 
     requisito = models.ForeignKey('requisitos.Requisito', on_delete=models.CASCADE, related_name='observaciones')
     autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='observaciones')
+    funcion_revision = models.ForeignKey(
+        'catalogos.FuncionRevision', on_delete=models.PROTECT, null=True, blank=True, related_name='observaciones')
     categoria = models.CharField(
         max_length=15, choices=CategoriaObservacion.choices, default=CategoriaObservacion.OTRO)
     texto = models.TextField()

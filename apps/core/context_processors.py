@@ -35,8 +35,16 @@ def _proyecto_actual(request):
 
 
 def _pendientes_revision(user):
-    """Requisitos en revisión de los proyectos que el usuario puede ver (insignia del menú)."""
+    """
+    Insignia del menú. Para un revisor: los requisitos que esperan el dictamen
+    de su función. Para quien solo supervisa: todos los que están en revisión.
+    """
     from apps.core.opciones import EstadoFlujo
+    from apps.cuentas.roles import tiene_acceso
     from apps.proyectos.permisos import proyectos_visibles
     from apps.requisitos.models import Requisito
-    return Requisito.objects.filter(proyecto__in=proyectos_visibles(user), estado=EstadoFlujo.EN_REVISION).count()
+    from apps.revision import flujo
+    en_revision = Requisito.objects.filter(proyecto__in=proyectos_visibles(user), estado=EstadoFlujo.EN_REVISION)
+    if not tiene_acceso(user, 'revisar'):
+        return en_revision.count()
+    return len(flujo.pendientes_de(user, en_revision.select_related('proyecto')))

@@ -11,6 +11,14 @@ DATOS = {
     'revisor': {'first_name': 'María Fernanda', 'last_name': 'León', 'email': 'mleon@trazia.ec', 'rol': REVISOR},
 }
 
+# Revisores adicionales para mostrar la revisión por funciones (no aparecen en la pantalla de inicio de sesión)
+REVISORES_EXTRA = [
+    {'usuario': 'revisor_tecnico', 'clave': 'Revisor2026!', 'first_name': 'Jorge', 'last_name': 'Paredes',
+     'email': 'jparedes@trazia.ec'},
+    {'usuario': 'revisor_qa', 'clave': 'Revisor2026!', 'first_name': 'Lucía', 'last_name': 'Mora',
+     'email': 'lmora@trazia.ec'},
+]
+
 
 class Command(BaseCommand):
     help = 'Crea los grupos de roles y una cuenta de demostración por cada rol.'
@@ -29,3 +37,12 @@ class Command(BaseCommand):
             usuario.groups.set([Group.objects.get(name=rol)])
             accion = 'Creado' if creado else 'Actualizado'
             self.stdout.write(self.style.SUCCESS(f'{accion}: {usuario.username} ({rol})'))
+
+        for cuenta in REVISORES_EXTRA:
+            datos = {k: v for k, v in cuenta.items() if k not in ('usuario', 'clave')}
+            usuario, creado = User.objects.update_or_create(username=cuenta['usuario'], defaults=datos)
+            usuario.set_password(cuenta['clave'])
+            usuario.save()
+            usuario.groups.set([Group.objects.get(name=REVISOR)])
+            accion = 'Creado' if creado else 'Actualizado'
+            self.stdout.write(self.style.SUCCESS(f'{accion}: {usuario.username} ({REVISOR})'))

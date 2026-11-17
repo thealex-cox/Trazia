@@ -1,0 +1,39 @@
+{% comment %}
+Aprobar u observar un requisito con la lista de verificación de la función del revisor.
+Uso: {% include 'revision/_dictaminar.html' with r=requisito fila=mi_fila id=requisito.pk %}
+{% endcomment %}
+<div class="small mb-2"><span class="badge badge-soft-primary"><i class="bi {{ fila.icono }} me-1"></i>Revisas como: {{ fila.nombre }}</span>
+  {% if fila.funcion.descripcion %}<span class="text-muted ms-1">{{ fila.funcion.descripcion }}</span>{% endif %}</div>
+<form method="post" action="{% url 'revision:aprobar' r.proyecto_id r.codigo %}" class="m-0">{% csrf_token %}
+  <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
+  {% if fila.items %}
+  <div class="border rounded p-2 mb-2 small">
+    <div class="fw-semibold mb-1"><i class="bi bi-list-check me-1"></i>Lista de verificación (confirma todos los puntos para aprobar)</div>
+    {% for item in fila.items %}
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="verificado" value="{{ forloop.counter0 }}" id="v{{ id }}-{{ forloop.counter0 }}" required>
+      <label class="form-check-label" for="v{{ id }}-{{ forloop.counter0 }}">{{ item }}</label></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Aprobar{% if fila.funcion %} ({{ fila.nombre }}){% endif %}</button>
+    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#observar{{ id }}"><i class="bi bi-chat-left-text"></i> Observar</button>
+  </div>
+</form>
+<form method="post" action="{% url 'revision:observar' r.proyecto_id r.codigo %}" class="collapse border rounded p-3 mt-2" id="observar{{ id }}">{% csrf_token %}
+  <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
+  {% if fila.items %}
+  <div class="small mb-2"><div class="fw-semibold mb-1">¿Qué puntos no cumple?</div>
+    {% for item in fila.items %}
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="incumplido" value="{{ forloop.counter0 }}" id="i{{ id }}-{{ forloop.counter0 }}">
+      <label class="form-check-label" for="i{{ id }}-{{ forloop.counter0 }}">{{ item }}</label></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="row g-2">
+    <div class="col-md-4"><select name="categoria" class="form-select form-select-sm">{% for v, e in categorias %}<option value="{{ v }}">{{ e }}</option>{% endfor %}</select></div>
+    <div class="col-md-8"><textarea name="texto" class="form-control form-control-sm" rows="2" minlength="10" required placeholder="¿Qué debe corregir el analista?"></textarea></div>
+  </div>
+  <div class="form-check small mt-2"><input class="form-check-input" type="checkbox" name="solicitar_cambio" id="cambio{{ id }}"><label class="form-check-label" for="cambio{{ id }}">Es un cambio de alcance (no solo de redacción)</label></div>
+  <button class="btn btn-sm btn-warning mt-2">Enviar observación</button>
+</form>

@@ -66,6 +66,8 @@ class Requisito(models.Model):
     enunciado_final = models.TextField(blank=True)
     prioridad = models.CharField(max_length=6, choices=Prioridad.choices, blank=True)
     estado = models.CharField(max_length=12, choices=EstadoFlujo.choices, default=EstadoFlujo.BORRADOR)
+    # Sube cada vez que se envía a revisión: solo cuentan los dictámenes de la ronda actual
+    ronda_revision = models.PositiveSmallIntegerField(default=0)
     fragmentos = models.ManyToManyField(
         FragmentoOrigen, through='RequisitoFragmento', related_name='requisitos')
     creado_en = models.DateTimeField(auto_now_add=True)

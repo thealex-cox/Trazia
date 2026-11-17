@@ -16,7 +16,7 @@ from django import forms
 from apps.portada.models import Diapositiva, PreguntaFrecuente
 
 from .models import (
-    CaracteristicaCalidad, FasePipeline, ModeloLenguaje, PatronEars, PlantillaSrs, ReglaLexica, SeccionSrs,
+    CaracteristicaCalidad, FasePipeline, FuncionRevision, ModeloLenguaje, PatronEars, PlantillaSrs, ReglaLexica, SeccionSrs,
     SubcaracteristicaCalidad, TipoDefecto, TipoFuente,
 )
 
@@ -78,6 +78,25 @@ class ReglaLexicaForm(FormularioCatalogo):
                                 'como palabra completa (también su plural).',
                       'codigo': 'Por ejemplo RL-07.'}
         widgets = {'patron': forms.Textarea(attrs={'rows': 2})}
+
+
+class FuncionRevisionForm(FormularioCatalogo):
+    class Meta:
+        model = FuncionRevision
+        fields = ['nombre', 'descripcion', 'alcance', 'caracteristicas', 'lista_verificacion', 'icono', 'orden',
+                  'activa']
+        labels = {'caracteristicas': 'Características ISO/IEC 25010', 'lista_verificacion': 'Lista de verificación',
+                  'descripcion': 'Descripción'}
+        help_texts = {
+            'alcance': 'Qué requisitos le toca revisar a esta función.',
+            'caracteristicas': 'Solo con alcance «no funcionales»: limita la función a esas características '
+                               '(p. ej. Seguridad). Vacío = todos los no funcionales.',
+            'lista_verificacion': 'Un punto por línea. El revisor debe confirmarlos todos para aprobar.',
+            'icono': 'Nombre de un icono de Bootstrap Icons, p. ej. bi-shield-lock.',
+        }
+        widgets = {'descripcion': forms.Textarea(attrs={'rows': 2}),
+                   'lista_verificacion': forms.Textarea(attrs={'rows': 5}),
+                   'caracteristicas': forms.SelectMultiple(attrs={'size': 6})}
 
 
 class TipoFuenteForm(FormularioCatalogo):
@@ -193,6 +212,10 @@ CATALOGOS = {
     'tipo-defecto': Catalogo('tipo de defecto', TipoDefecto, TipoDefectoForm, 'reglas'),
     'regla': Catalogo('regla léxica', ReglaLexica, ReglaLexicaForm, 'reglas', campo_activo='activa'),
     'modelo': Catalogo('modelo de lenguaje', ModeloLenguaje, ModeloLenguajeForm, 'modelos', campo_activo='activo'),
+    'funcion-revision': Catalogo('función de revisión', FuncionRevision, FuncionRevisionForm, 'revision',
+                                 campo_activo='activa',
+                                 aviso='Los cambios en la lista de verificación valen para los dictámenes nuevos; '
+                                       'los anteriores guardan la lista que se usó en su momento.'),
     'tipo-fuente': Catalogo('tipo de fuente', TipoFuente, TipoFuenteForm, 'modelos', campo_activo='activo'),
     'fase': Catalogo('fase del pipeline', FasePipeline, FaseForm, 'srs', crear=False, eliminar=False,
                      aviso='Las 6 fases son fijas: solo se cambia cómo se muestran.'),

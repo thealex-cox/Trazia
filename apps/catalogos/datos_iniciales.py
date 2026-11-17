@@ -108,3 +108,29 @@ SECCIONES_SRS = [
     (5, 'Matriz de trazabilidad'),
     (6, 'Glosario'),
 ]
+
+# Funciones de revisión: (orden, nombre, icono, alcance, características ISO 25010, descripción, lista de verificación)
+# Cada punto de la lista corresponde a una característica de un buen requisito según ISO/IEC/IEEE 29148 (5.2.5).
+FUNCIONES_REVISION = [
+    (1, 'Negocio', 'bi-briefcase', 'todos', [],
+     'El interesado confirma que el requisito refleja una necesidad real y está dentro del alcance.',
+     ['Responde a una necesidad real del cliente o del usuario (necesario)',
+      'Está dentro del alcance acordado del proyecto (apropiado)',
+      'La prioridad MoSCoW refleja su importancia para el negocio']),
+    (2, 'Técnica', 'bi-gear', 'todos', [],
+     'Comprueba que el requisito se puede construir y que no choca con los demás.',
+     ['Es factible con la tecnología, el tiempo y el presupuesto disponibles (factible)',
+      'No contradice a otros requisitos del proyecto (consistente)',
+      'Dice qué debe hacer el sistema, no cómo implementarlo (libre de implementación)']),
+    (3, 'Calidad (QA)', 'bi-clipboard-check', 'todos', [],
+     'Revisa la redacción y que el requisito se pueda probar.',
+     ['Admite una sola interpretación (no ambiguo)',
+      'Expresa una sola capacidad o condición (singular)',
+      'Los criterios Dado-Cuando-Entonces permiten probarlo (verificable)',
+      'No le falta información (completo)']),
+    (4, 'Seguridad', 'bi-shield-lock', 'no_funcionales', ['Seguridad'],
+     'Revisa los requisitos no funcionales de seguridad de la información.',
+     ['Identifica qué información o recurso se protege',
+      'Indica quién puede acceder y en qué condiciones',
+      'Cumple la normativa aplicable (p. ej. protección de datos personales)']),
+]

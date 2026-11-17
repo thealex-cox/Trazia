@@ -1,0 +1,11 @@
+{% load ui %}{# Avance de la revisión por función. Uso: {% include 'revision/_funciones.html' with funciones=r.funciones %} #}
+<div class="d-flex flex-wrap gap-1">
+  {% for f in funciones %}
+  <span class="badge badge-soft-{% if f.aprobada %}success{% elif f.dictamen %}warning{% else %}secondary{% endif %}"
+        title="{{ f.revisores|join:', ' }}{% if f.dictamen %} · {{ f.dictamen.get_decision_display }} por {{ f.dictamen.revisor|nombre_usuario }} el {{ f.dictamen.creado_en|date:'d/m/Y H:i' }}{% endif %}">
+    <i class="bi {% if f.aprobada %}bi-check-circle{% elif f.dictamen %}bi-exclamation-circle{% else %}bi-hourglass-split{% endif %} me-1"></i>{{ f.nombre }}
+  </span>
+  {% empty %}
+  <span class="small text-muted">El proyecto no tiene revisores asignados.</span>
+  {% endfor %}
+</div>

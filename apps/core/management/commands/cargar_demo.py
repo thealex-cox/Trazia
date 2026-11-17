@@ -19,7 +19,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from apps.catalogos.models import ModeloLenguaje, PatronEars, PlantillaSrs, TipoFuente
+from apps.catalogos.models import FuncionRevision, ModeloLenguaje, PatronEars, PlantillaSrs, TipoFuente
 from apps.core.actividad import registrar
 from apps.documentos import versiones
 from apps.proyectos import pipeline
@@ -92,9 +92,14 @@ DECISIONES = {
         'texto': 'El sistema deberá enviar un recordatorio por SMS al paciente 24 horas antes de su cita.'},
 }
 
-# Lo que hace el REVISOR (el resto se aprueba)
+# Revisores del proyecto demo: (usuario, función de revisión)
+EQUIPO_REVISION = [('revisor', 'Negocio'), ('revisor_tecnico', 'Técnica'), ('revisor_qa', 'Calidad (QA)')]
+
+# Lo que hace la revisora de Calidad (el resto se aprueba). El último valor son los puntos
+# de su lista de verificación que no se cumplen (3 = «No le falta información (completo)»).
 OBSERVAR = ('llegar un correo', 'incompletitud',
-            'Indica qué datos debe incluir el correo (fecha, hora, médico y consultorio) y en cuánto tiempo debe llegar.')
+            'Indica qué datos debe incluir el correo (fecha, hora, médico y consultorio) y en cuánto tiempo debe llegar.',
+            [3])
 DEJAR_EN_REVISION = 'recordatorio por SMS'
 
 GLOSARIO = [
@@ -132,6 +137,8 @@ class Command(BaseCommand):
         self.stdout.write(f'  Requisitos por estado: {estados}')
         self.stdout.write(f'  SRS: versión {proyecto.versiones_srs.first().numero_version} (borrador)')
         self.stdout.write('  Entra como analista / Analista2026!  o  revisor / Revisor2026!')
+        self.stdout.write('  Revisores por función: revisor (Negocio), revisor_tecnico (Técnica), '
+                          'revisor_qa (Calidad) · clave Revisor2026!')
 
     # --- Pasos ---
 
@@ -149,7 +156,7 @@ class Command(BaseCommand):
     @transaction.atomic
     def _crear(self):
         usuarios = get_user_model().objects
-        analista, revisor = usuarios.get(username='analista'), usuarios.get(username='revisor')
+        analista = usuarios.get(username='analista')
         hoy = timezone.localdate()
 
         # 1. Proyecto y equipo
@@ -158,7 +165,13 @@ class Command(BaseCommand):
             fecha_inicio=hoy - timedelta(days=30), fecha_fin_estimada=hoy + timedelta(days=30),
             cliente=Cliente.objects.get_or_create(nombre=CLIENTE)[0], creado_por=analista)
         ProyectoMiembro.objects.create(proyecto=proyecto, usuario=analista, rol_en_proyecto=RolMiembro.ANALISTA)
-        ProyectoMiembro.objects.create(proyecto=proyecto, usuario=revisor, rol_en_proyecto=RolMiembro.REVISOR)
+        # Tres revisores, cada uno con su función
+        revisores = {}
+        for usuario, funcion in EQUIPO_REVISION:
+            revisores[funcion] = usuarios.get(username=usuario)
+            ProyectoMiembro.objects.create(proyecto=proyecto, usuario=revisores[funcion],
+                                           rol_en_proyecto=RolMiembro.REVISOR,
+                                           funcion_revision=FuncionRevision.objects.get(nombre=funcion))
         registrar(analista, proyecto, 'crear_proyecto', f'Creó el proyecto {proyecto.codigo}')
 
         # 2. Ingesta
@@ -197,14 +210,18 @@ class Command(BaseCommand):
             if criterio:
                 requisito.criterios.update(dado=criterio[0], cuando=criterio[1], entonces=criterio[2])
 
-        # 6. Revisión: se envía todo; el revisor observa uno, deja otro pendiente y aprueba el resto
+        # 6. Revisión por funciones: se envía todo. Negocio y Técnica aprueban; Calidad observa uno,
+        #    deja otro pendiente (queda en revisión con 2 de 3 funciones) y aprueba el resto.
         flujo.enviar(proyecto.requisitos.prefetch_related('criterios'), analista)
         for requisito in proyecto.requisitos.filter(estado='en_revision'):
             origen = self._origen(requisito)
+            for funcion in ('Negocio', 'Técnica'):
+                self._aprobar(requisito, revisores[funcion])
             if OBSERVAR[0] in origen:
-                flujo.observar(requisito, revisor, OBSERVAR[1], OBSERVAR[2])
+                flujo.observar(requisito, revisores['Calidad (QA)'], OBSERVAR[1], OBSERVAR[2],
+                               incumplidos=OBSERVAR[3])
             elif DEJAR_EN_REVISION not in origen:
-                flujo.aprobar(requisito, revisor)
+                self._aprobar(requisito, revisores['Calidad (QA)'])
 
         # 7. Glosario y SRS v1.0 (borrador, porque no todo está aprobado)
         for termino, definicion in GLOSARIO:
@@ -212,6 +229,14 @@ class Command(BaseCommand):
         plantilla = PlantillaSrs.objects.filter(nombre__contains='Completa').first()
         versiones.generar(proyecto, analista, plantilla, versiones.secciones_por_defecto(plantilla), '1.0')
         return proyecto
+
+    @staticmethod
+    def _aprobar(requisito, revisor):
+        """Aprueba con la función del revisor, confirmando toda su lista de verificación."""
+        requisito.refresh_from_db()
+        fila = flujo.fila_del_revisor(requisito, revisor)
+        if fila:
+            flujo.aprobar(requisito, revisor, verificados=range(len(fila['items'])))
 
     @staticmethod
     def _origen(requisito):

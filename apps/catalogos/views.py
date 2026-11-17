@@ -14,7 +14,7 @@ from apps.nlp import claude
 
 from .mantenimiento import CATALOGOS
 from .models import (
-    CaracteristicaCalidad, FasePipeline, ModeloLenguaje, PatronEars, PlantillaSrs, ReglaLexica, SeccionSrs,
+    CaracteristicaCalidad, FasePipeline, FuncionRevision, ModeloLenguaje, PatronEars, PlantillaSrs, ReglaLexica, SeccionSrs,
     TipoDefecto, TipoFuente,
 )
 
@@ -34,6 +34,8 @@ def index(request):
         'tipos_fuente': TipoFuente.objects.annotate(usos=Count('fuentes')),
         'plantillas_srs': PlantillaSrs.objects.annotate(usos=Count('versiones')),
         'secciones': SeccionSrs.objects.all(),
+        'funciones_revision': FuncionRevision.objects.prefetch_related('caracteristicas').annotate(
+            usos=Count('miembros', distinct=True) + Count('dictamenes', distinct=True)),
         'diapositivas': Diapositiva.objects.all(),
         'preguntas': PreguntaFrecuente.objects.all(),
     })
