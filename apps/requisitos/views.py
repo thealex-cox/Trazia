@@ -13,7 +13,7 @@ from apps.core.actividad import registrar
 from apps.core.busqueda import patron
 from apps.core.opciones import EstadoFlujo
 from apps.cuentas.roles import acceso, tiene_acceso
-from apps.nlp import ears
+from apps.nlp import ears, proveedores
 from apps.nlp.claude import ErrorClaude
 from apps.nlp.proveedores import ProveedorNoSoportado
 from apps.proyectos.permisos import (miembro_analista, modulos_a_cargo, motivo_fuera_de_alcance,
@@ -299,7 +299,18 @@ def sugerir_criterios(request, pk, codigo):
     if not lista:
         messages.info(request, 'No hay criterios nuevos que sugerir: los propuestos ya están agregados.')
         return redirect(destino)
-    request.session[_clave_sugeridos(requisito)] = {'modelo': str(modelo), 'lista': lista}
+    datos = {'modelo': str(modelo), 'lista': lista}
+    # Los [marcadores] se completan de una vez con valores propuestos (siguen siendo editables).
+    # Las reglas no proponen valores: con el modelo simulado quedan los corchetes para escribirlos a mano.
+    if proveedores.es_claude(modelo) and any(ears.tiene_marcadores(' '.join(c.values())) for c in lista):
+        try:
+            lista, notas, total = marcadores.completar_sugeridos(requisito, lista, modelo)
+        except (ErrorClaude, ProveedorNoSoportado) as error:
+            messages.warning(request, f'Se sugirieron los criterios, pero no se pudieron proponer valores: {error}')
+        else:
+            if total:
+                datos.update(lista=lista, notas={str(i): n for i, n in notas.items()}, valores_de=str(modelo))
+    request.session[_clave_sugeridos(requisito)] = datos
     return redirect(destino)
 
 

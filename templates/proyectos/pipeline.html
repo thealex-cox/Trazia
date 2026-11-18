@@ -12,7 +12,7 @@
     {% if puede_reprocesar %}
     <form method="post" action="{% url 'proyectos:reprocesar' proyecto.pk %}" class="m-0"
           data-procesando="Reprocesando todos los textos… Con Claude puede tardar unos 20 segundos o más. No cierres la página."
-          onsubmit="return confirm('Se borrarán los requisitos en borrador y se volverán a procesar todos los textos. ¿Continuar?')">{% csrf_token %}
+          data-confirmar="Se borrarán los requisitos en borrador y se volverán a procesar todos los textos." data-confirmar-titulo="¿Reprocesar todo?" data-confirmar-boton="Sí, reprocesar" data-confirmar-tipo="aviso" data-confirmar-icono="bi-arrow-counterclockwise">{% csrf_token %}
       <button class="btn btn-light border"><i class="bi bi-arrow-counterclockwise me-1"></i> Reprocesar todo</button>
     </form>
     {% endif %}

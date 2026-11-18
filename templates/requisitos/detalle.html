@@ -100,9 +100,9 @@
             <div class="col-md-8 small text-muted d-flex align-items-center"><code id="plantilla"></code></div>
           </div>
           <textarea name="texto" id="texto" class="form-control mb-2" rows="3">{% if requisito.enunciado_final %}{{ requisito.enunciado_final }}{% elif sugerencia %}{{ sugerencia.texto }}{% endif %}</textarea>
-          <div class="form-check small mb-3"><input class="form-check-input" type="checkbox" name="continuar" value="1" id="continuar" checked><label class="form-check-label" for="continuar">Al guardar, ir al siguiente requisito sin validar</label></div>
+          <div class="form-check small mb-3"><input class="form-check-input" type="checkbox" name="continuar" value="1" id="continuar"><label class="form-check-label" for="continuar">Al guardar, ir al siguiente requisito sin validar</label></div>
           <div class="d-flex flex-wrap gap-2">
-            {% if sugerencia %}<button name="accion" value="aceptar" class="btn btn-success"{% if requisito.enunciado_final %} onclick="return confirm('La sugerencia reemplazará el enunciado final que ya validaste. ¿Continuar?')"{% endif %}><i class="bi bi-check-lg me-1"></i> Aceptar sugerencia</button>{% endif %}
+            {% if sugerencia %}<button name="accion" value="aceptar" class="btn btn-success"{% if requisito.enunciado_final %} data-confirmar="La sugerencia reemplazará el enunciado final que ya validaste." data-confirmar-titulo="¿Reemplazar el enunciado validado?" data-confirmar-boton="Sí, reemplazar" data-confirmar-tipo="aviso" data-confirmar-icono="bi-arrow-left-right"{% endif %}><i class="bi bi-check-lg me-1"></i> Aceptar sugerencia</button>{% endif %}
             <button name="accion" value="editar" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i> Guardar edición</button>
             <button name="accion" value="regenerar" class="btn btn-outline-secondary" data-procesando="Generando una nueva sugerencia… con Claude tarda unos segundos." title="Genera otra propuesta con el patrón elegido"><i class="bi bi-arrow-repeat me-1"></i> Regenerar</button>
             {% if sugerencia %}<button name="accion" value="rechazar" class="btn btn-outline-danger ms-auto"><i class="bi bi-x-lg me-1"></i> Rechazar sugerencia</button>{% endif %}
@@ -162,7 +162,7 @@
             {% if form_criterio %}
             <div class="d-flex flex-column gap-1">
               <button class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#criterio{{ c.pk }}" title="Editar"><i class="bi bi-pencil"></i></button>
-              <form method="post" action="{% url 'requisitos:eliminar_criterio' proyecto.pk requisito.codigo c.pk %}" class="m-0" onsubmit="return confirm('¿Eliminar este criterio?')">{% csrf_token %}
+              <form method="post" action="{% url 'requisitos:eliminar_criterio' proyecto.pk requisito.codigo c.pk %}" class="m-0" data-confirmar="Se eliminará el criterio «Dado {{ c.dado|truncatechars:60 }}…». Esta acción no se puede deshacer." data-confirmar-titulo="¿Eliminar este criterio de aceptación?" data-confirmar-boton="Sí, eliminar">{% csrf_token %}
                 <button class="btn btn-sm btn-light border" title="Eliminar"><i class="bi bi-trash"></i></button>
               </form>
             </div>

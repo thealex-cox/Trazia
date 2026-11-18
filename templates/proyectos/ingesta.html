@@ -68,7 +68,7 @@
             <td class="small">{{ f.cargado_por.get_full_name|default:f.cargado_por.username }}<div class="text-muted">{{ f.creado_en|date:"d/m/Y H:i" }}</div></td>
             <td class="text-end">
               {% if not f.usos %}
-              <form method="post" action="{% url 'proyectos:eliminar_fuente' proyecto.pk f.pk %}" class="m-0" onsubmit="return confirm('¿Eliminar este texto? Esta acción no se puede deshacer.')">{% csrf_token %}
+              <form method="post" action="{% url 'proyectos:eliminar_fuente' proyecto.pk f.pk %}" class="m-0" data-confirmar="Se eliminará «{{ f.nombre_archivo|default:"este texto" }}». Esta acción no se puede deshacer." data-confirmar-titulo="¿Eliminar este texto?" data-confirmar-boton="Sí, eliminar">{% csrf_token %}
                 <button class="btn btn-sm btn-light border" title="Eliminar"><i class="bi bi-trash"></i></button>
               </form>
               {% endif %}

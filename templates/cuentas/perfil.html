@@ -49,7 +49,7 @@
       <div class="card-header d-flex justify-content-between align-items-center">
         <span><i class="bi bi-lightbulb me-1"></i> Lo que el asistente sabe de ti</span>
         {% if notas_memoria %}<form method="post" action="{% url 'asistente:borrar_memoria' %}" class="m-0"
-              onsubmit="return confirm('¿Borrar todo lo que el asistente aprendió de ti?')">{% csrf_token %}
+              data-confirmar="El asistente olvidará todas las notas que guardó sobre ti y tu forma de trabajar." data-confirmar-titulo="¿Borrar lo que el asistente aprendió de ti?" data-confirmar-boton="Sí, borrar todo">{% csrf_token %}
           <button class="btn btn-sm btn-light border"><i class="bi bi-trash me-1"></i> Borrar todo</button></form>{% endif %}
       </div>
       <ul class="list-group list-group-flush small">

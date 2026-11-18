@@ -14,6 +14,69 @@ if (location.hash) {
   if (pestana) { bootstrap.Tab.getOrCreateInstance(pestana).show(); }
 }
 
+// Confirmación con un modal en lugar del confirm() del navegador.
+// Uso, en el <form> o en el botón concreto que lo envía:
+//   data-confirmar="Mensaje" data-confirmar-titulo="¿Título?" data-confirmar-boton="Sí, eliminar"
+//   data-confirmar-tipo="aviso"   (opcional: amarillo, para acciones que no borran; por defecto «peligro», rojo)
+// Se escucha en fase de captura para frenar el envío antes que los demás manejadores de submit.
+(function () {
+  var elemento, modal, aceptado = null, pendiente = null;
+  var TIPOS = {
+    peligro: {color: 'danger', icono: 'bi-trash3', boton: 'btn-danger'},
+    aviso: {color: 'warning', icono: 'bi-exclamation-triangle', boton: 'btn-warning'}
+  };
+
+  function crear() {
+    elemento = document.createElement('div');
+    elemento.className = 'modal fade';
+    elemento.tabIndex = -1;
+    elemento.setAttribute('aria-hidden', 'true');
+    elemento.innerHTML =
+      '<div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow">' +
+      '<div class="modal-body text-center p-4">' +
+      '<div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center confirmar-circulo" style="width:64px;height:64px">' +
+      '<i class="fs-2 confirmar-icono"></i></div>' +
+      '<h5 class="mb-2 confirmar-titulo"></h5><p class="text-muted mb-0 confirmar-texto"></p></div>' +
+      '<div class="modal-footer border-0 justify-content-center pt-0 pb-4">' +
+      '<button type="button" class="btn btn-light border px-4" data-bs-dismiss="modal">Cancelar</button>' +
+      '<button type="button" class="btn px-4 confirmar-si"></button></div></div></div>';
+    document.body.appendChild(elemento);
+    modal = bootstrap.Modal.getOrCreateInstance(elemento);
+    elemento.querySelector('.confirmar-si').addEventListener('click', function () {
+      if (!pendiente) return;
+      aceptado = pendiente.form;
+      modal.hide();
+      var form = pendiente.form, boton = pendiente.boton;
+      pendiente = null;
+      form.requestSubmit ? form.requestSubmit(boton || undefined) : form.submit();
+    });
+    elemento.addEventListener('shown.bs.modal', function () { elemento.querySelector('.confirmar-si').focus(); });
+  }
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target, boton = e.submitter;
+    // El botón que envía manda sobre el formulario (p. ej. «Aceptar sugerencia» dentro de un form con varios botones)
+    var origen = (boton && boton.dataset && typeof boton.dataset.confirmar !== 'undefined') ? boton : form;
+    if (!origen.dataset || typeof origen.dataset.confirmar === 'undefined') return;
+    if (aceptado === form) { aceptado = null; return; }   // segundo envío, ya confirmado
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!elemento) crear();
+    var d = origen.dataset, tipo = TIPOS[d.confirmarTipo] || TIPOS.peligro;
+    elemento.querySelector('.confirmar-circulo').className =
+      'mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center confirmar-circulo ' +
+      'bg-' + tipo.color + '-subtle text-' + tipo.color;
+    elemento.querySelector('.confirmar-icono').className = 'fs-2 confirmar-icono bi ' + (d.confirmarIcono || tipo.icono);
+    elemento.querySelector('.confirmar-titulo').textContent = d.confirmarTitulo || '¿Estás seguro?';
+    elemento.querySelector('.confirmar-texto').textContent = d.confirmar;
+    var si = elemento.querySelector('.confirmar-si');
+    si.className = 'btn px-4 confirmar-si ' + tipo.boton;
+    si.textContent = d.confirmarBoton || 'Sí, continuar';
+    pendiente = {form: form, boton: boton};
+    modal.show();
+  }, true);
+})();
+
 // Indicador de "procesando" para acciones lentas (pipeline con Claude, regenerar, generar SRS).
 // Uso: data-procesando="Texto del aviso" en el <form> o en el botón concreto que lo dispara.
 // Muestra un spinner en el botón, un aviso debajo y evita el doble envío.

@@ -17,5 +17,5 @@ anthropic==1.17.0
 # Cifrado de las claves de API guardadas en Catálogos
 cryptography==50.0.2
 # Firma digital del PDF del SRS con certificado .p12 (apps/documentos/certificado.py)
-pyHanko==0.38.1
+pyHanko==0.38.0
 pyhanko-certvalidator==0.33.0

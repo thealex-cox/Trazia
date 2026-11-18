@@ -1,7 +1,7 @@
 {# Botones de una fila: editar y, si no está en uso, eliminar. Uso: include con tipo=… obj=… usos=… #}
 <a href="{% url 'catalogos:editar' tipo obj.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
 {% if not usos %}
-<form method="post" action="{% url 'catalogos:eliminar' tipo obj.pk %}" class="d-inline m-0" onsubmit="return confirm('¿Eliminar «{{ obj|escapejs }}»?')">{% csrf_token %}
+<form method="post" action="{% url 'catalogos:eliminar' tipo obj.pk %}" class="d-inline m-0" data-confirmar="Se eliminará «{{ obj }}» del catálogo. Esta acción no se puede deshacer." data-confirmar-titulo="¿Eliminar este elemento?" data-confirmar-boton="Sí, eliminar">{% csrf_token %}
   <button class="btn btn-sm btn-light border" title="Eliminar"><i class="bi bi-trash"></i></button>
 </form>
 {% else %}

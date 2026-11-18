@@ -358,6 +358,22 @@ class ProponerValoresTests(BaseRequisitos):
         self.rnf.refresh_from_db()
         self.assertEqual(self.rnf.enunciado_final, 'El sistema deberá responder en [N] s.')
 
+    def test_sugerir_con_ia_trae_los_valores_propuestos(self):
+        from types import SimpleNamespace
+        criterio = SimpleNamespace(dado='hay [N] usuarios conectados', cuando='se consulta', entonces='responde en [T] s')
+        with mock.patch('apps.nlp.claude.disponible', return_value=True), \
+                mock.patch('apps.nlp.claude.proponer_criterios', return_value=[criterio]), \
+                mock.patch('apps.nlp.claude.proponer_valores',
+                           return_value=[('50', 'Carga típica.'), ('2', 'Igual al requisito.')]):
+            self.client.post(self.url('RNF-001', 'sugerir_criterios'))
+        sugeridos = self.detalle()['criterios_sugeridos']
+        _, propuesta, notas = sugeridos['lista'][0]
+        self.assertEqual((propuesta['dado'], propuesta['entonces']), ('hay 50 usuarios conectados', 'responde en 2 s'))
+        self.assertEqual(notas[0], '[N] → 50: Carga típica.')
+        self.assertFalse(sugeridos['con_marcadores'])
+        self.assertTrue(sugeridos['valores_de'])
+        self.assertEqual(self.rnf.criterios.count(), 1)                 # nada se agrega solo
+
     @mock.patch('apps.nlp.claude.disponible', return_value=False)
     def test_sin_ia_muestra_los_campos_vacios(self, _):
         self.client.post(self.url('RNF-001', 'proponer_valores'), {'ambito': 'enunciado'})
