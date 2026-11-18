@@ -100,14 +100,17 @@ PLANTILLAS_SRS = [
 ]
 
 # (número, título)
+# Estructura del SRS según ISO/IEC/IEEE 29148:2018, cláusula 9.6 (esquema de contenido del SRS)
 SECCIONES_SRS = [
     (1, 'Introducción'),
-    (2, 'Descripción general'),
-    (3, 'Requisitos funcionales'),
-    (4, 'Requisitos no funcionales'),
-    (5, 'Matriz de trazabilidad'),
-    (6, 'Glosario'),
+    (2, 'Referencias'),
+    (3, 'Requisitos específicos'),
+    (4, 'Verificación'),
+    (5, 'Apéndices'),
 ]
+
+# Función cuyo revisor firma el «Aprobó» del SRS (el interesado del cliente)
+FUNCION_APRUEBA_SRS = 'Negocio'
 
 # Funciones de revisión: (orden, nombre, icono, alcance, características ISO 25010, descripción, lista de verificación)
 # Cada punto de la lista corresponde a una característica de un buen requisito según ISO/IEC/IEEE 29148 (5.2.5).

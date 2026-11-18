@@ -25,6 +25,11 @@ class VersionSrs(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         null=True, blank=True, related_name='srs_aprobados')
     aprobado_en = models.DateTimeField(null=True, blank=True)
+    # Para verificar el documento: código público (va en el QR) y huella SHA-256 del PDF original
+    codigo_verificacion = models.CharField(max_length=16, unique=True, null=True, blank=True)
+    hash_pdf = models.CharField(max_length=64, blank=True)
+    # Estructura del documento al generarlo (srs.a_dict): el PDF firmado se dibuja con este mismo contenido
+    contenido = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = 'documentos_version_srs'
@@ -72,13 +77,14 @@ class VersionSrsRequisito(models.Model):
 class FormatoExportacion(models.TextChoices):
     DOCX = 'docx', 'DOCX'
     PDF = 'pdf', 'PDF'
+    FIRMADO = 'firmado', 'PDF firmado'
 
 
 class Exportacion(models.Model):
     """Archivo generado a partir de una versión del SRS."""
 
     version_srs = models.ForeignKey(VersionSrs, on_delete=models.CASCADE, related_name='exportaciones')
-    formato = models.CharField(max_length=5, choices=FormatoExportacion.choices)
+    formato = models.CharField(max_length=10, choices=FormatoExportacion.choices)
     archivo = models.FileField(upload_to='srs/')
     exportado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='exportaciones_srs')
@@ -95,3 +101,50 @@ class Exportacion(models.Model):
 
     def __str__(self):
         return f'{self.version_srs} ({self.get_formato_display()})'
+
+
+class TipoFirma(models.TextChoices):
+    ELABORO = 'elaboro', 'Elaboró'
+    REVISO = 'reviso', 'Revisó'
+    APROBO = 'aprobo', 'Aprobó'
+
+
+class MetodoFirma(models.TextChoices):
+    ELECTRONICA = 'electronica', 'Firma electrónica (Trazia)'
+    CERTIFICADO = 'certificado', 'Firma digital con certificado'
+
+
+class FirmaSrs(models.Model):
+    """
+    Firma de una versión definitiva del SRS. Cada «puesto» del bloque de firmas
+    (elaboró, revisó por cada función, aprobó) se firma una vez de forma
+    electrónica en Trazia y, opcionalmente, otra vez con certificado digital.
+    """
+    version_srs = models.ForeignKey(VersionSrs, on_delete=models.CASCADE, related_name='firmas')
+    # Clave del puesto: 'elaboro', 'aprobo' o 'reviso:<id de la función>' ('reviso:general' sin función)
+    puesto = models.CharField(max_length=30)
+    tipo = models.CharField(max_length=10, choices=TipoFirma.choices)
+    cargo = models.CharField(max_length=120)            # copia de cómo firmó: «Analista líder», «Revisor · Calidad»
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='firmas_srs')
+    metodo = models.CharField(max_length=12, choices=MetodoFirma.choices, default=MetodoFirma.ELECTRONICA)
+    hash_documento = models.CharField(max_length=64)    # huella SHA-256 del PDF que se firmó
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    # Solo para la firma con certificado (.p12): datos del certificado usado
+    certificado_titular = models.CharField(max_length=255, blank=True)
+    certificado_emisor = models.CharField(max_length=255, blank=True)
+    certificado_serie = models.CharField(max_length=80, blank=True)
+    firmado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'documentos_firma_srs'
+        verbose_name = 'firma del SRS'
+        verbose_name_plural = 'firmas del SRS'
+        ordering = ['firmado_en', 'pk']
+        constraints = [
+            models.UniqueConstraint(fields=['version_srs', 'puesto', 'metodo'], name='documentos_firma_srs_uk'),
+            restriccion_opciones('documentos_firma_srs', 'tipo', TipoFirma),
+            restriccion_opciones('documentos_firma_srs', 'metodo', MetodoFirma),
+        ]
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} · {self.usuario} · {self.version_srs}'

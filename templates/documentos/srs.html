@@ -6,7 +6,7 @@
   <div>
     {% with seccion='Documento SRS' %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
     <h1>Compilación del documento SRS</h1>
-    <p>Vista previa conforme a ISO/IEC/IEEE 29148:2018. Cada versión generada guarda su DOCX y su PDF.</p>
+    <p>Vista previa con la estructura de ISO/IEC/IEEE 29148:2018 (cláusula 9.6). Cada versión guarda su DOCX y su PDF; las definitivas se firman (elaboró, revisó y aprobó).</p>
   </div>
 </div>
 
@@ -56,31 +56,64 @@
   </div>
 
   <div class="col-xl-9">
-    <div class="card mb-3">
-      <div class="card-header">Versiones generadas</div>
+    <div class="card mb-3" id="versiones">
+      <div class="card-header">Versiones generadas y firmas</div>
       {% if versiones %}
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead><tr><th>Versión</th><th>Tipo</th><th>Generada</th><th>Aprobación</th><th class="text-end">Descargar</th></tr></thead>
-          <tbody>
-          {% for v in versiones %}
-          <tr>
-            <td class="fw-semibold">v{{ v.numero_version }}<div class="small text-muted fw-normal">{{ v.plantilla_srs }}</div></td>
-            <td>{% if v.es_borrador %}<span class="badge badge-soft-warning">Borrador</span>{% else %}<span class="badge badge-soft-success">Definitiva</span>{% endif %}</td>
-            <td class="small">{{ v.generado_en|date:"d/m/Y H:i" }}<div class="text-muted">{{ v.generado_por|nombre_usuario }}</div></td>
-            <td class="small">
-              {% if v.aprobado_por %}<span class="badge badge-soft-success"><i class="bi bi-patch-check"></i> Aprobada</span><div class="text-muted">{{ v.aprobado_por|nombre_usuario }} · {{ v.aprobado_en|date:"d/m/Y" }}</div>
-              {% elif not v.es_borrador and puede.aprobar_srs %}
-              <form method="post" action="{% url 'documentos:aprobar' proyecto.pk v.pk %}" class="m-0" onsubmit="return confirm('¿Aprobar la versión {{ v.numero_version }} del SRS?')">{% csrf_token %}<button class="btn btn-sm btn-success"><i class="bi bi-patch-check me-1"></i> Aprobar SRS</button></form>
-              {% else %}<span class="text-muted">—</span>{% endif %}
-            </td>
-            <td class="text-end text-nowrap">
-              {% for e in v.exportaciones.all %}<a href="{% url 'documentos:descargar' proyecto.pk v.pk e.formato %}" class="btn btn-sm btn-light border"><i class="bi {% if e.formato == 'pdf' %}bi-file-earmark-pdf text-danger{% else %}bi-file-earmark-word text-primary{% endif %}"></i> {{ e.get_formato_display }}</a> {% endfor %}
-            </td>
-          </tr>
-          {% endfor %}
-          </tbody>
-        </table>
+      <div class="list-group list-group-flush">
+        {% for v in versiones %}
+        <div class="list-group-item p-3">
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="flex-grow-1">
+              <strong>v{{ v.numero_version }}</strong>
+              {% if v.es_borrador %}<span class="badge badge-soft-warning">Borrador</span>{% else %}<span class="badge badge-soft-success">Definitiva</span>{% endif %}
+              {% if v.completa %}<span class="badge badge-soft-primary"><i class="bi bi-pen me-1"></i>Firmada</span>{% elif v.aprobado_por %}<span class="badge badge-soft-success"><i class="bi bi-patch-check"></i> Aprobada</span>{% endif %}
+              <div class="small text-muted">{{ v.plantilla_srs }} · {{ v.generado_en|date:"d/m/Y H:i" }} · {{ v.generado_por|nombre_usuario }}{% if v.codigo_verificacion %} · código <code>{{ v.codigo_verificacion }}</code>{% endif %}</div>
+            </div>
+            <div class="text-nowrap">
+              {% for e in v.exportaciones.all %}<a href="{% url 'documentos:descargar' proyecto.pk v.pk e.formato %}" class="btn btn-sm {% if e.formato == 'firmado' %}btn-primary{% else %}btn-light border{% endif %}"><i class="bi {% if e.formato == 'docx' %}bi-file-earmark-word text-primary{% elif e.formato == 'firmado' %}bi-file-earmark-lock{% else %}bi-file-earmark-pdf text-danger{% endif %}"></i> {{ e.get_formato_display }}</a> {% endfor %}
+            </div>
+          </div>
+
+          {% if v.puestos %}
+          <table class="table table-sm small align-middle mt-2 mb-2">
+            <thead><tr><th></th><th>Cargo</th><th>Firmante</th><th>Firma</th></tr></thead>
+            <tbody>{% for p in v.puestos %}<tr>
+              <td class="fw-semibold">{{ p.nombre_tipo }}</td><td>{{ p.cargo }}</td>
+              <td>{% if p.firma %}{{ p.firma.usuario|nombre_usuario }}{% else %}<span class="text-muted">{% for u in p.elegibles %}{{ u|nombre_usuario }}{% if not forloop.last %}, {% endif %}{% empty %}Sin asignar en el equipo{% endfor %}</span>{% endif %}</td>
+              <td>{% if p.firma %}<span class="badge badge-soft-success"><i class="bi bi-check2"></i> {{ p.firma.firmado_en|date:"d/m/Y H:i" }}</span>{% if p.certificado %} <span class="badge badge-soft-primary" title="{{ p.certificado.certificado_titular }}"><i class="bi bi-award"></i> Certificado</span>{% endif %}{% else %}<span class="badge badge-soft-secondary">Pendiente</span>{% endif %}</td>
+            </tr>{% endfor %}</tbody>
+          </table>
+
+          {% if v.mi_puesto %}
+          {% if v.motivo %}<div class="small text-muted"><i class="bi bi-hourglass-split me-1"></i> Te toca firmar como «{{ v.mi_puesto.nombre_tipo }}». {{ v.motivo }}</div>
+          {% else %}
+          <form method="post" action="{% url 'documentos:firmar' proyecto.pk v.pk %}" class="border rounded p-2 d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}
+            <div class="small flex-grow-1"><strong><i class="bi bi-pen me-1"></i> Firmar como «{{ v.mi_puesto.nombre_tipo }}»</strong> ({{ v.mi_puesto.cargo }})
+              <div class="text-muted">Confirma tu contraseña. Quedan registradas la fecha, la hora y la huella SHA-256 del PDF.</div></div>
+            <input type="password" name="clave" class="form-control form-control-sm" style="width:200px" placeholder="Tu contraseña" required autocomplete="current-password">
+            <button class="btn btn-sm btn-success"><i class="bi bi-pen me-1"></i> Firmar</button>
+          </form>
+          {% endif %}
+          {% endif %}
+
+          {% if v.puedo_certificar %}
+          <details class="small mt-2"><summary><i class="bi bi-award me-1"></i> Firmar además con mi certificado digital (.p12)</summary>
+            {% if certificado_disponible %}
+            <form method="post" enctype="multipart/form-data" action="{% url 'documentos:firmar_certificado' proyecto.pk v.pk %}" class="border rounded p-2 mt-2 d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}
+              <div><label class="form-label mb-0">Certificado (.p12 / .pfx)</label><input type="file" name="certificado" accept=".p12,.pfx" class="form-control form-control-sm" required></div>
+              <div><label class="form-label mb-0">Clave del certificado</label><input type="password" name="clave_certificado" class="form-control form-control-sm" required autocomplete="off"></div>
+              <button class="btn btn-sm btn-primary">Firmar el PDF</button>
+              <div class="w-100 text-muted">El certificado y su clave se usan solo para firmar: no se guardan.</div>
+            </form>
+            {% else %}<div class="text-muted mt-1">La firma con certificado aún no está instalada en este servidor (falta la librería pyHanko).</div>{% endif %}
+          </details>
+          {% endif %}
+          {% if v.codigo_verificacion and v.completa %}<div class="small mt-2"><a href="{% url 'documentos:verificar' v.codigo_verificacion %}" target="_blank"><i class="bi bi-qr-code me-1"></i> Página de verificación</a></div>{% endif %}
+          {% elif v.es_borrador %}
+          <div class="small text-muted mt-1">Los borradores no se firman: genera una versión definitiva cuando todos los requisitos estén aprobados.</div>
+          {% endif %}
+        </div>
+        {% endfor %}
       </div>
       {% else %}
       <div class="card-body small text-muted">Todavía no se ha generado ninguna versión.</div>
@@ -92,18 +125,26 @@
         <div class="small text-muted text-uppercase" style="letter-spacing:.1em">Especificación de Requisitos de Software</div>
         <h1 class="h3 fw-bold mt-2" style="font-family:Inter">{{ documento.titulo }}</h1>
         <div class="text-muted">{{ documento.cliente }} · {% if documento.es_borrador %}Borrador{% else %}Versión definitiva{% endif %} · {{ documento.fecha }}</div>
-        <div class="text-muted small">Conforme a ISO/IEC/IEEE 29148:2018</div>
+        <div class="text-muted small">Código {{ documento.codigo }} · Conforme a ISO/IEC/IEEE 29148:2018, cláusula 9.6</div>
       </div>
+      <h2>Control de versiones</h2>
+      <table class="table table-sm table-bordered small">
+        <thead><tr><th>Versión</th><th>Fecha</th><th>Autor</th><th>Descripción</th><th>Aprobación</th></tr></thead>
+        <tbody>{% for fila in documento.historial %}<tr>{% for c in fila %}<td>{{ c }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="5" class="text-muted">Aún no hay versiones: la primera aparecerá aquí al generarla.</td></tr>{% endfor %}</tbody>
+      </table>
+      <h2>Firmas</h2>
+      <p class="small text-muted">Elaboró (analista líder), Revisó (una firma por cada función de revisión) y Aprobó (revisor de Negocio). Se firman en Trazia sobre la versión definitiva; ver «Versiones generadas y firmas».</p>
+      <h2>Índice</h2>
+      <ul class="list-unstyled small mb-4">{% for numero, titulo, nivel in documento.indice %}<li style="padding-left:{{ nivel|add:-1 }}.2rem">{% if nivel == 1 %}<strong>{{ numero }} {{ titulo }}</strong>{% else %}{{ numero }} {{ titulo }}{% endif %}</li>{% endfor %}</ul>
       {% for s in documento.secciones %}
       <h2>{{ s.numero }}. {{ s.titulo }}</h2>
       {% for b in s.bloques %}
-        {% if b.tipo == 'subtitulo' %}<h3>{{ b.texto }}</h3>
+        {% if b.tipo == 'subtitulo' %}{% if b.nivel == 3 %}<h4 class="h6 fw-semibold mt-3">{{ b.texto }}</h4>{% else %}<h3>{{ b.texto }}</h3>{% endif %}
         {% elif b.tipo == 'parrafo' %}<p>{{ b.texto }}</p>
         {% elif b.tipo == 'lista' %}<ul>{% for x in b.elementos %}<li>{{ x }}</li>{% endfor %}</ul>
         {% elif b.tipo == 'requisito' %}
           <p class="mb-1"><strong>{{ b.codigo }}</strong> {{ b.enunciado|resaltar_marcadores }}</p>
-          <p class="small text-muted mb-1">{{ b.detalles }}</p>
-          {% if b.criterios %}<ul class="small mb-3">{% for d, c, t in b.criterios %}<li><b>Dado</b> {{ d }}, <b>cuando</b> {{ c }}, <b>entonces</b> {{ t }}</li>{% endfor %}</ul>{% else %}<p class="small text-warning mb-3">Sin criterios de aceptación.</p>{% endif %}
+          <p class="small text-muted mb-3">{{ b.detalles }}</p>
         {% elif b.tipo == 'tabla' %}
           <table class="table table-sm table-bordered small">
             <thead><tr>{% for h in b.encabezados %}<th>{{ h }}</th>{% endfor %}</tr></thead>
@@ -140,7 +181,7 @@
 
 <script>
 (function () {
-  // La plantilla «Resumida» marca solo introducción y requisitos
+  // La plantilla «Resumida» marca solo introducción y requisitos específicos
   var resumida = {{ resumida|safe }};
   var select = document.getElementById('plantilla');
   select.addEventListener('change', function () {

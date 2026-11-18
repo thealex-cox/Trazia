@@ -149,6 +149,8 @@ class FuncionRevision(models.Model):
         db_table='catalogos_funcion_revision_caracteristica')
     lista_verificacion = models.TextField(blank=True)  # un punto por línea
     icono = models.CharField(max_length=40, blank=True, default='bi-person-check')
+    # Quien tiene esta función firma el «Aprobó» del SRS (normalmente Negocio: el interesado del cliente)
+    aprueba_srs = models.BooleanField('Aprueba el SRS', default=False)
     orden = models.PositiveSmallIntegerField(default=0)
     activa = models.BooleanField(default=True)
 

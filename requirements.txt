@@ -15,4 +15,7 @@ reportlab==4.5.1
 # Fases 2 y 4 con Claude (API de Anthropic)
 anthropic==1.17.0
 # Cifrado de las claves de API guardadas en Catálogos
-cryptography==46.0.3
+cryptography==50.0.2
+# Firma digital del PDF del SRS con certificado .p12 (apps/documentos/certificado.py)
+pyHanko==0.38.1
+pyhanko-certvalidator==0.33.0

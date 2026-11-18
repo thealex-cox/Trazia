@@ -1,6 +1,7 @@
 from collections import Counter
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,8 +15,8 @@ from apps.cuentas.roles import acceso, tiene_acceso
 from apps.proyectos.models import TerminoGlosario
 from apps.proyectos.permisos import es_lider, obtener_proyecto
 
-from . import srs, versiones
-from .models import FormatoExportacion
+from . import certificado, firmas, srs, versiones
+from .models import FormatoExportacion, VersionSrs
 
 
 def _proyecto_del_lider(request, pk):
@@ -55,7 +56,16 @@ def srs_vista(request, pk):
     total = proyecto.requisitos.count()
     aprobados = proyecto.requisitos.filter(estado=EstadoFlujo.APROBADO).count()
     lider = tiene_acceso(request.user, 'generar_srs') and es_lider(request.user, proyecto)
+    lista_versiones = list(proyecto.versiones_srs.select_related('generado_por', 'aprobado_por', 'plantilla_srs')
+                           .prefetch_related('exportaciones'))
+    for v in lista_versiones:  # bloque de firmas de cada versión y lo que puede firmar este usuario
+        v.puestos = firmas.puestos(v) if not v.es_borrador else []
+        v.mi_puesto, v.motivo = firmas.puesto_de(v, request.user, v.puestos) if v.puestos else (None, '')
+        v.completa = bool(v.puestos) and firmas.completa(v, v.puestos)
+        v.puedo_certificar = v.completa and any(
+            p.firma and p.firma.usuario_id == request.user.pk and not p.certificado for p in v.puestos)
     return render(request, 'documentos/srs.html', {
+        'certificado_disponible': certificado.disponible(),
         'proyecto': proyecto,
         'documento': documento,
         'plantillas': PlantillaSrs.objects.filter(activa=True),
@@ -64,8 +74,7 @@ def srs_vista(request, pk):
         'elegidas': [s.numero for s in secciones],
         'resumida': list(versiones.SECCIONES_RESUMIDA),
         'siguiente_numero': versiones.siguiente_numero(proyecto),
-        'versiones': proyecto.versiones_srs.select_related('generado_por', 'aprobado_por', 'plantilla_srs')
-                                           .prefetch_related('exportaciones'),
+        'versiones': lista_versiones,
         'total': total,
         'aprobados': aprobados,
         'glosario': proyecto.glosario.all(),
@@ -99,21 +108,89 @@ def descargar(request, pk, version_pk, formato):
     exportacion = version.exportaciones.filter(formato=formato).first()
     if exportacion is None:
         raise Http404('La versión no tiene ese archivo.')
-    nombre = f'{proyecto.codigo}_SRS_v{version.numero_version}.{formato}'
+    extension = 'pdf' if formato == FormatoExportacion.FIRMADO else formato
+    sufijo = '_firmado' if formato == FormatoExportacion.FIRMADO else ''
+    nombre = f'{proyecto.codigo}_SRS_v{version.numero_version}{sufijo}.{extension}'
     return FileResponse(exportacion.archivo.open('rb'), as_attachment=True, filename=nombre)
 
 
-@acceso('aprobar_srs')
+def _ip(request):
+    return request.META.get('REMOTE_ADDR') or None
+
+
+def _url_verificacion(request, version):
+    if not version.codigo_verificacion:
+        return ''
+    return request.build_absolute_uri(reverse('documentos:verificar', args=[version.codigo_verificacion]))
+
+
+@acceso('srs')
 @require_POST
-def aprobar(request, pk, version_pk):
+def firmar(request, pk, version_pk):
+    """Firma electrónica: la persona confirma su contraseña y firma el puesto que le toca."""
     proyecto = obtener_proyecto(request, pk)
     version = get_object_or_404(proyecto.versiones_srs, pk=version_pk)
     try:
-        versiones.aprobar(version, request.user)
-        messages.success(request, f'Versión {version.numero_version} del SRS aprobada.')
-    except versiones.ErrorVersion as error:
+        firma = firmas.firmar(version, request.user, request.POST.get('clave', ''), _ip(request),
+                              _url_verificacion(request, version))
+        mensaje = f'Firmaste la versión {version.numero_version} del SRS como «{firma.get_tipo_display()}».'
+        if firmas.completa(version):
+            mensaje += ' El documento ya tiene todas las firmas: descarga el PDF firmado.'
+        messages.success(request, mensaje)
+    except (firmas.ErrorFirma, versiones.ErrorVersion) as error:
         messages.error(request, str(error))
-    return redirect('documentos:srs', pk=pk)
+    return redirect(reverse('documentos:srs', args=[pk]) + '#versiones')
+
+
+@acceso('srs')
+@require_POST
+def firmar_certificado(request, pk, version_pk):
+    """Firma digital del PDF firmado con el certificado .p12 de la persona (no se guarda)."""
+    proyecto = obtener_proyecto(request, pk)
+    version = get_object_or_404(proyecto.versiones_srs, pk=version_pk)
+    try:
+        certificado.firmar_con_certificado(version, request.user, request.FILES.get('certificado'),
+                                           request.POST.get('clave_certificado', ''), _ip(request))
+        messages.success(request, f'Agregaste tu firma digital con certificado al PDF de la versión '
+                                  f'{version.numero_version}.')
+    except firmas.ErrorFirma as error:
+        messages.error(request, str(error))
+    return redirect(reverse('documentos:srs', args=[pk]) + '#versiones')
+
+
+@login_not_required
+def verificar(request, codigo=None):
+    """
+    Página pública (la abre el QR del PDF firmado): muestra a quién pertenece el
+    documento y sus firmas, y permite comprobar si un PDF es el original.
+    """
+    codigo = (codigo or request.GET.get('codigo', '')).strip().upper()
+    version = (VersionSrs.objects.select_related('proyecto__cliente').filter(codigo_verificacion=codigo).first()
+               if codigo else None)
+    resultado = None
+    if version and request.method == 'POST' and request.FILES.get('pdf'):
+        archivo = request.FILES['pdf']
+        if archivo.size > 30 * 1024 * 1024:
+            resultado = ('danger', 'El archivo es demasiado grande.')
+        else:
+            recibido = firmas.huella(archivo.read())
+            firmado = version.exportaciones.filter(formato=FormatoExportacion.FIRMADO).first()
+            huella_firmado = ''
+            if firmado:
+                with firmado.archivo.open('rb') as f:
+                    huella_firmado = firmas.huella(f.read())
+            if recibido == version.hash_pdf:
+                resultado = ('success', 'Coincide: es el PDF original de esta versión, el que se firmó.')
+            elif recibido == huella_firmado:
+                resultado = ('success', 'Coincide: es el PDF firmado de esta versión, sin alteraciones.')
+            else:
+                resultado = ('danger', 'No coincide: este archivo no es el documento firmado o fue modificado.')
+    return render(request, 'documentos/verificar.html', {
+        'codigo': codigo,
+        'version': version,
+        'puestos': firmas.puestos(version) if version else [],
+        'resultado': resultado,
+    })
 
 
 # --- Glosario ---

@@ -81,6 +81,33 @@ y su propia lista de verificación, basada en las características de un buen re
   del equipo cubre un requisito, cualquier revisor puede aprobarlo.
 - La lógica está en `apps/revision/flujo.py` (`estado_revision`, `aprobar`, `observar`).
 
+## Documento SRS y firmas
+
+El SRS sigue el esquema de contenido de **ISO/IEC/IEEE 29148:2018, cláusula 9.6** (`apps/documentos/srs.py`):
+
+- **Preliminares:** portada (proyecto, cliente, código, versión, estado), control de versiones, bloque de firmas e índice.
+- **1. Introducción:** propósito, alcance, visión general (perspectiva, funciones, usuarios, limitaciones) y definiciones.
+- **2. Referencias:** normas y documentos fuente del proyecto.
+- **3. Requisitos específicos:** interfaces externas, funciones (por módulo), usabilidad, rendimiento, base de datos
+  lógica, restricciones de diseño, atributos del sistema e información de soporte. Cada no funcional va al apartado
+  de su característica de ISO/IEC 25010.
+- **4. Verificación:** método (inspección, análisis, demostración o prueba) y criterio de aceptación de cada requisito.
+- **5. Apéndices:** supuestos y dependencias, acrónimos y matriz de trazabilidad.
+
+**Firmas** (`apps/documentos/firmas.py`), solo en versiones definitivas y en este orden:
+
+1. **Elaboró:** el analista líder.
+2. **Revisó:** una firma por cada función de revisión del equipo.
+3. **Aprobó:** el revisor de la función marcada como «Aprueba el SRS» (Negocio). Esta firma aprueba la versión.
+
+- **Firma electrónica en Trazia:** se confirma con la contraseña. Queda la huella SHA-256 del PDF, la fecha, la
+  hora y la IP. Con la última firma se genera el **PDF firmado**, con el bloque de firmas completo, la huella y un
+  **código QR** que abre la página pública `/documentos/verificar/<código>/`. En esa página cualquiera ve las firmas
+  y puede subir un PDF para comprobar que no fue alterado.
+- **Firma digital con certificado `.p12`** (opcional, `apps/documentos/certificado.py`): quien firmó
+  electrónicamente puede firmar también el PDF firmado con su certificado (por ejemplo, el de FirmaEC). Es una
+  firma PAdES incremental (pyHanko) y el certificado no se guarda.
+
 ## Flujo de trabajo
 
 1. **Proyecto:** el analista lo crea con su fecha de inicio (y, si la conoce, la de fin estimada) y arma el equipo:
@@ -91,7 +118,8 @@ y su propia lista de verificación, basada en las características de un buen re
 5. **Organización (fase 5):** módulos, prioridad MoSCoW y criterios Given-When-Then.
 6. **Revisión:** el analista envía; cada función aprueba (con su lista de verificación) u observa; el analista
    corrige y reenvía. El requisito se aprueba cuando aprueban todas las funciones.
-7. **SRS (fase 6):** versiones 1.0, 1.1… con DOCX y PDF; borrador si hay requisitos sin aprobar. El revisor aprueba la versión definitiva.
+7. **SRS (fase 6):** versiones 1.0, 1.1… con DOCX y PDF; borrador si hay requisitos sin aprobar. La versión
+   definitiva se firma: elaboró, revisó y aprobó.
 
 ## Pipeline NLP
 

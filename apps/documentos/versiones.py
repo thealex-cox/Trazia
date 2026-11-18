@@ -14,10 +14,10 @@ from apps.catalogos.models import SeccionSrs
 from apps.core.actividad import registrar
 from apps.core.opciones import EstadoEjecucion
 
-from . import exportar, srs
+from . import exportar, firmas, srs
 from .models import Exportacion, FormatoExportacion, VersionSrs
 
-SECCIONES_RESUMIDA = (srs.INTRODUCCION, srs.FUNCIONALES, srs.NO_FUNCIONALES)
+SECCIONES_RESUMIDA = (srs.INTRODUCCION, srs.REQUISITOS)
 
 
 class ErrorVersion(Exception):
@@ -56,19 +56,27 @@ def generar(proyecto, usuario, plantilla, secciones, numero):
     if not proyecto.requisitos.exists():
         raise ErrorVersion('El proyecto no tiene requisitos todavía.')
 
-    documento = srs.armar(proyecto, secciones, version=numero)
+    autor = usuario.get_full_name() or usuario.username
+    documento = srs.armar(proyecto, secciones, version=numero, autor=autor)
     version = VersionSrs.objects.create(
         proyecto=proyecto, plantilla_srs=plantilla, numero_version=numero,
-        es_borrador=documento.es_borrador, generado_por=usuario)
+        es_borrador=documento.es_borrador, generado_por=usuario, codigo_verificacion=firmas.nuevo_codigo())
     version.secciones.set(secciones)
     version.requisitos.set(proyecto.requisitos.all())
+    # Bloque de firmas con los puestos pendientes; el contenido se guarda para el PDF firmado
+    documento.firmas = firmas.filas_de_firma(firmas.puestos(version))
 
     nombre = f'{proyecto.codigo}_SRS_v{numero}'
     for formato, funcion in ((FormatoExportacion.DOCX, exportar.exportar_docx),
                              (FormatoExportacion.PDF, exportar.exportar_pdf)):
+        contenido = funcion(documento)
         exportacion = Exportacion(version_srs=version, formato=formato, exportado_por=usuario)
-        exportacion.archivo.save(f'{nombre}.{formato}', ContentFile(funcion(documento)), save=False)
+        exportacion.archivo.save(f'{nombre}.{formato}', ContentFile(contenido), save=False)
         exportacion.save()
+        if formato == FormatoExportacion.PDF:
+            version.hash_pdf = firmas.huella(contenido)
+    version.contenido = srs.a_dict(documento)
+    version.save(update_fields=['hash_pdf', 'contenido'])
 
     _cerrar_fase6(proyecto, version)
     if proyecto.fecha_cierre:

@@ -49,12 +49,16 @@ class Command(BaseCommand):
 
         for numero, titulo in datos.SECCIONES_SRS:
             SeccionSrs.objects.update_or_create(numero=numero, defaults={'titulo': titulo})
+        # Secciones de la estructura anterior (6 secciones) que ya no existen en la de ISO 29148 (5)
+        SeccionSrs.objects.filter(numero__gt=len(datos.SECCIONES_SRS), versiones__isnull=True).delete()
 
         for orden, nombre, icono, alcance, caracteristicas, descripcion, lista in datos.FUNCIONES_REVISION:
             # get_or_create: si el administrador ya ajustó una función, no se pisan sus cambios
             funcion, creada = FuncionRevision.objects.get_or_create(nombre=nombre, defaults={
                 'orden': orden, 'icono': icono, 'alcance': alcance, 'descripcion': descripcion,
-                'lista_verificacion': '\n'.join(lista)})
+                'lista_verificacion': '\n'.join(lista),
+                'aprueba_srs': nombre == datos.FUNCION_APRUEBA_SRS
+                and not FuncionRevision.objects.filter(aprueba_srs=True).exists()})
             if creada:
                 funcion.caracteristicas.set(CaracteristicaCalidad.objects.filter(nombre__in=caracteristicas))
 

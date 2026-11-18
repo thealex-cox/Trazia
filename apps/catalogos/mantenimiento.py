@@ -83,8 +83,8 @@ class ReglaLexicaForm(FormularioCatalogo):
 class FuncionRevisionForm(FormularioCatalogo):
     class Meta:
         model = FuncionRevision
-        fields = ['nombre', 'descripcion', 'alcance', 'caracteristicas', 'lista_verificacion', 'icono', 'orden',
-                  'activa']
+        fields = ['nombre', 'descripcion', 'alcance', 'caracteristicas', 'lista_verificacion', 'icono',
+                  'aprueba_srs', 'orden', 'activa']
         labels = {'caracteristicas': 'Características ISO/IEC 25010', 'lista_verificacion': 'Lista de verificación',
                   'descripcion': 'Descripción'}
         help_texts = {
@@ -93,7 +93,15 @@ class FuncionRevisionForm(FormularioCatalogo):
                                '(p. ej. Seguridad). Vacío = todos los no funcionales.',
             'lista_verificacion': 'Un punto por línea. El revisor debe confirmarlos todos para aprobar.',
             'icono': 'Nombre de un icono de Bootstrap Icons, p. ej. bi-shield-lock.',
+            'aprueba_srs': 'Su revisor firma el «Aprobó» del documento SRS. Debe haber una sola función así.',
         }
+
+    def clean_aprueba_srs(self):
+        aprueba = self.cleaned_data['aprueba_srs']
+        otras = FuncionRevision.objects.filter(aprueba_srs=True).exclude(pk=self.instance.pk)
+        if aprueba and otras.exists():
+            self.add_error('aprueba_srs', f'Ya aprueba el SRS la función «{otras.first()}»: desmárcala primero.')
+        return aprueba
         widgets = {'descripcion': forms.Textarea(attrs={'rows': 2}),
                    'lista_verificacion': forms.Textarea(attrs={'rows': 5}),
                    'caracteristicas': forms.SelectMultiple(attrs={'size': 6})}
@@ -221,7 +229,8 @@ CATALOGOS = {
                      aviso='Las 6 fases son fijas: solo se cambia cómo se muestran.'),
     'plantilla-srs': Catalogo('plantilla SRS', PlantillaSrs, PlantillaSrsForm, 'srs', campo_activo='activa'),
     'seccion-srs': Catalogo('sección del SRS', SeccionSrs, SeccionSrsForm, 'srs', crear=False, eliminar=False,
-                            aviso='Las 6 secciones son fijas: solo se cambia su título en el documento.'),
+                            aviso='Las 5 secciones son las de ISO/IEC/IEEE 29148 (cláusula 9.6): solo se cambia su título '
+                                  'en el documento.'),
     'diapositiva': Catalogo('diapositiva del carrusel', Diapositiva, DiapositivaForm, 'portada',
                             campo_activo='activa'),
     'pregunta': Catalogo('pregunta frecuente', PreguntaFrecuente, PreguntaFrecuenteForm, 'portada',
