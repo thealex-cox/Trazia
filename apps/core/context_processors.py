@@ -1,3 +1,4 @@
+from apps.cuentas.models import foto_url_de
 from apps.cuentas.roles import ACCESOS, rol_de
 
 from .avisos import avisos_de
@@ -14,6 +15,7 @@ def plataforma(request):
             'nombre': nombre,
             'nombre_corto': user.first_name or user.get_username(),
             'iniciales': ''.join(p[0] for p in nombre.split()[:2]).upper(),
+            'foto': foto_url_de(user),
             'correo': user.email,
             'rol': rol or 'Sin rol asignado',
         }

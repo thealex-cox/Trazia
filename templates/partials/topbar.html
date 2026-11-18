@@ -37,7 +37,7 @@
     </div>
     <div class="dropdown">
       <button class="btn d-flex align-items-center gap-2 p-1" data-bs-toggle="dropdown">
-        <span class="avatar">{{ usuario_actual.iniciales }}</span>
+        {% if usuario_actual.foto %}<img class="avatar avatar-foto" src="{{ usuario_actual.foto }}" alt="">{% else %}<span class="avatar">{{ usuario_actual.iniciales }}</span>{% endif %}
         <span class="text-start d-none d-md-block lh-sm">
           <strong class="d-block small">{{ usuario_actual.nombre }}</strong>
           <small class="text-muted">{{ usuario_actual.correo }}</small>

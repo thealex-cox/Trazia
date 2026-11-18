@@ -1,14 +1,38 @@
 {% extends 'base.html' %}
 {% block titulo %}Mi perfil{% endblock %}
 {% block contenido %}
-<div class="page-header"><div>{% include 'partials/migas.html' with actual='Mi perfil' %}<h1>Mi perfil</h1><p>Datos de tu cuenta y contraseña.</p></div></div>
+<div class="page-header"><div>{% include 'partials/migas.html' with actual='Mi perfil' %}<h1>Mi perfil</h1><p>Tu foto, tus datos de contacto y tu contraseña.</p></div></div>
 <div class="row g-3">
   <div class="col-lg-4">
     <div class="card card-body text-center mb-3">
-      <span class="avatar mx-auto mb-3" style="width:84px;height:84px;font-size:1.6rem">{{ usuario_actual.iniciales }}</span>
+      {% if perfil.foto %}<img class="avatar avatar-foto perfil-foto mx-auto mb-3" src="{{ perfil.foto_url }}" alt="Tu foto de perfil">
+      {% else %}<span class="avatar perfil-foto mx-auto mb-3">{{ usuario_actual.iniciales }}</span>{% endif %}
       <h5 class="mb-0">{{ usuario_actual.nombre }}</h5>
+      {% if perfil.cargo %}<div class="small mb-1">{{ perfil.cargo }}</div>{% endif %}
       <div class="text-muted small mb-2">{{ usuario_actual.correo }} · <code>{{ user.username }}</code></div>
       <div><span class="badge badge-soft-primary">{{ usuario_actual.rol }}</span></div>
+      <form method="post" enctype="multipart/form-data" class="text-start mt-3">{% csrf_token %}
+        <input type="hidden" name="accion" value="foto">
+        <label class="form-label small fw-semibold" for="{{ form_foto.foto.id_for_label }}">{% if perfil.foto %}Cambiar foto{% else %}Subir foto de perfil{% endif %}</label>
+        <input type="file" name="foto" id="{{ form_foto.foto.id_for_label }}" class="form-control form-control-sm{% if form_foto.foto.errors %} is-invalid{% endif %}" accept="image/jpeg,image/png,image/webp" required>
+        {% for e in form_foto.foto.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        <div class="form-text">{{ form_foto.foto.help_text }}</div>
+        <button class="btn btn-sm btn-primary w-100 mt-2"><i class="bi bi-upload me-1"></i> {% if perfil.foto %}Reemplazar foto{% else %}Subir foto{% endif %}</button>
+      </form>
+      {% if perfil.foto %}
+      <form method="post" class="mt-2" data-confirmar="Se mostrarán tus iniciales en lugar de la foto." data-confirmar-titulo="¿Quitar tu foto de perfil?" data-confirmar-boton="Sí, quitar">{% csrf_token %}
+        <input type="hidden" name="accion" value="quitar_foto">
+        <button class="btn btn-sm btn-light border w-100"><i class="bi bi-trash me-1"></i> Quitar foto</button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Mi cuenta</div>
+      <ul class="list-group list-group-flush small">
+        {% if perfil.telefono %}<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-muted">Teléfono</span><span>{{ perfil.telefono }}</span></li>{% endif %}
+        <li class="list-group-item d-flex justify-content-between gap-2"><span class="text-muted">Miembro desde</span><span>{{ user.date_joined|date:"j M Y" }}</span></li>
+        <li class="list-group-item d-flex justify-content-between gap-2"><span class="text-muted">Último ingreso</span><span>{{ user.last_login|date:"j M Y, H:i"|default:"—" }}</span></li>
+      </ul>
     </div>
     <div class="card">
       <div class="card-header">Mis proyectos</div>
@@ -28,6 +52,10 @@
           <div class="col-md-6">{% include 'partials/campo.html' with campo=form_datos.last_name %}</div>
         </div>
         {% include 'partials/campo.html' with campo=form_datos.email %}
+        <div class="row g-2">
+          <div class="col-md-6">{% include 'partials/campo.html' with campo=form_datos.cargo %}</div>
+          <div class="col-md-6">{% include 'partials/campo.html' with campo=form_datos.telefono %}</div>
+        </div>
         <div class="form-text">Tu rol y tu nombre de usuario solo los cambia un administrador.</div>
       </div>
       <div class="card-footer bg-white text-end py-3"><button class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar cambios</button></div>
@@ -60,6 +88,19 @@
         {% empty %}
         <li class="list-group-item text-muted">Todavía nada. Mientras conversas, el asistente anota lo que le sirve para ayudarte mejor
           (por ejemplo, en qué proyectos trabajas o cómo prefieres las respuestas). Aquí puedes revisarlo y borrarlo.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card mt-3">
+      <div class="card-header"><i class="bi bi-clock-history me-1"></i> Mi actividad reciente</div>
+      <ul class="list-group list-group-flush small">
+        {% for a in actividad %}
+        <li class="list-group-item d-flex justify-content-between gap-2">
+          <span>{{ a.descripcion }}{% if a.proyecto_codigo %} <span class="text-muted">· {{ a.proyecto_codigo }}</span>{% endif %}</span>
+          <span class="text-muted text-nowrap" title="{{ a.creado_en|date:'j M Y, H:i' }}">hace {{ a.creado_en|timesince }}</span>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">Aún no hay actividad registrada.</li>
         {% endfor %}
       </ul>
     </div>

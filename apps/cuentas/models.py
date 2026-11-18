@@ -43,3 +43,64 @@ class SolicitudCuenta(models.Model):
 
     def __str__(self):
         return f'{self.usuario} · {self.get_estado_display()}'
+
+
+# --- Perfil (datos que el User de Django no trae) ---
+
+MAX_FOTO = 3 * 1024 * 1024  # 3 MB antes de procesarla
+LADO_FOTO = 320  # px: la foto se recorta cuadrada y se guarda a este tamaño
+
+
+def _ruta_foto(perfil, nombre):
+    return f'perfiles/usuario_{perfil.usuario_id}.webp'
+
+
+class Perfil(models.Model):
+    """
+    Foto, cargo y teléfono de cada usuario. Se crea al primer uso (`perfil_de`).
+    La foto no es pública: se entrega por cuentas:foto a usuarios con sesión.
+    """
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='perfil')
+    foto = models.ImageField('Foto de perfil', upload_to=_ruta_foto, blank=True)
+    cargo = models.CharField('Cargo', max_length=80, blank=True,
+                             help_text='Opcional. Se muestra junto a tu nombre, p. ej. "Analista funcional".')
+    telefono = models.CharField('Teléfono', max_length=20, blank=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'cuentas_perfil'
+        verbose_name = 'perfil'
+        verbose_name_plural = 'perfiles'
+
+    def __str__(self):
+        return f'Perfil de {self.usuario}'
+
+    @property
+    def foto_url(self):
+        """URL de la foto con marca de versión (el navegador no se queda con la anterior); '' si no tiene."""
+        if not self.foto:
+            return ''
+        from django.urls import reverse
+        return f"{reverse('cuentas:foto', args=[self.usuario_id])}?v={int(self.actualizado_en.timestamp())}"
+
+    def quitar_foto(self):
+        if self.foto:
+            self.foto.delete(save=False)
+        self.foto = ''
+        self.save()
+
+
+def perfil_de(usuario):
+    """Perfil del usuario (lo crea vacío si aún no existe)."""
+    try:
+        return usuario.perfil
+    except Perfil.DoesNotExist:
+        return Perfil.objects.get_or_create(usuario=usuario)[0]
+
+
+def foto_url_de(usuario):
+    """URL de la foto sin crear perfiles de paso ('' si no hay)."""
+    try:
+        return usuario.perfil.foto_url
+    except (Perfil.DoesNotExist, AttributeError):
+        return ''

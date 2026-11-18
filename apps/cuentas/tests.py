@@ -179,6 +179,18 @@ class PerfilTests(TestCase):
         self.usuario.refresh_from_db()
         self.assertEqual((self.usuario.last_name, self.usuario.email), ('Torres', 'dtorres@trazia.ec'))
 
+    def test_guardar_cargo_y_telefono(self):
+        self.client.post(reverse('cuentas:perfil'), {'accion': 'datos', 'first_name': 'Daniela', 'email': 'd@trazia.ec',
+                                                     'cargo': 'Analista funcional', 'telefono': '+593  99 123 4567'})
+        perfil = Usuario.objects.get(pk=self.usuario.pk).perfil
+        self.assertEqual((perfil.cargo, perfil.telefono), ('Analista funcional', '+593 99 123 4567'))
+        self.assertContains(self.client.get(reverse('cuentas:perfil')), 'Analista funcional')
+
+    def test_telefono_invalido(self):
+        respuesta = self.client.post(reverse('cuentas:perfil'), {'accion': 'datos', 'first_name': 'Daniela',
+                                                                 'email': 'd@trazia.ec', 'telefono': 'llámame'})
+        self.assertIn('telefono', respuesta.context['form_datos'].errors)
+
     def test_cambiar_contrasena_sin_cerrar_sesion(self):
         respuesta = self.client.post(reverse('cuentas:perfil'), {
             'accion': 'clave', 'old_password': 'Analista2026!',
@@ -192,6 +204,88 @@ class PerfilTests(TestCase):
         respuesta = self.client.post(reverse('cuentas:perfil'), {
             'accion': 'clave', 'old_password': 'mala', 'new_password1': 'Nueva2026!x', 'new_password2': 'Nueva2026!x'})
         self.assertIn('old_password', respuesta.context['form_clave'].errors)
+
+
+def _imagen(formato='PNG', tamano=(600, 400), nombre='foto.png'):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+    salida = BytesIO()
+    Image.new('RGB', tamano, (200, 80, 40)).save(salida, formato)
+    return SimpleUploadedFile(nombre, salida.getvalue(), content_type=f'image/{formato.lower()}')
+
+
+class FotoPerfilTests(TestCase):
+
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        from django.test import override_settings
+        self.client.defaults['HTTP_HOST'] = 'localhost'
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        ajuste = override_settings(MEDIA_ROOT=media)
+        ajuste.enable()
+        self.addCleanup(ajuste.disable)
+        self.usuario = crear_usuario('analista', ANALISTA, 'Daniela')
+        self.client.force_login(self.usuario)
+
+    def subir(self, archivo):
+        return self.client.post(reverse('cuentas:perfil'), {'accion': 'foto', 'foto': archivo})
+
+    def test_subir_foto_la_recorta_cuadrada_en_webp(self):
+        from PIL import Image
+
+        from .models import LADO_FOTO
+        self.assertRedirects(self.subir(_imagen()), reverse('cuentas:perfil'))
+        perfil = Usuario.objects.get(pk=self.usuario.pk).perfil
+        with Image.open(perfil.foto.path) as imagen:
+            self.assertEqual((imagen.format, imagen.size), ('WEBP', (LADO_FOTO, LADO_FOTO)))
+        # Se ve en la barra superior y se entrega solo con sesión
+        pagina = self.client.get(reverse('cuentas:perfil'))
+        self.assertContains(pagina, perfil.foto_url)
+        self.assertEqual(self.client.get(reverse('cuentas:foto', args=[self.usuario.pk])).status_code, 200)
+        self.client.logout()
+        self.assertNotEqual(self.client.get(reverse('cuentas:foto', args=[self.usuario.pk])).status_code, 200)
+
+    def test_reemplazar_y_quitar_foto(self):
+        self.subir(_imagen())
+        self.subir(_imagen('JPEG', (300, 900), 'otra.jpg'))
+        perfil = Usuario.objects.get(pk=self.usuario.pk).perfil
+        ruta = perfil.foto.path
+        self.client.post(reverse('cuentas:perfil'), {'accion': 'quitar_foto'})
+        perfil.refresh_from_db()
+        self.assertFalse(perfil.foto)
+        import os
+        self.assertFalse(os.path.exists(ruta))
+        self.assertEqual(self.client.get(reverse('cuentas:foto', args=[self.usuario.pk])).status_code, 404)
+        self.assertContains(self.client.get(reverse('cuentas:perfil')), '>D</span>')  # vuelven las iniciales
+
+    def test_rechaza_archivos_que_no_son_imagen(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        respuesta = self.subir(SimpleUploadedFile('falsa.png', b'no soy una imagen', content_type='image/png'))
+        self.assertTrue(respuesta.context['form_foto'].errors)
+        respuesta = self.subir(_imagen('GIF', nombre='animada.gif'))
+        self.assertTrue(respuesta.context['form_foto'].errors)
+
+    def test_rechaza_imagenes_pesadas(self):
+        from unittest import mock
+        with mock.patch('apps.cuentas.forms.MAX_FOTO', 10):
+            respuesta = self.subir(_imagen())
+        self.assertIn('3 MB', str(respuesta.context['form_foto'].errors))
+
+    def test_la_foto_aparece_en_el_equipo_del_proyecto(self):
+        self.subir(_imagen())
+        admin = crear_usuario('admin', ADMINISTRADOR, 'Roberto')
+        proyecto = Proyecto.objects.create(codigo='PRY-001', nombre='Citas',
+                                           cliente=Cliente.objects.create(nombre='Clínica'), creado_por=admin)
+        ProyectoMiembro.objects.create(proyecto=proyecto, usuario=self.usuario, rol_en_proyecto=RolMiembro.ANALISTA)
+        self.client.force_login(admin)
+        url = Usuario.objects.get(pk=self.usuario.pk).perfil.foto_url
+        self.assertContains(self.client.get(reverse('proyectos:detalle', args=[proyecto.pk])), url)
+        self.assertContains(self.client.get(reverse('cuentas:usuarios')), url)
 
 
 class RegistroTests(TestCase):

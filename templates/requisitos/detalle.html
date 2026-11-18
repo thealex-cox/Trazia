@@ -196,7 +196,7 @@
       <div class="card-body">
         {% for o in observaciones %}
         <div class="d-flex gap-2 mb-3">
-          <span class="avatar avatar-sm">{{ o.autor|iniciales }}</span>
+          {% avatar o.autor 'sm' %}
           <div class="flex-grow-1 small">
             <strong>{{ o.autor|nombre_usuario }}</strong>{% if o.funcion_revision %} <span class="text-muted">({{ o.funcion_revision }})</span>{% endif %} <span class="text-muted">· {{ o.creado_en|date:"d/m/Y H:i" }}</span>
             <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %} ms-1">{{ o.get_estado_display }}</span>

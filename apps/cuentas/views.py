@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -14,8 +15,8 @@ from apps.core.busqueda import buscar_en
 from apps.core.modal import es_modal, guardado
 
 from . import solicitudes
-from .forms import AsignarProyectosForm, LoginForm, PerfilForm, RegistroForm, UsuarioForm
-from .models import EstadoSolicitud, RolSolicitado, SolicitudCuenta
+from .forms import AsignarProyectosForm, FotoPerfilForm, LoginForm, PerfilForm, RegistroForm, UsuarioForm
+from .models import EstadoSolicitud, Perfil, RolSolicitado, SolicitudCuenta, foto_url_de, perfil_de
 from .roles import ACCESOS, ADMINISTRADOR, ANALISTA, REVISOR, ROLES, acceso, rol_de
 
 # Cuentas creadas por "python manage.py crear_usuarios_demo" (solo se muestran con DEBUG=True)
@@ -98,7 +99,7 @@ def resolver_solicitud(request, pk):
 def _contexto_usuarios(request, form):
     filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'rol')}
     lista = []
-    cuentas = (get_user_model().objects.prefetch_related('groups').order_by('first_name', 'username')
+    cuentas = (get_user_model().objects.prefetch_related('groups').select_related('perfil').order_by('first_name', 'username')
                .exclude(solicitud__estado__in=[EstadoSolicitud.PENDIENTE, EstadoSolicitud.RECHAZADA]))
     for u in cuentas:
         nombre = u.get_full_name() or u.username
@@ -112,6 +113,7 @@ def _contexto_usuarios(request, form):
             'nombre': nombre,
             'usuario': u.username,
             'iniciales': ''.join(p[0] for p in nombre.split()[:2]).upper(),
+            'foto': foto_url_de(u),
             'correo': u.email,
             'rol': rol,
             'activo': u.is_active,
@@ -203,11 +205,16 @@ def asignar_proyectos(request, pk):
 
 
 def perfil(request):
-    """Cada usuario edita sus datos y cambia su contraseña (dos formularios en la misma página)."""
+    """
+    Cada usuario edita su perfil: foto, datos personales y contraseña (formularios separados en la misma
+    página; el campo oculto `accion` dice cuál se envió).
+    """
     form_datos = PerfilForm(instance=request.user)
     form_clave = PasswordChangeForm(request.user)
+    form_foto = FotoPerfilForm()
     if request.method == 'POST':
-        if request.POST.get('accion') == 'clave':
+        accion = request.POST.get('accion')
+        if accion == 'clave':
             form_clave = PasswordChangeForm(request.user, request.POST)
             if form_clave.is_valid():
                 form_clave.save()
@@ -215,17 +222,47 @@ def perfil(request):
                 registrar(request.user, None, 'cambiar_clave', 'Cambió su contraseña')
                 messages.success(request, 'Contraseña actualizada.')
                 return redirect('cuentas:perfil')
+        elif accion == 'foto':
+            form_foto = FotoPerfilForm(request.POST, request.FILES)
+            if form_foto.is_valid():
+                form_foto.save(request.user)
+                registrar(request.user, None, 'cambiar_foto', 'Actualizó su foto de perfil')
+                messages.success(request, 'Foto de perfil actualizada.')
+                return redirect('cuentas:perfil')
+        elif accion == 'quitar_foto':
+            perfil_de(request.user).quitar_foto()
+            registrar(request.user, None, 'quitar_foto', 'Quitó su foto de perfil')
+            messages.success(request, 'Foto de perfil eliminada. Se mostrarán tus iniciales.')
+            return redirect('cuentas:perfil')
         else:
             form_datos = PerfilForm(request.POST, instance=request.user)
             if form_datos.is_valid():
                 form_datos.save()
+                registrar(request.user, None, 'editar_perfil', 'Actualizó sus datos personales')
                 messages.success(request, 'Datos guardados.')
                 return redirect('cuentas:perfil')
     for campo in form_clave.fields.values():
         campo.widget.attrs['class'] = 'form-control'
+    from apps.core.models import RegistroActividad
     return render(request, 'cuentas/perfil.html', {
         'form_datos': form_datos,
         'form_clave': form_clave,
+        'form_foto': form_foto,
+        'perfil': perfil_de(request.user),
         'proyectos': request.user.proyectos.select_related('cliente').order_by('codigo'),
         'notas_memoria': request.user.memoria_asistente.all(),
+        'actividad': RegistroActividad.objects.filter(usuario=request.user).select_related('proyecto')[:8],
     })
+
+
+def foto(request, pk):
+    """Foto de perfil de un usuario. Solo para quien tiene sesión (media/ no se publica)."""
+    perfil = get_object_or_404(Perfil, usuario_id=pk)
+    if not perfil.foto:
+        raise Http404
+    try:
+        respuesta = FileResponse(perfil.foto.open('rb'), content_type='image/webp')
+    except FileNotFoundError:
+        raise Http404
+    respuesta['Cache-Control'] = 'private, max-age=86400'  # la URL cambia (?v=) cuando cambia la foto
+    return respuesta

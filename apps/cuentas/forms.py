@@ -1,9 +1,16 @@
+import re
+from io import BytesIO
+
+from PIL import Image, ImageOps
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import Group
+from django.core.files.base import ContentFile
+from django.core.validators import FileExtensionValidator
 from django.db import transaction
 
+from .models import LADO_FOTO, MAX_FOTO, perfil_de
 from .roles import ADMINISTRADOR, ANALISTA, REVISOR, ROLES, rol_de
 
 Usuario = get_user_model()
@@ -279,7 +286,11 @@ class AsignarProyectosForm(forms.Form):
 
 
 class PerfilForm(forms.ModelForm):
-    """Datos personales que cada usuario puede cambiar de sí mismo."""
+    """Datos personales que cada usuario puede cambiar de sí mismo (los del User y los de su Perfil)."""
+    cargo = forms.CharField(label='Cargo', max_length=80, required=False,
+                            help_text='Opcional. Se muestra junto a tu nombre, p. ej. "Analista funcional".')
+    telefono = forms.CharField(label='Teléfono', max_length=20, required=False,
+                               widget=forms.TextInput(attrs={'inputmode': 'tel', 'autocomplete': 'tel'}))
 
     class Meta:
         model = Usuario
@@ -288,11 +299,62 @@ class PerfilForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.perfil = perfil_de(self.instance)
+        self.fields['cargo'].initial = self.perfil.cargo
+        self.fields['telefono'].initial = self.perfil.telefono
         self.fields['first_name'].required = self.fields['email'].required = True
         _clases(self)
+
+    def clean_telefono(self):
+        telefono = ' '.join(self.cleaned_data['telefono'].split())
+        if telefono and not re.fullmatch(r'\+?[\d\s()-]{7,20}', telefono):
+            raise forms.ValidationError('Usa solo números, espacios, guiones o paréntesis (p. ej. +593 99 123 4567).')
+        return telefono
+
+    def save(self, commit=True):
+        usuario = super().save(commit)
+        self.perfil.cargo = self.cleaned_data['cargo'].strip()
+        self.perfil.telefono = self.cleaned_data['telefono']
+        if commit:
+            self.perfil.save()
+        return usuario
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if Usuario.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError('Ya existe una cuenta con ese correo.')
         return email
+
+
+class FotoPerfilForm(forms.Form):
+    """
+    Sube la foto de perfil. La imagen se valida con Pillow (no basta la extensión), se endereza según
+    su EXIF, se recorta cuadrada al centro y se guarda como WebP de LADO_FOTO px: pesa poco y no
+    conserva los metadatos del archivo original (p. ej. la ubicación GPS de una foto del celular).
+    """
+    foto = forms.ImageField(
+        label='Foto de perfil',
+        validators=[FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp'])],
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/jpeg,image/png,image/webp'}),
+        help_text='JPG, PNG o WebP de hasta 3 MB. Se recorta cuadrada al centro.')
+
+    def clean_foto(self):
+        foto = self.cleaned_data['foto']
+        if foto.size > MAX_FOTO:
+            raise forms.ValidationError('La imagen no puede pesar más de 3 MB.')
+        try:
+            foto.seek(0)
+            imagen = ImageOps.exif_transpose(Image.open(foto))
+            imagen = ImageOps.fit(imagen.convert('RGB'), (LADO_FOTO, LADO_FOTO), Image.Resampling.LANCZOS)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            raise forms.ValidationError('No se pudo leer la imagen. Prueba con otro archivo JPG, PNG o WebP.')
+        salida = BytesIO()
+        imagen.save(salida, 'WEBP', quality=85)
+        return ContentFile(salida.getvalue(), name='foto.webp')
+
+    def save(self, usuario):
+        perfil = perfil_de(usuario)
+        if perfil.foto:
+            perfil.foto.delete(save=False)  # el nombre es fijo por usuario: se reemplaza el archivo
+        perfil.foto.save('foto.webp', self.cleaned_data['foto'], save=True)
+        return perfil

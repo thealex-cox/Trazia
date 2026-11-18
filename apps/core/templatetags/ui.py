@@ -1,7 +1,7 @@
 import re
 
 from django import template
-from django.utils.html import escape
+from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
 from apps.core.busqueda import buscar_en, patron
@@ -49,6 +49,22 @@ def iniciales(usuario):
     """Iniciales para el avatar: 'Daniela Torres' -> 'DT'."""
     nombre = usuario.get_full_name() or usuario.get_username()
     return ''.join(p[0] for p in nombre.split()[:2]).upper()
+
+
+@register.simple_tag
+def avatar(usuario, tamano=''):
+    """
+    Avatar de un usuario: su foto de perfil o, si no tiene, sus iniciales.
+    Uso: {% avatar m.usuario %}  ·  {% avatar o.autor 'sm' %}
+    """
+    from apps.cuentas.models import foto_url_de
+    clases = 'avatar avatar-sm' if tamano == 'sm' else 'avatar'
+    if usuario is None:
+        return format_html('<span class="{}">?</span>', clases)
+    url = foto_url_de(usuario)
+    if url:
+        return format_html('<img class="{} avatar-foto" src="{}" alt="{}">', clases, url, nombre_usuario(usuario))
+    return format_html('<span class="{}">{}</span>', clases, iniciales(usuario))
 
 
 @register.filter

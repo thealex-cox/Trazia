@@ -133,6 +133,8 @@ a { text-decoration: none; }
 .btn-icon .dot { position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); display: inline-grid; place-items: center; font-weight: 700; font-size: .8rem; flex-shrink: 0; }
 .avatar-sm { width: 28px; height: 28px; font-size: .7rem; }
+.avatar-foto { object-fit: cover; padding: 0; background: var(--primary-soft); }
+.perfil-foto { width: 96px; height: 96px; font-size: 1.8rem; }
 
 .sidebar-backdrop { display: none; }
 @media (max-width: 991.98px) {

@@ -85,7 +85,7 @@
       <ul class="list-group list-group-flush">
         {% for m in equipo %}
         <li class="list-group-item d-flex gap-2 align-items-center">
-          <span class="avatar">{{ m.usuario|iniciales }}</span>
+          {% avatar m.usuario %}
           <div class="flex-grow-1"><strong class="d-block">{{ m.usuario|nombre_usuario }}</strong><small class="text-muted">{{ m.get_rol_en_proyecto_display }}</small>
             {% if m.rol_en_proyecto == 'revisor' %}<span class="badge badge-soft-primary ms-1"><i class="bi {{ m.funcion_revision.icono|default:'bi-person-check' }} me-1"></i>{{ m.nombre_funcion }}</span>
             {% elif m.es_lider %}<span class="badge badge-soft-success ms-1"><i class="bi bi-star-fill me-1"></i>Líder</span>

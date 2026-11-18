@@ -12,6 +12,8 @@ es_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/es
 # Exportación del SRS (fase 6)
 python-docx==1.2.0
 reportlab==4.5.1
+# Fotos de perfil (recorte y conversión a WebP) e ImageField
+pillow==12.3.0
 # Fases 2 y 4 con Claude (API de Anthropic)
 anthropic==1.17.0
 # Cifrado de las claves de API guardadas en Catálogos

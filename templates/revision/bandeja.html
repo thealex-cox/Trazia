@@ -69,7 +69,7 @@
       <div class="card-body">
         {% for o in observaciones %}
         <div class="d-flex gap-2 mb-3">
-          <span class="avatar avatar-sm">{{ o.autor|iniciales }}</span>
+          {% avatar o.autor 'sm' %}
           <div class="small">
             <a href="{% url 'requisitos:detalle' o.requisito.proyecto_id o.requisito.codigo %}" class="req-id">{{ o.requisito.codigo }}</a> <span class="text-muted">· {{ o.creado_en|date:"d/m/Y H:i" }}</span>
             <span class="badge badge-soft-{% if o.estado == 'abierta' %}warning{% else %}success{% endif %}">{{ o.get_estado_display }}</span>
