@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load static ui %}
+{% block titulo %}Verificar documento{% endblock %}
+{% block extra_head %}<link href="{% static 'css/portada.css' %}" rel="stylesheet">{% endblock %}
+{% block cuerpo %}
+<div class="container py-5" style="max-width:820px">
+  <div class="text-center mb-4">
+    <a href="/"><img src="{% static 'img/logo.svg' %}" alt="Logo de Trazia" style="height:42px"></a>
+    <h1 class="h3 fw-bold mt-3">Verificación de documentos firmados</h1>
+    <p class="text-muted">Comprueba la autenticidad de una especificación de requisitos (SRS) firmada en Trazia.</p>
+  </div>
+
+  <form method="get" action="{% url 'documentos:verificar_inicio' %}" class="card card-body mb-3 d-flex flex-row gap-2">
+    <input name="codigo" value="{{ codigo }}" class="form-control" placeholder="Código de verificación (está en el PDF firmado)" maxlength="16" required>
+    <button class="btn btn-primary text-nowrap"><i class="bi bi-search me-1"></i> Verificar</button>
+  </form>
+
+  {% if codigo and not version %}
+  <div class="alert alert-danger"><i class="bi bi-x-circle me-1"></i> No existe ningún documento con el código <strong>{{ codigo }}</strong>.</div>
+  {% elif version %}
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span>Especificación de requisitos de software</span>
+      {% if version.aprobado_por %}<span class="badge badge-soft-success"><i class="bi bi-patch-check me-1"></i>Aprobada</span>{% else %}<span class="badge badge-soft-warning">Firmas en curso</span>{% endif %}
+    </div>
+    <div class="card-body small">
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Proyecto</dt><dd class="col-sm-8">{{ version.proyecto.codigo }} · {{ version.proyecto.nombre }}</dd>
+        <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">{{ version.proyecto.cliente }}</dd>
+        <dt class="col-sm-4">Versión</dt><dd class="col-sm-8">{{ version.numero_version }} · generada el {{ version.generado_en|date:"d/m/Y H:i" }}</dd>
+        <dt class="col-sm-4">Código de verificación</dt><dd class="col-sm-8"><code>{{ version.codigo_verificacion }}</code></dd>
+        <dt class="col-sm-4">Huella SHA-256 del PDF</dt><dd class="col-sm-8"><code class="text-break">{{ version.hash_pdf|default:"—" }}</code></dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header">Firmas</div>
+    <div class="table-responsive">
+      <table class="table table-sm small align-middle mb-0">
+        <thead><tr><th></th><th>Nombre</th><th>Cargo</th><th>Firma electrónica</th><th>Certificado digital</th></tr></thead>
+        <tbody>{% for p in puestos %}<tr>
+          <td class="fw-semibold">{{ p.nombre_tipo }}</td>
+          <td>{% if p.firma %}{{ p.firma.usuario|nombre_usuario }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td>{{ p.cargo }}</td>
+          <td>{% if p.firma %}<span class="text-success"><i class="bi bi-check-circle"></i> {{ p.firma.firmado_en|date:"d/m/Y H:i" }}</span>{% else %}<span class="text-muted">Pendiente</span>{% endif %}</td>
+          <td>{% if p.certificado %}<span title="Emisor: {{ p.certificado.certificado_emisor }} · Serie {{ p.certificado.certificado_serie }}"><i class="bi bi-award text-primary"></i> {{ p.certificado.certificado_titular|truncatechars:60 }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="card card-body">{% csrf_token %}
+    <strong class="mb-1"><i class="bi bi-file-earmark-check me-1"></i> ¿El PDF que tienes es el auténtico?</strong>
+    <p class="small text-muted">Sube el archivo y lo comparamos con la huella registrada. El archivo no se guarda.</p>
+    <div class="d-flex gap-2"><input type="file" name="pdf" accept=".pdf" class="form-control" required><button class="btn btn-outline-primary text-nowrap">Comprobar</button></div>
+    {% if resultado %}<div class="alert alert-{{ resultado.0 }} mt-3 mb-0">{{ resultado.1 }}</div>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
