@@ -21,3 +21,6 @@ cryptography==50.0.2
 # Firma digital del PDF del SRS con certificado .p12 (apps/documentos/certificado.py)
 pyHanko==0.38.0
 pyhanko-certvalidator==0.33.0
+# Producción: servidor de la aplicación y archivos estáticos (solo se usan con DEBUG=False)
+gunicorn==23.0.0
+whitenoise==6.9.0

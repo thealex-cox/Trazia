@@ -79,6 +79,22 @@ def indicadores_csv(request):
     return respuesta
 
 
+@login_not_required
+def salud(request):
+    """
+    Chequeo de salud para Docker o el proveedor de hosting: 200 si la aplicación y la base de datos
+    responden, 503 si no. No muestra datos ni detalles del error.
+    """
+    from django.db import connection
+    from django.http import JsonResponse
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+    except Exception:
+        return JsonResponse({'estado': 'sin base de datos'}, status=503)
+    return JsonResponse({'estado': 'ok'})
+
+
 @acceso('ayuda')
 def ayuda(request):
     matriz = [

@@ -1,8 +1,11 @@
+import os
+
 from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Admin de Django (soporte técnico). En producción conviene una ruta menos obvia: ADMIN_URL en el .env
+    path(os.getenv('ADMIN_URL', 'admin/'), admin.site.urls),
     path('', include('apps.core.urls')),
     path('cuentas/', include('apps.cuentas.urls')),
     path('proyectos/', include('apps.proyectos.urls')),

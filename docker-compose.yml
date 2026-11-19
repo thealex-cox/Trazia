@@ -1,0 +1,38 @@
+# Trazia completo en un servidor: aplicación + PostgreSQL.
+#   1. Copia .env.example a .env y complétalo (DEBUG=False, SECRET_KEY, ALLOWED_HOSTS, DB_PASSWORD...).
+#   2. docker compose up -d --build
+#   3. Solo la primera vez: docker compose exec web python manage.py cargar_catalogos
+#                           docker compose exec web python manage.py createsuperuser
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-tesis_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el .env}
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-tesis_db}"]
+      interval: 10s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PUERTO:-8000}:8000"
+    volumes:
+      - archivos_subidos:/app/media   # textos de origen, fotos, imágenes de la portada y exportaciones del SRS
+
+volumes:
+  datos_postgres:
+  archivos_subidos:

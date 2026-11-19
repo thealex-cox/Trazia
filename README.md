@@ -235,3 +235,46 @@ El chat de la esquina (`apps/asistente/`) responde con Claude y puede **leer** l
   actividad, el aviso no aparece. Al volver a entrar se regresa a la página donde se estaba.
 - Los límites se cambian en el `.env`: `BLOQUEO_INTENTOS_CUENTA`, `BLOQUEO_INTENTOS_IP`, `BLOQUEO_VENTANA_MIN`,
   `SESION_INACTIVIDAD_MIN`, `SESION_INACTIVIDAD_RECORDAR_HORAS`.
+
+## Despliegue (producción)
+
+Trazia arranca en **modo producción si el `.env` no dice `DEBUG=True`**. En ese modo:
+
+- se niega a arrancar sin una `SECRET_KEY` propia de 50 caracteres o más;
+- sirve los estáticos con **WhiteNoise** (comprimidos y versionados) y la aplicación con **Gunicorn**;
+- fuerza **HTTPS**: cookies seguras, redirección y HSTS de 30 días (`HTTPS=False` solo para una demo sin certificado);
+- los archivos subidos (`media/`) siguen sin ser públicos: se entregan por vistas que controlan el acceso;
+- `/salud/` responde 200 si la aplicación y la base de datos funcionan (para Docker o el proveedor de hosting);
+- los errores se escriben en la consola, donde los recoge Docker o el proveedor.
+
+`python manage.py check --deploy` queda sin advertencias (la prueba `apps.core.tests_produccion` lo verifica).
+
+### Con Docker (un servidor propio o una VPS)
+
+```bash
+cp .env.example .env          # completa DEBUG=False, SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS y DB_PASSWORD
+docker compose up -d --build  # PostgreSQL + Trazia en el puerto 8000; aplica las migraciones al arrancar
+# Solo la primera vez:
+docker compose exec web python manage.py cargar_catalogos
+docker compose exec web python manage.py createsuperuser
+```
+
+Delante conviene un proxy con certificado (Nginx, Caddy o el del proveedor) que reenvíe a `localhost:8000`.
+Los datos quedan en los volúmenes `datos_postgres` y `archivos_subidos`.
+
+### Sin Docker (Linux)
+
+```bash
+pip install -r requirements.txt
+python manage.py collectstatic --noinput
+python manage.py migrate
+gunicorn -c gunicorn.conf.py config.wsgi
+```
+
+### Lista antes de publicar
+
+- [ ] `DEBUG=False`, `SECRET_KEY` nueva, `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` con el dominio real
+- [ ] Contraseña fuerte para PostgreSQL y respaldo periódico (`pg_dump`) de la base y del volumen de archivos
+- [ ] Correo configurado (`EMAIL_HOST`...) y `SITIO_URL` con el dominio real, para los enlaces de los avisos
+- [ ] Claves de Claude en Catálogos o `ANTHROPIC_API_KEY`
+- [ ] Cambiar las contraseñas de las cuentas de demostración, o no crearlas (los botones de demo solo salen con `DEBUG=True`)
