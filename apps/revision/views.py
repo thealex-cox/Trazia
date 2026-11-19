@@ -1,7 +1,6 @@
 from django.contrib import messages
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
@@ -40,17 +39,6 @@ RONDAS = [('primera', 'Primera revisión'), ('reenviados', 'Reenviados tras obse
 DEFECTOS = [('con', 'Con defectos sin resolver'), ('sin', 'Sin defectos pendientes')]
 ESPERAS = [('3', 'Más de 3 días'), ('7', 'Más de 7 días'), ('15', 'Más de 15 días')]
 PESO_PRIORIDAD = {'must': 0, 'should': 1, 'could': 2, 'wont': 3}
-
-
-def _enviado_en(requisitos):
-    """Cuándo se envió cada requisito a la ronda actual (último 'enviar_revision' de la bitácora)."""
-    from apps.core.models import RegistroActividad
-    fechas = dict(RegistroActividad.objects.filter(accion='enviar_revision', requisito__in=requisitos)
-                  .values('requisito_id').annotate(ultima=Max('creado_en')).values_list('requisito_id', 'ultima'))
-    ahora = timezone.now()
-    for r in requisitos:
-        r.enviado_en = fechas.get(r.pk) or r.actualizado_en  # sin registro (datos antiguos): última edición
-        r.dias_espera = (ahora - r.enviado_en).days
 
 
 def _consulta(filtros, **cambios):
@@ -122,7 +110,7 @@ def bandeja(request):
         'proyecto', 'modulo', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad'
     ).prefetch_related('criterios', 'fragmentos', 'defectos__tipo_defecto', 'observaciones__autor__perfil',
                        'observaciones__funcion_revision').order_by('proyecto__codigo', 'codigo'))
-    _enviado_en(pendientes)
+    flujo.marcar_enviado_en(pendientes)
 
     # Filtros que dependen del avance por función o de la fecha de envío
     revisa = tiene_acceso(request.user, 'revisar')

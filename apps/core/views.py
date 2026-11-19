@@ -14,7 +14,7 @@ from apps.proyectos.servicios import con_resumen
 from apps.requisitos.models import Requisito
 
 from . import auditoria as bitacora
-from . import avisos, metricas
+from . import avisos, metricas, mi_trabajo
 from .busqueda import buscar_en, patron
 from .models import RegistroActividad
 
@@ -32,6 +32,7 @@ def inicio(request):
 def dashboard(request):
     visibles = proyectos_visibles(request.user)
     return render(request, 'core/dashboard.html', {
+        'mi_trabajo': mi_trabajo.para(request.user),
         'metricas': metricas.calcular(visibles),
         'proyectos': con_resumen(visibles.order_by('-actualizado_en'), limite=5),
         'historial': RegistroActividad.objects.filter(proyecto__in=visibles)

@@ -178,6 +178,24 @@ def fila_del_revisor(requisito, usuario, miembros=None):
     return None
 
 
+def marcar_enviado_en(requisitos):
+    """
+    Agrega a cada requisito `enviado_en` (último envío a revisión, según la bitácora) y `dias_espera`.
+    Sin registro en la bitácora (datos antiguos) se usa la última edición.
+    """
+    from django.db.models import Max
+    from django.utils import timezone
+
+    from apps.core.models import RegistroActividad
+    fechas = dict(RegistroActividad.objects.filter(accion='enviar_revision', requisito__in=requisitos)
+                  .values('requisito_id').annotate(ultima=Max('creado_en')).values_list('requisito_id', 'ultima'))
+    ahora = timezone.now()
+    for r in requisitos:
+        r.enviado_en = fechas.get(r.pk) or r.actualizado_en
+        r.dias_espera = (ahora - r.enviado_en).days
+    return requisitos
+
+
 def pendientes_de(usuario, requisitos):
     """De los requisitos dados (en revisión), los que esperan el dictamen de `usuario`."""
     cache = {}

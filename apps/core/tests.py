@@ -6,13 +6,15 @@ Ejecutar:  python manage.py test apps.core
 
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.cuentas.roles import ANALISTA, REVISOR
+from apps.cuentas.roles import ADMINISTRADOR, ANALISTA, REVISOR
 from apps.proyectos.models import Cliente, Proyecto, ProyectoMiembro, RolMiembro
 from apps.proyectos.tests import crear_usuario
+from apps.requisitos.tests import BaseRequisitos
 
 from .actividad import registrar
 from .avisos import avisos_de
@@ -244,3 +246,55 @@ class CargarDemoTests(TestCase):
         # El que quedó en revisión ya tiene Negocio y Técnica; le falta Calidad
         pendiente = proyecto.requisitos.get(estado='en_revision')
         self.assertEqual([f['aprobada'] for f in flujo.estado_revision(pendiente)], [True, True, False])
+
+
+class MiTrabajoTests(BaseRequisitos):
+    """Panel principal: la sección "Mi trabajo" cambia según el rol."""
+
+    def tarjetas(self, usuario):
+        self.client.force_login(usuario)
+        respuesta = self.client.get(reverse('core:dashboard'))
+        self.assertEqual(respuesta.status_code, 200)
+        trabajo = respuesta.context['mi_trabajo']
+        return {t.etiqueta: t.valor for t in trabajo['tarjetas']}, trabajo, respuesta
+
+    def test_analista_ve_sus_pendientes(self):
+        tarjetas, _, _ = self.tarjetas(self.analista)
+        self.assertEqual(tarjetas['Requisitos por validar'], 3)
+        self.assertEqual(tarjetas['Listos para enviar'], 0)
+        self.preparar()
+        tarjetas, _, respuesta = self.tarjetas(self.analista)
+        self.assertEqual((tarjetas['Requisitos por validar'], tarjetas['Listos para enviar']), (0, 3))
+        self.assertContains(respuesta, 'Observaciones que te devolvieron')
+
+    def test_revisor_ve_lo_que_espera_su_dictamen_y_el_analista_la_observacion(self):
+        from apps.core.models import RegistroActividad
+        self.preparar()
+        self.enviar_todos()
+        RegistroActividad.objects.filter(accion='enviar_revision', requisito__codigo='RF-001').update(
+            creado_en=timezone.now() - timedelta(days=5))
+        tarjetas, trabajo, respuesta = self.tarjetas(self.revisor)
+        self.assertEqual(tarjetas['Esperan mi dictamen'], 3)
+        self.assertEqual(tarjetas['Llevan más de 3 días'], 1)
+        self.assertEqual(trabajo['listas'][0]['filas'][0]['titulo'][:6], 'RF-001')  # el más antiguo primero
+        self.assertNotContains(respuesta, 'qué decidió el analista')  # gráfico propio del analista
+        self.client.post(reverse('revision:observar', args=[self.proyecto.pk, 'RF-002']),
+                         {'categoria': 'ambiguedad', 'texto': 'Precisa el plazo.'})
+        tarjetas, _, _ = self.tarjetas(self.revisor)
+        self.assertEqual((tarjetas['Esperan mi dictamen'], tarjetas['Observé este mes']), (2, 1))
+        tarjetas, trabajo, _ = self.tarjetas(self.analista)
+        self.assertEqual(tarjetas['Observaciones por resolver'], 1)
+        self.assertEqual(trabajo['listas'][0]['filas'][0]['texto'], 'Precisa el plazo.')
+
+    def test_administrador_ve_solicitudes_y_proyectos_atrasados(self):
+        from apps.cuentas.models import SolicitudCuenta
+        admin = crear_usuario('admin', ADMINISTRADOR, 'Roberto')
+        pendiente = get_user_model().objects.create_user('nuevo', 'nuevo@x.ec', 'x', is_active=False)
+        SolicitudCuenta.objects.create(usuario=pendiente, organizacion='UTM', rol_solicitado='Analista de requisitos')
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(
+            fecha_inicio=timezone.localdate() - timedelta(days=30),
+            fecha_fin_estimada=timezone.localdate() - timedelta(days=1))
+        tarjetas, trabajo, respuesta = self.tarjetas(admin)
+        self.assertEqual((tarjetas['Solicitudes de cuenta'], tarjetas['Proyectos atrasados']), (1, 1))
+        self.assertEqual([l['id'] for l in trabajo['listas']], ['solicitudes-pendientes', 'proyectos-atrasados'])
+        self.assertContains(respuesta, 'PRY-001 · Citas')

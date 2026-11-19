@@ -356,3 +356,5 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 /* Procesamiento: el detalle técnico se oculta salvo que el usuario lo pida */
 .ocultar-tecnico .detalle-tecnico { display: none !important; }
 .error-404-icono { background: var(--primary-soft); color: var(--primary-ink); }
+.tarjeta-trabajo { transition: box-shadow .15s, transform .15s; }
+.tarjeta-trabajo:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, .08); transform: translateY(-1px); }
