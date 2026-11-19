@@ -28,10 +28,89 @@
   {% endfor %}
 </div>
 
+{% with o=opciones f=filtros %}
+<form method="get" class="card card-body mb-3" role="search" aria-label="Filtrar la bandeja">
+  {% if f.ver %}<input type="hidden" name="ver" value="{{ f.ver }}">{% endif %}
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6 col-xl-4">
+      <label class="form-label small mb-1" for="f-q">Buscar</label>
+      <div class="input-group input-group-sm"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+        <input id="f-q" name="q" value="{{ f.q }}" class="form-control" placeholder="Código, enunciado, texto de origen o módulo"></div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <label class="form-label small mb-1" for="f-proyecto">Proyecto</label>
+      <select id="f-proyecto" name="proyecto" class="form-select form-select-sm" onchange="this.form.modulo.value='';this.form.submit()">
+        <option value="">Todos</option>{% for p in proyectos %}<option value="{{ p.pk }}" {% if p.activo %}selected{% endif %}>{{ p.codigo }} · {{ p.nombre }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <label class="form-label small mb-1" for="f-modulo">Módulo</label>
+      <select id="f-modulo" name="modulo" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">Todos</option>{% for m in o.modulos %}<option value="{{ m.pk }}" {% if f.modulo == m.pk|stringformat:'s' %}selected{% endif %}>{% if not f.proyecto %}{{ m.proyecto.codigo }} · {% endif %}{{ m.nombre }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <label class="form-label small mb-1" for="f-prioridad">Prioridad</label>
+      <select id="f-prioridad" name="prioridad" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">Todas</option>{% for v, e in o.prioridades %}<option value="{{ v }}" {% if f.prioridad == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <label class="form-label small mb-1" for="f-orden">Ordenar por</label>
+      <select id="f-orden" name="orden" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for v, e in o.ordenes %}<option value="{% if v != 'codigo' %}{{ v }}{% endif %}" {% if f.orden == v or not f.orden and v == 'codigo' %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+    </div>
+  </div>
+  <div class="collapse{% if f.tipo or f.funcion or f.ronda or f.defectos or f.espera %} show{% endif %}" id="mas-filtros">
+    <div class="row g-2 mt-1">
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="f-tipo">Tipo</label>
+        <select id="f-tipo" name="tipo" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Todos</option>{% for v, e in o.tipos %}<option value="{{ v }}" {% if f.tipo == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      </div>
+      {% if o.funciones %}
+      <div class="col-6 col-md-4 col-xl-3">
+        <label class="form-label small mb-1" for="f-funcion">Falta la aprobación de</label>
+        <select id="f-funcion" name="funcion" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Cualquier función</option>{% for fn in o.funciones %}<option value="{{ fn.pk }}" {% if f.funcion == fn.pk|stringformat:'s' %}selected{% endif %}>{{ fn.nombre }}</option>{% endfor %}</select>
+      </div>
+      {% endif %}
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="f-ronda">Ronda</label>
+        <select id="f-ronda" name="ronda" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Todas</option>{% for v, e in o.rondas %}<option value="{{ v }}" {% if f.ronda == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <label class="form-label small mb-1" for="f-defectos">Defectos de calidad</label>
+        <select id="f-defectos" name="defectos" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Indistinto</option>{% for v, e in o.defectos %}<option value="{{ v }}" {% if f.defectos == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="f-espera">Tiempo en espera</label>
+        <select id="f-espera" name="espera" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Cualquiera</option>{% for v, e in o.esperas %}<option value="{{ v }}" {% if f.espera == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      </div>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+    <button type="button" class="btn btn-sm btn-link px-0 text-decoration-none" data-bs-toggle="collapse" data-bs-target="#mas-filtros" aria-controls="mas-filtros"
+            aria-expanded="{% if f.tipo or f.funcion or f.ronda or f.defectos or f.espera %}true{% else %}false{% endif %}"><i class="bi bi-sliders me-1"></i>Más filtros</button>
+    {% for texto, url in etiquetas %}<a href="{{ url }}" class="badge badge-soft-primary text-decoration-none px-2 py-1" title="Quitar este filtro">{{ texto }} <i class="bi bi-x"></i></a>{% endfor %}
+    {% if hay_filtros %}<a href="{{ limpiar }}" class="small ms-1">Limpiar filtros</a>{% endif %}
+    <button class="btn btn-sm btn-primary ms-auto"><i class="bi bi-funnel me-1"></i> Filtrar</button>
+  </div>
+</form>
+{% endwith %}
+
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="card">
-      <div class="card-header">Pendientes de revisión <span class="badge badge-soft-info">{{ requisitos|length }}</span></div>
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Pendientes de revisión <span class="badge badge-soft-info">{{ requisitos|length }}</span></span>
+        {% if revisa %}
+        <div class="btn-group btn-group-sm" role="group" aria-label="Qué requisitos ver">
+          <a href="{{ url_ver.mios }}" class="btn {% if filtros.ver != 'todos' %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if filtros.ver != 'todos' %} aria-current="true"{% endif %}>Esperan mi dictamen · {{ mios }}</a>
+          <a href="{{ url_ver.todos }}" class="btn {% if filtros.ver == 'todos' %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if filtros.ver == 'todos' %} aria-current="true"{% endif %}>Todo en revisión · {{ total_en_revision }}</a>
+        </div>
+        {% endif %}
+      </div>
       <div class="list-group list-group-flush">
         {% for r in requisitos %}
         <div class="list-group-item p-3">
@@ -40,6 +119,13 @@
               <span class="small text-muted">· {{ r.modulo }} · {{ r.get_tipo_display }}{% if r.subcaracteristica_calidad %} / {{ r.subcaracteristica_calidad.caracteristica_calidad }}{% endif %}</span></span>
             <span><span class="badge badge-soft-{{ r.prioridad|color_prioridad }}">{{ r.get_prioridad_display }}</span>
               {% if r.observaciones.all %}<span class="badge badge-soft-warning" title="Ya fue observado antes">Reenviado</span>{% endif %}</span>
+          </div>
+          <div class="small text-muted mb-2">
+            <i class="bi bi-hourglass-split me-1"></i><span title="{{ r.enviado_en|date:'j M Y, H:i' }}">En revisión {% if r.dias_espera %}hace {{ r.enviado_en|timesince }}{% else %}desde hoy{% endif %}</span>
+            {% if r.dias_espera >= 7 %}<span class="badge badge-soft-danger ms-1">Lleva más de una semana</span>{% elif r.dias_espera >= 3 %}<span class="badge badge-soft-warning ms-1">{{ r.dias_espera }} días</span>{% endif %}
+            {% if r.ronda_revision > 1 %} · Ronda {{ r.ronda_revision }}{% endif %}
+            {% with abiertos=r.defectos_abiertos %}{% if abiertos %} · <span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>{{ abiertos }} defecto{{ abiertos|pluralize }} sin resolver</span>{% endif %}{% endwith %}
+            {% if revisa and not r.mi_fila %} · <span class="text-body-secondary"><i class="bi bi-eye me-1"></i>Solo lectura: no espera tu dictamen</span>{% endif %}
           </div>
           <p class="mb-2">{{ r.enunciado_final }}</p>
           {% for f in r.fragmentos.all %}<div class="text-origen small mb-2">“{{ f.texto }}”</div>{% endfor %}
@@ -55,10 +141,12 @@
           {% if r.mi_fila %}{% include 'revision/_dictaminar.html' with fila=r.mi_fila id=r.pk %}{% endif %}
         </div>
         {% empty %}
-        <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay requisitos esperando {% if puede.revisar %}tu revisión{% else %}revisión{% endif %}.</div>
+        <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-{% if hay_filtros %}funnel{% else %}inbox{% endif %} fs-2 d-block mb-2"></i>
+          {% if hay_filtros %}Ningún requisito coincide con los filtros. <a href="{{ limpiar }}">Limpiar filtros</a>
+          {% else %}No hay requisitos esperando {% if revisa and filtros.ver != 'todos' %}tu revisión{% else %}revisión{% endif %}.{% if revisa and filtros.ver != 'todos' and total_en_revision %} <a href="{{ url_ver.todos }}">Ver todo lo que está en revisión</a>{% endif %}{% endif %}</div>
         {% endfor %}
-        {% if puede.revisar and en_otras_funciones %}
-        <div class="list-group-item small text-muted"><i class="bi bi-people me-1"></i>{{ en_otras_funciones }} requisito{{ en_otras_funciones|pluralize }} en revisión esperan a otras funciones (ya diste tu dictamen o no te corresponde).</div>
+        {% if en_otras_funciones %}
+        <div class="list-group-item small text-muted"><i class="bi bi-people me-1"></i>{{ en_otras_funciones }} requisito{{ en_otras_funciones|pluralize }} en revisión esperan a otras funciones (ya diste tu dictamen o no te corresponde). <a href="{{ url_ver.todos }}">Verlos</a></div>
         {% endif %}
       </div>
     </div>

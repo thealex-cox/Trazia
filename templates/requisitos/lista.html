@@ -12,7 +12,10 @@
     {% if puede.pipeline %}
     <a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Procesamiento</a>
     {% if listos_para_enviar and puede.editar_requisitos %}
-    <form method="post" action="{% url 'revision:enviar_listos' proyecto.pk %}" class="m-0">{% csrf_token %}
+    <form method="post" action="{% url 'revision:enviar_listos' proyecto.pk %}" class="m-0"
+          data-confirmar="Se enviarán {{ listos_para_enviar }} requisito{{ listos_para_enviar|pluralize }} listo{{ listos_para_enviar|pluralize }}. Mientras estén en revisión quedarán bloqueados: no podrás editarlos hasta que los revisores los aprueben o los observen."
+          data-confirmar-titulo="¿Enviar {{ listos_para_enviar }} requisito{{ listos_para_enviar|pluralize }} a revisión?"
+          data-confirmar-boton="Sí, enviar" data-confirmar-tipo="aviso" data-confirmar-icono="bi-send">{% csrf_token %}
       <button class="btn btn-success"><i class="bi bi-send me-1"></i> Enviar a revisión ({{ listos_para_enviar }} listos)</button>
     </form>
     {% endif %}

@@ -166,6 +166,23 @@ class FlujoRevisionTests(BaseRequisitos):
         self.assertEqual(self.client.get(reverse('documentos:srs', args=[self.proyecto.pk])).status_code, 200)
 
 
+class ConfirmarEnvioTests(BaseRequisitos):
+    """Antes de enviar a revisión se pide confirmación, porque el requisito queda bloqueado."""
+
+    def test_enviar_pide_confirmacion_y_avisa_el_bloqueo(self):
+        self.preparar()
+        lista = self.client.get(reverse('requisitos:lista', args=[self.proyecto.pk]))
+        self.assertContains(lista, '¿Enviar 3 requisitos a revisión?')
+        self.assertContains(lista, 'quedarán bloqueados')
+        detalle = self.client.get(reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-001']))
+        self.assertContains(detalle, '¿Enviar RF-001 a revisión?')
+        self.assertContains(detalle, 'RF-001 quedará bloqueado')
+        respuesta = self.client.post(reverse('revision:enviar', args=[self.proyecto.pk, 'RF-001']), follow=True)
+        self.assertContains(respuesta, 'Queda bloqueado para edición')
+        # Ya en revisión, el botón (y su confirmación) desaparece
+        self.assertNotContains(respuesta, '¿Enviar RF-001 a revisión?')
+
+
 class RevisionPorFuncionesTests(BaseRequisitos):
     """
     Tres revisores con función: Negocio (el revisor de la base), Técnica y
@@ -291,6 +308,77 @@ class RevisionPorFuncionesTests(BaseRequisitos):
         bandeja = self.client.get(reverse('revision:bandeja'))
         self.assertEqual(len(bandeja.context['requisitos']), 3)
         self.assertContains(bandeja, 'Admite una sola interpretación')
+
+    def bandeja(self, usuario, **filtros):
+        self.client.force_login(usuario)
+        respuesta = self.client.get(reverse('revision:bandeja'), filtros)
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta
+
+    def codigos(self, usuario, **filtros):
+        return [r.codigo for r in self.bandeja(usuario, **filtros).context['requisitos']]
+
+    def test_filtros_basicos_de_la_bandeja(self):
+        self.en_revision()
+        qa = self.revisor_qa
+        self.assertEqual(self.codigos(qa, tipo='no_funcional'), ['RNF-001'])
+        self.assertEqual(self.codigos(qa, tipo='funcional'), ['RF-001', 'RF-002'])
+        self.assertEqual(self.codigos(qa, q='rf-002'), ['RF-002'])
+        prioridad = self.r('RF-002').prioridad
+        self.assertIn('RF-002', self.codigos(qa, prioridad=prioridad))
+        self.assertEqual(self.codigos(qa, proyecto=self.proyecto.pk + 999), [])
+        modulo = self.r('RF-001').modulo
+        if modulo:
+            self.assertIn('RF-001', self.codigos(qa, modulo=modulo.pk))
+        # Valores inválidos se ignoran
+        self.assertEqual(len(self.codigos(qa, tipo='x', prioridad='y', modulo='z', espera='w')), 3)
+
+    def test_ver_todo_incluye_lo_que_espera_a_otras_funciones(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-001')
+        self.assertEqual(self.codigos(self.revisor), ['RF-002', 'RNF-001'])
+        respuesta = self.bandeja(self.revisor, ver='todos')
+        self.assertEqual([r.codigo for r in respuesta.context['requisitos']], ['RF-001', 'RF-002', 'RNF-001'])
+        self.assertEqual((respuesta.context['mios'], respuesta.context['total_en_revision']), (2, 3))
+        self.assertContains(respuesta, 'Solo lectura: no espera tu dictamen')
+
+    def test_filtrar_por_funcion_que_falta_aprobar(self):
+        self.en_revision()
+        self.aprobar(self.revisor, 'RF-001')  # Negocio ya aprobó RF-001
+        faltan_negocio = self.codigos(self.revisor_qa, funcion=self.negocio.pk)
+        self.assertNotIn('RF-001', faltan_negocio)
+        self.assertIn('RF-002', faltan_negocio)
+
+    def test_filtrar_por_ronda_defectos_y_espera(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        self.en_revision()
+        qa = self.revisor_qa
+        self.assertEqual(len(self.codigos(qa, ronda='primera')), 3)
+        self.assertEqual(self.codigos(qa, ronda='reenviados'), [])
+        con = self.codigos(qa, defectos='con')
+        sin = self.codigos(qa, defectos='sin')
+        self.assertEqual(sorted(con + sin), ['RF-001', 'RF-002', 'RNF-001'])
+        # RF-001 se envió hace 10 días
+        RegistroActividad.objects.filter(accion='enviar_revision', requisito=self.r('RF-001')).update(
+            creado_en=timezone.now() - timedelta(days=10))
+        self.assertEqual(self.codigos(qa, espera=7), ['RF-001'])
+        self.assertEqual(self.codigos(qa, orden='antiguos')[0], 'RF-001')
+        self.assertEqual(self.codigos(qa, orden='recientes')[-1], 'RF-001')
+        self.assertContains(self.bandeja(qa), 'Lleva más de una semana')
+
+    def test_chips_y_limpiar_filtros_conservan_la_vista(self):
+        self.en_revision()
+        respuesta = self.bandeja(self.revisor_qa, tipo='funcional', q='RF', ver='todos', orden='antiguos')
+        etiquetas = dict(respuesta.context['etiquetas'])
+        self.assertIn('Funcional', etiquetas)
+        self.assertNotIn('tipo=', etiquetas['Funcional'])
+        self.assertIn('q=RF', etiquetas['Funcional'])
+        self.assertEqual(respuesta.context['limpiar'], '?ver=todos&orden=antiguos')
+        self.assertContains(respuesta, 'Limpiar filtros')
+        vacia = self.bandeja(self.revisor_qa, q='no-existe-xyz')
+        self.assertContains(vacia, 'Ningún requisito coincide con los filtros')
 
     # --- Observación y nueva ronda ---
 
