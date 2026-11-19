@@ -9,7 +9,7 @@
     </span>
   </a>
 
-  <nav class="sidebar-nav">
+  <nav class="sidebar-nav" aria-label="Menú principal">
     <span class="nav-section">General</span>
     <a href="{% url 'core:dashboard' %}" class="{% if vista == 'dashboard' %}active{% endif %}"><i class="bi bi-speedometer2"></i> Panel de métricas</a>
     <a href="{% url 'core:indicadores' %}" class="{% if vista == 'indicadores' %}active{% endif %}"><i class="bi bi-graph-up-arrow"></i> Indicadores del proceso</a>

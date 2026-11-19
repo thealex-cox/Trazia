@@ -139,9 +139,10 @@
 <script>
   const g = JSON.parse(document.getElementById('graficos').textContent);
   Chart.defaults.font.family = 'Plus Jakarta Sans';
-  Chart.defaults.color = '#6b7584';
+  const tema = window.trazia.coloresGrafico();
+  Chart.defaults.color = tema.texto;
   document.fonts.ready.then(function () {
-    const ejes = { y: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, x: { grid: { display: false } } };
+    const ejes = { y: { grid: { color: tema.rejilla }, ticks: { precision: 0 } }, x: { grid: { display: false } } };
     if (document.getElementById('chartRondas')) {
       new Chart(document.getElementById('chartRondas'), {
         type: 'bar',
@@ -162,7 +163,7 @@
       new Chart(document.getElementById('chartCategorias'), {
         type: 'bar',
         data: { labels: g.categorias.labels, datasets: [{ label: 'Observaciones', data: g.categorias.datos, backgroundColor: '#e0952f', borderRadius: 8 }] },
-        options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, y: { grid: { display: false } } } }
+        options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: tema.rejilla }, ticks: { precision: 0 } }, y: { grid: { display: false } } } }
       });
     }
   });

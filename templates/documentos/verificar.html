@@ -11,7 +11,7 @@
   </div>
 
   <form method="get" action="{% url 'documentos:verificar_inicio' %}" class="card card-body mb-3 d-flex flex-row gap-2">
-    <input name="codigo" value="{{ codigo }}" class="form-control" placeholder="Código de verificación (está en el PDF firmado)" maxlength="16" required>
+    <input name="codigo" aria-label="Código de verificación" value="{{ codigo }}" class="form-control" placeholder="Código de verificación (está en el PDF firmado)" maxlength="16" required>
     <button class="btn btn-primary text-nowrap"><i class="bi bi-search me-1"></i> Verificar</button>
   </form>
 
@@ -53,7 +53,7 @@
   <form method="post" enctype="multipart/form-data" class="card card-body">{% csrf_token %}
     <strong class="mb-1"><i class="bi bi-file-earmark-check me-1"></i> ¿El PDF que tienes es el auténtico?</strong>
     <p class="small text-muted">Sube el archivo y lo comparamos con la huella registrada. El archivo no se guarda.</p>
-    <div class="d-flex gap-2"><input type="file" name="pdf" accept=".pdf" class="form-control" required><button class="btn btn-outline-primary text-nowrap">Comprobar</button></div>
+    <div class="d-flex gap-2"><input type="file" name="pdf" aria-label="PDF firmado a verificar" accept=".pdf" class="form-control" required><button class="btn btn-outline-primary text-nowrap">Comprobar</button></div>
     {% if resultado %}<div class="alert alert-{{ resultado.0 }} mt-3 mb-0">{{ resultado.1 }}</div>{% endif %}
   </form>
   {% endif %}

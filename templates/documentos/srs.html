@@ -16,7 +16,7 @@
       <div class="card-header">Contenido</div>
       <div class="card-body small">
         <label class="form-label">Plantilla</label>
-        <select name="plantilla" id="plantilla" class="form-select form-select-sm mb-3">
+        <select name="plantilla" id="plantilla" aria-label="Plantilla del documento" class="form-select form-select-sm mb-3">
           {% for p in plantillas %}<option value="{{ p.pk }}" {% if p == plantilla %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
         </select>
         <label class="form-label">Secciones a incluir</label>
@@ -90,7 +90,7 @@
           <form method="post" action="{% url 'documentos:firmar' proyecto.pk v.pk %}" class="border rounded p-2 d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}
             <div class="small flex-grow-1"><strong><i class="bi bi-pen me-1"></i> Firmar como «{{ v.mi_puesto.nombre_tipo }}»</strong> ({{ v.mi_puesto.cargo }})
               <div class="text-muted">Confirma tu contraseña. Quedan registradas la fecha, la hora y la huella SHA-256 del PDF.</div></div>
-            <input type="password" name="clave" class="form-control form-control-sm" style="width:200px" placeholder="Tu contraseña" required autocomplete="current-password">
+            <input type="password" name="clave" aria-label="Tu contraseña, para firmar" class="form-control form-control-sm" style="width:200px" placeholder="Tu contraseña" required autocomplete="current-password">
             <button class="btn btn-sm btn-success"><i class="bi bi-pen me-1"></i> Firmar</button>
           </form>
           {% endif %}
@@ -100,8 +100,8 @@
           <details class="small mt-2"><summary><i class="bi bi-award me-1"></i> Firmar además con mi certificado digital (.p12)</summary>
             {% if certificado_disponible %}
             <form method="post" enctype="multipart/form-data" action="{% url 'documentos:firmar_certificado' proyecto.pk v.pk %}" class="border rounded p-2 mt-2 d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}
-              <div><label class="form-label mb-0">Certificado (.p12 / .pfx)</label><input type="file" name="certificado" accept=".p12,.pfx" class="form-control form-control-sm" required></div>
-              <div><label class="form-label mb-0">Clave del certificado</label><input type="password" name="clave_certificado" class="form-control form-control-sm" required autocomplete="off"></div>
+              <div><label class="form-label mb-0">Certificado (.p12 / .pfx)</label><input type="file" name="certificado" aria-label="Certificado de firma (.p12 o .pfx)" accept=".p12,.pfx" class="form-control form-control-sm" required></div>
+              <div><label class="form-label mb-0">Clave del certificado</label><input type="password" name="clave_certificado" aria-label="Contraseña del certificado" class="form-control form-control-sm" required autocomplete="off"></div>
               <button class="btn btn-sm btn-primary">Firmar el PDF</button>
               <div class="w-100 text-muted">El certificado y su clave se usan solo para firmar: no se guardan.</div>
             </form>
@@ -169,8 +169,8 @@
         {% if es_lider %}
         {% if candidatos %}<div class="small mb-2">Sugeridos: {% for c in candidatos %}<button type="button" class="chip border-0 sugerencia">{{ c }}</button> {% endfor %}</div>{% endif %}
         <form method="post" action="{% url 'documentos:agregar_termino' proyecto.pk %}" class="row g-2">{% csrf_token %}
-          <div class="col-md-3"><input name="termino" id="termino" class="form-control form-control-sm" placeholder="Término" maxlength="80" required></div>
-          <div class="col-md-7"><input name="definicion" class="form-control form-control-sm" placeholder="Definición" required minlength="5"></div>
+          <div class="col-md-3"><input name="termino" id="termino" aria-label="Término del glosario" class="form-control form-control-sm" placeholder="Término" maxlength="80" required></div>
+          <div class="col-md-7"><input name="definicion" aria-label="Definición del término" class="form-control form-control-sm" placeholder="Definición" required minlength="5"></div>
           <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Agregar</button></div>
         </form>
         {% endif %}

@@ -254,9 +254,9 @@
         {% with f=form_atributos %}
         <div class="mb-2"><label class="form-label small">{{ f.tipo.label }}</label>{{ f.tipo }}</div>
         <div class="mb-2"><label class="form-label small">{{ f.subcaracteristica_calidad.label }}</label>{{ f.subcaracteristica_calidad }}</div>
-        <div class="mb-2"><label class="form-label small">Módulo</label><input name="modulo_nombre" value="{{ f.modulo_nombre.value|default:'' }}" list="lista-modulos" class="form-control form-control-sm" placeholder="Ej. Agendamiento"></div>
+        <div class="mb-2"><label class="form-label small">Módulo</label><input name="modulo_nombre" aria-label="Módulo" value="{{ f.modulo_nombre.value|default:'' }}" list="lista-modulos" class="form-control form-control-sm" placeholder="Ej. Agendamiento"></div>
         <div class="mb-3"><label class="form-label small">{{ f.prioridad.label }}</label>{{ f.prioridad }}</div>
-        <div class="mb-2"><label class="form-label small">Actor</label><input name="actor_nombre" value="{{ f.actor_nombre.value|default:'' }}" list="lista-actores" class="form-control form-control-sm"></div>
+        <div class="mb-2"><label class="form-label small">Actor</label><input name="actor_nombre" aria-label="Actor" value="{{ f.actor_nombre.value|default:'' }}" list="lista-actores" class="form-control form-control-sm"></div>
         <div class="mb-2"><label class="form-label small">{{ f.accion.label }}</label>{{ f.accion }}</div>
         <div class="mb-2"><label class="form-label small">{{ f.objeto.label }}</label>{{ f.objeto }}</div>
         <div class="mb-3"><label class="form-label small">{{ f.condicion.label }}</label>{{ f.condicion }}</div>

@@ -1,0 +1,145 @@
+/* ==========================================================================
+   Trazia · Tema oscuro y accesibilidad
+   Se carga después de app.css y portada.css. El tema lo elige el script del <head>
+   (templates/base.html): claro, oscuro o el del sistema, guardado en el navegador.
+   ========================================================================== */
+
+/* --- Tema oscuro: los mismos tokens de app.css con valores nocturnos ------------------------------ */
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  --primary-ink: #3fd7ab;                       /* menta legible sobre fondo oscuro (AA) */
+  --primary-hover: #13b88f;
+  --primary-soft: rgba(16, 163, 127, .16);
+  --primary-100: #1d4a3e;
+  --primary-200: #2b7a63;
+  --primary-ring: rgba(63, 215, 171, .28);
+  --accent-soft: rgba(255, 138, 107, .16);
+  --lavender: #a99ff0;  --lavender-soft: rgba(122, 111, 207, .2);
+
+  --bg: #0e1318;
+  --surface: #151c23;
+  --surface-2: #1a222b;
+  --border: #2a3541;
+  --text: #e4e9ef;
+  --muted: #9aa6b5;
+
+  --ok-bg: rgba(44, 207, 165, .14);      --ok-fg: #5fe0bd;
+  --info-bg: var(--lavender-soft);       --info-fg: #bdb5f5;
+  --warn-bg: rgba(227, 166, 95, .16);    --warn-fg: #f2c58f;
+  --danger-bg: rgba(212, 112, 127, .18); --danger-fg: #f4a9b5;
+  --neutral-bg: #222b35;                 --neutral-fg: #b9c2ce;
+
+  --bs-body-bg: var(--surface);
+  --bs-body-bg-rgb: 21, 28, 35;
+  --bs-body-color: var(--text);
+  --bs-body-color-rgb: 228, 233, 239;
+  --bs-emphasis-color: #f5f7fa;
+  --bs-secondary-bg: var(--surface-2);
+  --bs-tertiary-bg: var(--surface-2);
+  --bs-border-color: var(--border);
+  --bs-border-color-translucent: rgba(255, 255, 255, .1);
+  --bs-secondary-color: var(--muted);
+  --bs-link-color: var(--primary-ink);
+  --bs-link-color-rgb: 63, 215, 171;
+  --bs-link-hover-color: #7fe7c8;
+  --bs-link-hover-color-rgb: 127, 231, 200;
+  --bs-code-color: var(--lavender);
+  --bs-warning-border-subtle: #5a4426; --bs-info-border-subtle: #3d3770;
+  --bs-danger-border-subtle: #5b2f37;  --bs-success-border-subtle: var(--primary-100);
+}
+
+[data-bs-theme="dark"] .bg-white { background-color: var(--surface) !important; }
+[data-bs-theme="dark"] .btn-light {
+  --bs-btn-color: var(--text); --bs-btn-bg: var(--surface-2); --bs-btn-border-color: var(--border);
+  --bs-btn-hover-color: var(--text); --bs-btn-hover-bg: #232d38; --bs-btn-hover-border-color: #3a4756;
+  --bs-btn-active-color: var(--text); --bs-btn-active-bg: #27323e; --bs-btn-active-border-color: #3a4756;
+  --bs-btn-disabled-color: var(--muted); --bs-btn-disabled-bg: var(--surface-2); --bs-btn-disabled-border-color: var(--border);
+}
+[data-bs-theme="dark"] .btn-success { --bs-btn-color: #062a20; --bs-btn-hover-color: #062a20; --bs-btn-active-color: #062a20; }
+[data-bs-theme="dark"] .btn-outline-warning { --bs-btn-border-color: #6b5130; --bs-btn-hover-border-color: #a77a42; }
+[data-bs-theme="dark"] .btn-outline-danger { --bs-btn-border-color: #6b3a43; --bs-btn-hover-border-color: #a8586a; }
+[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-hover-border-color: #3a4756; }
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select { background-color: var(--surface-2); }
+[data-bs-theme="dark"] .form-control::placeholder { color: #6f7b8a; }
+[data-bs-theme="dark"] .dropdown-menu,
+[data-bs-theme="dark"] .modal-content { background-color: var(--surface); }
+[data-bs-theme="dark"] .card,
+[data-bs-theme="dark"] .dropdown-menu { box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+
+/* Colores fijos de app.css */
+[data-bs-theme="dark"] .sidebar-nav .nav-section,
+[data-bs-theme="dark"] .sidebar-nav a i { color: #7d8999; }
+[data-bs-theme="dark"] .sidebar-nav a { color: #c3cbd6; }
+[data-bs-theme="dark"] .topbar { background: rgba(21, 28, 35, .88); }
+[data-bs-theme="dark"] .btn-icon .avisos-n,
+[data-bs-theme="dark"] .btn-icon .dot,
+[data-bs-theme="dark"] .chatbot-fab-badge { border-color: var(--surface); }
+[data-bs-theme="dark"] .list-group-item mark,
+[data-bs-theme="dark"] mark { background: rgba(255, 214, 102, .25); color: #ffe7a3; }
+[data-bs-theme="dark"] .text-origen { border-left-color: #8a6a3e; color: #e8cfa8; }
+[data-bs-theme="dark"] .text-ears,
+[data-bs-theme="dark"] .auth-demo-ears { color: #b5ecd9; }
+[data-bs-theme="dark"] mark.defecto,
+[data-bs-theme="dark"] .auth-demo-origen mark,
+[data-bs-theme="dark"] .landing-antes mark { background: var(--danger-bg); color: var(--danger-fg); border-bottom-color: #9a4a58; }
+[data-bs-theme="dark"] .auth-hero {
+  background: radial-gradient(700px 420px at 0% 0%, rgba(16, 163, 127, .22), transparent 65%),
+              radial-gradient(600px 420px at 100% 100%, rgba(255, 138, 107, .12), transparent 65%), #0f1a18;
+}
+[data-bs-theme="dark"] .text-gradient { background-image: linear-gradient(90deg, #3fd7ab, #8ff0d2); }
+[data-bs-theme="dark"] .auth-pill,
+[data-bs-theme="dark"] .auth-demo-card { background: rgba(21, 28, 35, .78); }
+[data-bs-theme="dark"] .auth-demo-origen,
+[data-bs-theme="dark"] .landing-antes p { color: #c3cbd6; }
+[data-bs-theme="dark"] .cambios ins, [data-bs-theme="dark"] .cambio-texto ins { background: rgba(44, 207, 165, .2); color: #8ff0d2; }
+[data-bs-theme="dark"] .cambios del, [data-bs-theme="dark"] .cambio-texto del { background: rgba(212, 112, 127, .22); color: #f8b9c3; }
+/* La vista previa del SRS imita una hoja impresa: se queda clara, con su propio texto oscuro */
+[data-bs-theme="dark"] .doc-preview { color: #1f2937; --bs-body-color: #1f2937; --muted: #5b6574; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+
+/* Página de inicio pública (portada.css) */
+[data-bs-theme="dark"] .landing-nav.con-fondo { background: rgba(21, 28, 35, .9); }
+[data-bs-theme="dark"] .landing-hero { background: linear-gradient(160deg, #0f1f1b 0%, var(--surface) 55%, #1f1715 100%); }
+[data-bs-theme="dark"] .landing-antes { background: var(--surface-2); }
+[data-bs-theme="dark"] .landing-despues p { color: #b5ecd9; }
+[data-bs-theme="dark"] .landing-fase:hover,
+[data-bs-theme="dark"] .landing-funcion:hover,
+[data-bs-theme="dark"] .landing-rol:hover { box-shadow: 0 16px 34px rgba(0, 0, 0, .4); }
+
+/* Botón de tema de la barra superior */
+.tema-opcion.active { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
+.tema-opcion.active::after { content: '\F26E'; font-family: 'bootstrap-icons'; margin-left: auto; }
+.tema-opcion { display: flex; align-items: center; gap: .5rem; }
+
+
+/* --- Accesibilidad ------------------------------------------------------------------------------- */
+
+/* Enlace para saltar el menú con el teclado: invisible hasta recibir el foco */
+.saltar-contenido {
+  position: absolute; left: 1rem; top: -100px; z-index: 2000; padding: .6rem 1rem; border-radius: 10px;
+  background: var(--primary); color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+}
+.saltar-contenido:focus { top: 1rem; color: #fff; }
+
+/* Foco visible y claro al navegar con el teclado (no al hacer clic con el ratón) */
+:focus-visible { outline: 3px solid var(--primary-ink); outline-offset: 2px; border-radius: 6px; }
+.btn:focus-visible, .form-control:focus-visible, .form-select:focus-visible, .form-check-input:focus-visible {
+  outline: 3px solid var(--primary-ink); outline-offset: 2px; box-shadow: none;
+}
+.sidebar-nav a:focus-visible { outline-offset: -2px; }
+main:focus { outline: none; }  /* el destino del «saltar» no necesita el anillo */
+
+/* Quien pide menos movimiento en su sistema no ve animaciones ni transiciones */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+
+/* Más contraste si el sistema lo pide */
+@media (prefers-contrast: more) {
+  :root { --border: #9aa5b3; --muted: #4b5563; }
+  [data-bs-theme="dark"] { --border: #5d6b7b; --muted: #c3cbd6; }
+}

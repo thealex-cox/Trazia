@@ -175,7 +175,8 @@
 <script>
   const m = JSON.parse(document.getElementById('metricas').textContent);
   Chart.defaults.font.family = 'Plus Jakarta Sans';
-  Chart.defaults.color = '#6b7584';
+  const tema = window.trazia.coloresGrafico();
+  Chart.defaults.color = tema.texto;
   // Se dibuja cuando la fuente ya cargó, para que las etiquetas no se corten
   document.fonts.ready.then(function () {
   if (!document.getElementById('chartEstado')) return;  // sin requisitos no hay gráficos
@@ -189,7 +190,7 @@
       // La leyenda lleva la cantidad: el estado no se lee solo por el color
       labels: m.por_estado.labels.map(function (l, i) { return l + ' (' + m.por_estado.datos[i] + ')'; }),
       datasets: [{ data: m.por_estado.datos, backgroundColor: m.por_estado.valores.map(function (v) { return COLOR_ESTADO[v]; }),
-                   borderWidth: 2, borderColor: '#fff', hoverOffset: 4 }] },
+                   borderWidth: 2, borderColor: tema.superficie, hoverOffset: 4 }] },
     options: { cutout: '68%', plugins: {
       legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, pointStyle: 'circle' } },
       tooltip: { callbacks: { label: function (c) {
@@ -198,14 +199,15 @@
       // Total de requisitos en el centro del anillo
       const a = chart.chartArea, x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2, ctx = chart.ctx;
       ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#1f2937'; ctx.font = '800 26px "Plus Jakarta Sans"'; ctx.fillText(totalReq, x, y - 8);
-      ctx.fillStyle = '#6b7584'; ctx.font = '500 12px "Plus Jakarta Sans"'; ctx.fillText('requisitos', x, y + 14);
+      const c = window.trazia.coloresGrafico();  // al momento de pintar: sigue al tema
+      ctx.fillStyle = c.fuerte; ctx.font = '800 26px "Plus Jakarta Sans"'; ctx.fillText(totalReq, x, y - 8);
+      ctx.fillStyle = c.texto; ctx.font = '500 12px "Plus Jakarta Sans"'; ctx.fillText('requisitos', x, y + 14);
       ctx.restore(); } }]
   });
   new Chart(document.getElementById('chartCategoria'), {
     type: 'bar',
     data: { labels: m.por_categoria.labels, datasets: [{ label: 'Requisitos', data: m.por_categoria.datos, backgroundColor: '#7fe3c6', hoverBackgroundColor: '#10a37f', borderRadius: 8 }] },
-    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#eef1f5' } }, y: { grid: { display: false } } } }
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: tema.rejilla } }, y: { grid: { display: false } } } }
   });
   new Chart(document.getElementById('chartDefecto'), {
     type: 'bar',
@@ -213,7 +215,7 @@
       // Detectados en tono neutro; los sin resolver en rojo porque son los que piden atención
       { label: 'Detectados', data: m.por_defecto.detectados, backgroundColor: '#9aa6c4', borderRadius: 4 },
       { label: 'Sin resolver', data: m.por_defecto.abiertos, backgroundColor: '#d9677a', borderRadius: 4 }] },
-    options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { y: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
+    options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: { y: { grid: { color: tema.rejilla }, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
   if (document.getElementById('chartSugerencias')) {
     new Chart(document.getElementById('chartSugerencias'), {
@@ -221,7 +223,7 @@
       // Mismo criterio: aceptada verde, editada lila, rechazada rojo; por valor, no por posición
       data: { labels: m.sugerencias.labels, datasets: [{ data: m.sugerencias.datos, borderRadius: 8,
               backgroundColor: m.sugerencias.valores.map(function (v) { return { aceptada: '#13a87f', editada: '#7a6fcf', rechazada: '#d9677a' }[v]; }) }] },
-      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 }, grid: { color: '#eef1f5' } }, y: { grid: { display: false } } } }
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 }, grid: { color: tema.rejilla } }, y: { grid: { display: false } } } }
     });
   }
   });

@@ -313,3 +313,74 @@ document.addEventListener('click', function (e) {
 
   programar(parseInt(cuerpo.dataset.sesionRestante, 10) || AVISO + 60);
 })();
+
+// Tema claro / oscuro / del sistema. El <head> ya lo aplicó antes de pintar; aquí se cambia y se recuerda.
+// Al cambiar se avisa con el evento «trazia:tema» para que los gráficos se vuelvan a pintar.
+(function () {
+  var raiz = document.documentElement, sistema = window.matchMedia('(prefers-color-scheme: dark)');
+  var ICONOS = {claro: 'bi-sun', oscuro: 'bi-moon-stars', sistema: 'bi-circle-half'};
+
+  function aplicar(tema) {
+    var oscuro = tema === 'oscuro' || (tema === 'sistema' && sistema.matches);
+    raiz.setAttribute('data-bs-theme', oscuro ? 'dark' : 'light');
+    raiz.setAttribute('data-tema', tema);
+    document.querySelectorAll('.tema-opcion').forEach(function (b) {
+      var activo = b.dataset.tema === tema;
+      b.classList.toggle('active', activo);
+      b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    });
+    var icono = document.querySelector('[data-tema-icono]');
+    if (icono) icono.className = 'bi ' + ICONOS[tema];
+    document.dispatchEvent(new CustomEvent('trazia:tema', {detail: {oscuro: oscuro}}));
+  }
+
+  document.querySelectorAll('.tema-opcion').forEach(function (b) {
+    b.addEventListener('click', function () {
+      try { if (b.dataset.tema === 'sistema') localStorage.removeItem('trazia-tema'); else localStorage.setItem('trazia-tema', b.dataset.tema); } catch (e) {}
+      aplicar(b.dataset.tema);
+    });
+  });
+  // Si sigue al sistema y este cambia (p. ej. modo nocturno automático), se acompaña
+  sistema.addEventListener('change', function () { if (raiz.getAttribute('data-tema') === 'sistema') aplicar('sistema'); });
+  aplicar(raiz.getAttribute('data-tema') || 'sistema');
+})();
+
+// Colores de los gráficos (Chart.js) según el tema: textos, rejilla y bordes salen de las variables CSS.
+window.trazia = window.trazia || {};
+window.trazia.coloresGrafico = function () {
+  var css = getComputedStyle(document.documentElement);
+  return {texto: css.getPropertyValue('--muted').trim(), fuerte: css.getPropertyValue('--text').trim(),
+          rejilla: css.getPropertyValue('--border').trim(), superficie: css.getPropertyValue('--surface').trim()};
+};
+document.addEventListener('trazia:tema', function () {
+  if (!window.Chart) return;
+  var c = window.trazia.coloresGrafico();
+  Chart.defaults.color = c.texto;
+  Object.values(Chart.instances).forEach(function (grafico) {
+    Object.values(grafico.options.scales || {}).forEach(function (eje) {
+      if (eje.grid && eje.grid.display !== false) eje.grid.color = c.rejilla;
+      if (eje.ticks) eje.ticks.color = c.texto;
+    });
+    if (grafico.options.plugins && grafico.options.plugins.legend && grafico.options.plugins.legend.labels) {
+      grafico.options.plugins.legend.labels.color = c.texto;
+    }
+    grafico.data.datasets.forEach(function (d) { if (grafico.config.type === 'doughnut') d.borderColor = c.superficie; });
+    grafico.update('none');
+  });
+});
+
+// Accesibilidad: los íconos de Bootstrap Icons son decorativos (el texto o el aria-label del botón dice qué
+// hacen), así que se ocultan a los lectores de pantalla; también en lo que se carga después (modales).
+(function () {
+  function ocultar(raiz) {
+    (raiz.querySelectorAll ? raiz : document).querySelectorAll('i.bi:not([aria-hidden])').forEach(function (i) {
+      i.setAttribute('aria-hidden', 'true');
+    });
+  }
+  ocultar(document);
+  // El enlace activo del menú se anuncia como «página actual»
+  document.querySelectorAll('.sidebar-nav a.active').forEach(function (a) { a.setAttribute('aria-current', 'page'); });
+  new MutationObserver(function (cambios) {
+    cambios.forEach(function (c) { c.addedNodes.forEach(function (n) { if (n.nodeType === 1) ocultar(n); }); });
+  }).observe(document.body, {childList: true, subtree: true});
+})();

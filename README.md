@@ -286,3 +286,15 @@ módulo, prioridad, estado y «Solo mis módulos»). Trae tres hojas: **Requisit
 origen, defectos y observaciones abiertas, ronda y versión), **Criterios de aceptación** (Dado · Cuando · Entonces)
 e **Información** (proyecto, filtros aplicados, quién y cuándo exportó). El archivo lo genera `apps/core/xlsx.py`
 sin librerías externas; la exportación queda en la auditoría.
+
+## Tema oscuro y accesibilidad
+
+- **Tema:** botón de la barra superior con *Claro*, *Oscuro* y *Como el sistema* (por defecto). Se recuerda en el
+  navegador y se aplica antes de pintar la página, sin destello. Los tokens oscuros están en `static/css/tema.css`;
+  los gráficos toman sus colores de las mismas variables y se repintan al cambiar de tema. La vista previa del SRS
+  sigue clara, como una hoja impresa.
+- **Accesibilidad (WCAG 2.1):** enlace «Saltar al contenido», foco visible al usar el teclado, todos los campos con
+  nombre para lectores de pantalla, íconos decorativos ocultos a los lectores, página actual del menú anunciada,
+  sin animaciones si el sistema pide menos movimiento y más contraste si lo pide. La prueba
+  `apps.core.tests_accesibilidad` revisa todas las plantillas y falla si aparece un campo sin etiqueta, una imagen
+  sin `alt` o un botón de solo ícono sin nombre.

@@ -1,4 +1,4 @@
 {# Interruptor activo/inactivo. Uso: include con tipo=… obj=… activo=… #}
 <form method="post" action="{% url 'catalogos:alternar' tipo obj.pk %}" class="m-0">{% csrf_token %}
-  <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" onchange="this.form.submit()" {% if activo %}checked{% endif %} title="Activar / desactivar"></div>
+  <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" aria-label="Activo" onchange="this.form.submit()" {% if activo %}checked{% endif %} title="Activar / desactivar"></div>
 </form>

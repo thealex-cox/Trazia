@@ -35,8 +35,19 @@
         <form class="d-none">{% csrf_token %}</form>
       </div>
     </div>
+    {# Tema: claro, oscuro o el del sistema (static/js/app.js, static/css/tema.css) #}
+    <div class="dropdown" id="selectorTema">
+      <button class="btn btn-icon" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tema de colores" title="Tema de colores">
+        <i class="bi bi-circle-half" data-tema-icono></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" aria-label="Tema de colores">
+        <li><button type="button" class="dropdown-item tema-opcion" data-tema="claro"><i class="bi bi-sun"></i> Claro</button></li>
+        <li><button type="button" class="dropdown-item tema-opcion" data-tema="oscuro"><i class="bi bi-moon-stars"></i> Oscuro</button></li>
+        <li><button type="button" class="dropdown-item tema-opcion" data-tema="sistema"><i class="bi bi-circle-half"></i> Como el sistema</button></li>
+      </ul>
+    </div>
     <div class="dropdown">
-      <button class="btn d-flex align-items-center gap-2 p-1" data-bs-toggle="dropdown">
+      <button class="btn d-flex align-items-center gap-2 p-1" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de tu cuenta: {{ usuario_actual.nombre }}">
         {% if usuario_actual.foto %}<img class="avatar avatar-foto" src="{{ usuario_actual.foto }}" alt="">{% else %}<span class="avatar">{{ usuario_actual.iniciales }}</span>{% endif %}
         <span class="text-start d-none d-md-block lh-sm">
           <strong class="d-block small">{{ usuario_actual.nombre }}</strong>

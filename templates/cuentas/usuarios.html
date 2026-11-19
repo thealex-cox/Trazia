@@ -46,7 +46,7 @@
       <form method="post" action="{% url 'cuentas:resolver_solicitud' s.pk %}" class="collapse mt-2" id="rechazar{{ s.pk }}">{% csrf_token %}
         <input type="hidden" name="accion" value="rechazar">
         <div class="input-group input-group-sm">
-          <input name="motivo" class="form-control" maxlength="255" placeholder="Motivo (lo verá la persona). Ej.: no pertenece a la institución" required>
+          <input name="motivo" aria-label="Motivo del rechazo" class="form-control" maxlength="255" placeholder="Motivo (lo verá la persona). Ej.: no pertenece a la institución" required>
           <button class="btn btn-outline-danger">Rechazar solicitud</button>
         </div>
       </form>
@@ -58,8 +58,8 @@
 
 <div class="card mb-4">
   <form method="get" class="card-header">
-    <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input name="q" value="{{ filtros.q }}" class="form-control" placeholder="Buscar por nombre, usuario o correo"></div>
-    <select name="rol" class="form-select form-select-sm" style="width:200px" onchange="this.form.submit()"><option value="">Todos los roles</option>{% for r in roles %}<option value="{{ r }}" {% if filtros.rol == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+    <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input name="q" aria-label="Buscar usuarios" value="{{ filtros.q }}" class="form-control" placeholder="Buscar por nombre, usuario o correo"></div>
+    <select name="rol" aria-label="Filtrar por rol" class="form-select form-select-sm" style="width:200px" onchange="this.form.submit()"><option value="">Todos los roles</option>{% for r in roles %}<option value="{{ r }}" {% if filtros.rol == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
   </form>
   <div class="table-responsive">
     <table class="table table-hover align-middle">
