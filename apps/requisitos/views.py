@@ -21,7 +21,7 @@ from apps.proyectos.permisos import (miembro_analista, modulos_a_cargo, motivo_f
 from apps.revision import flujo
 from apps.revision.models import CategoriaObservacion
 
-from . import marcadores, normalizacion, organizacion
+from . import historial, marcadores, normalizacion, organizacion
 from .forms import AtributosForm, CriterioForm, DecisionEarsForm
 from .models import Prioridad, TipoRequisito
 
@@ -108,7 +108,8 @@ def detalle(request, pk, codigo):
         'form_criterio': CriterioForm() if editable else None,
         'criterios_sugeridos': _sugeridos(request, requisito) if editable else None,
         'observaciones': requisito.observaciones.select_related('autor', 'resuelta_por', 'funcion_revision'),
-        'historial': requisito.actividades.select_related('usuario')[:6],
+        'versiones': requisito.versiones.select_related('autor')[:4],
+        'total_versiones': requisito.versiones.count(),
         'plantillas': PatronEars.objects.filter(activo=True),
         'editable': editable,
         'form_atributos': form_atributos,
@@ -421,6 +422,30 @@ def eliminar_criterio(request, pk, codigo, criterio_pk):
     registrar(request.user, proyecto, 'criterio', f'Eliminó un criterio de aceptación de {codigo}', requisito)
     messages.success(request, 'Criterio eliminado.')
     return redirect(f"{reverse('requisitos:detalle', args=[pk, codigo])}#criterios")
+
+
+@acceso('requisitos')
+def historial_cambios(request, pk, codigo):
+    """
+    Control de cambios del requisito: cada versión con lo que cambió respecto a la anterior,
+    y la comparación de dos versiones cualesquiera (?desde=N&hasta=M).
+    """
+    proyecto, requisito = _requisito(request, pk, codigo)
+    versiones = historial.linea_de_tiempo(requisito)
+    por_numero = {v.numero: v for v in versiones}
+    desde, hasta = request.GET.get('desde', ''), request.GET.get('hasta', '')
+    comparacion = None
+    if desde.isdigit() and hasta.isdigit() and int(desde) in por_numero and int(hasta) in por_numero:
+        a, b = sorted((int(desde), int(hasta)))
+        comparacion = {'desde': por_numero[a], 'hasta': por_numero[b],
+                       'cambios': historial.comparar(por_numero[a].datos, por_numero[b].datos)}
+    return render(request, 'requisitos/historial.html', {
+        'proyecto': proyecto,
+        'requisito': requisito,
+        'versiones': versiones,
+        'comparacion': comparacion,
+        'actividad': requisito.actividades.select_related('usuario')[:30],
+    })
 
 
 @acceso('trazabilidad')

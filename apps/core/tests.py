@@ -298,3 +298,62 @@ class MiTrabajoTests(BaseRequisitos):
         self.assertEqual((tarjetas['Solicitudes de cuenta'], tarjetas['Proyectos atrasados']), (1, 1))
         self.assertEqual([l['id'] for l in trabajo['listas']], ['solicitudes-pendientes', 'proyectos-atrasados'])
         self.assertContains(respuesta, 'PRY-001 · Citas')
+
+
+class IndicadoresTests(BaseRequisitos):
+    """Indicadores del proceso: tiempos, rondas, defectos, IA y exportación por requisito."""
+
+    def ciclo_completo(self):
+        """RF-001 y RNF-001 se aprueban a la primera; RF-002 se observa, se corrige y se aprueba en la ronda 2."""
+        self.preparar()
+        self.enviar_todos()
+        self.client.force_login(self.revisor)
+        self.client.post(reverse('revision:observar', args=[self.proyecto.pk, 'RF-002']),
+                         {'categoria': 'incompletitud', 'texto': 'Falta el contenido del correo.'})
+        for codigo in ('RF-001', 'RNF-001'):
+            self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, codigo]))
+        self.client.force_login(self.analista)
+        from apps.revision.models import Observacion
+        observacion = Observacion.objects.get()
+        self.client.post(reverse('revision:resolver_observacion', args=[self.proyecto.pk, 'RF-002', observacion.pk]))
+        self.client.post(reverse('revision:enviar', args=[self.proyecto.pk, 'RF-002']))
+        self.client.force_login(self.revisor)
+        self.client.post(reverse('revision:aprobar', args=[self.proyecto.pk, 'RF-002']))
+
+    def test_indicadores_de_un_ciclo_de_revision(self):
+        from . import indicadores
+        self.ciclo_completo()
+        d = indicadores.calcular(Proyecto.objects.all())
+        self.assertEqual((d['total_requisitos'], d['aprobados']), (3, 3))
+        self.assertEqual(d['ciclo']['n'], 3)
+        self.assertEqual(d['rondas']['primera_ronda'], 67)       # 2 de 3
+        self.assertEqual(d['rondas']['reparto']['datos'], [2, 1])
+        self.assertEqual(d['observaciones']['total'], 1)
+        self.assertEqual(d['observaciones']['resolucion']['n'], 1)
+        self.assertEqual(d['observaciones']['categorias']['labels'], ['Incompletitud'])
+        general, = d['funciones']
+        self.assertEqual((general['dictamenes'], general['aprobacion']), (4, 75))
+        self.assertEqual(d['completitud']['con_criterios'], 100)
+        self.assertTrue(d['modelos'])
+
+    def test_pagina_filtro_por_proyecto_y_csv(self):
+        self.ciclo_completo()
+        respuesta = self.client.get(reverse('core:indicadores'))
+        self.assertContains(respuesta, 'Aprobados en la primera ronda')
+        self.assertContains(respuesta, '67%')
+        otro = Proyecto.objects.create(codigo='PRY-002', nombre='Vacío', cliente=self.proyecto.cliente,
+                                       creado_por=self.analista)
+        ProyectoMiembro.objects.create(proyecto=otro, usuario=self.revisor, rol_en_proyecto=RolMiembro.REVISOR)
+        self.assertContains(self.client.get(reverse('core:indicadores'), {'proyecto': otro.pk}),
+                            'Los indicadores aparecerán cuando este proyecto tenga requisitos')
+        csv = self.client.get(reverse('core:indicadores_csv'), {'proyecto': self.proyecto.pk})
+        lineas = csv.content.decode('utf-8-sig').strip().splitlines()
+        self.assertTrue(lineas[0].startswith('proyecto;codigo;tipo'))
+        self.assertEqual(len(lineas), 4)
+        rf002 = next(l for l in lineas if ';RF-002;' in l).split(';')
+        self.assertEqual(rf002[6], '2')  # rondas_revision
+        self.assertTrue(rf002[10])       # horas_hasta_aprobacion
+
+    def test_duracion_legible(self):
+        from .indicadores import duracion
+        self.assertEqual((duracion(None), duracion(0.5), duracion(6.25), duracion(72)), ('—', '30 min', '6,2 h', '3,0 días'))

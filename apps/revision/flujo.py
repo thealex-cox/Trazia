@@ -245,6 +245,9 @@ def completar_si_aprobado(requisito, usuario):
     if len(filas) > 1:
         registrar(usuario, requisito.proyecto, 'aprobar_requisito',
                   f'{requisito.codigo} quedó aprobado por todas las funciones', requisito)
+    else:
+        from apps.requisitos import historial
+        historial.capturar(requisito, usuario, 'aprobar_requisito', f'{requisito.codigo} quedó aprobado')
     actualizar_estado_proyecto(requisito.proyecto)
     return True
 

@@ -16,10 +16,17 @@ from apps.core.actividad import registrar
 from apps.core.opciones import EstadoEjecucion, EstadoFlujo
 from apps.nlp import organizacion as reglas
 
+from . import historial
 from .models import CriterioAceptacion, Prioridad
 
 EDITABLES = (EstadoFlujo.BORRADOR, EstadoFlujo.OBSERVADO)
 
+
+
+def _que_cambio(cambios):
+    nombres = {'modulo': 'módulo', 'prioridad': 'prioridad', 'criterio': 'criterio de aceptación'}
+    partes = [nombres[c] for c in cambios]
+    return ', '.join(partes[:-1]) + (' y ' if len(partes) > 1 else '') + partes[-1]
 
 def pendientes_de_validar(proyecto):
     return proyecto.requisitos.filter(enunciado_final='', estado__in=EDITABLES).count()
@@ -66,6 +73,11 @@ def ejecutar_fase5(proyecto, usuario):
             CriterioAceptacion.objects.create(requisito=r, orden=1, dado=c.dado, cuando=c.cuando,
                                               entonces=c.entonces)
             criterios_nuevos += 1
+            cambios.append('criterio')
+
+        if cambios:
+            historial.capturar(r, usuario, 'organizar_requisitos',
+                               f'Organización modular (fase 5): {_que_cambio(cambios)} de {r.codigo}')
 
     etiquetas = dict(Prioridad.choices)
     reparto = ', '.join(f'{prioridades[v]} {etiquetas[v]}' for v in ('must', 'should', 'could', 'wont') if prioridades[v])

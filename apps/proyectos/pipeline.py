@@ -20,7 +20,7 @@ from django.utils import timezone
 from apps.catalogos.models import FasePipeline, ReglaLexica, SubcaracteristicaCalidad
 from apps.core.opciones import EstadoEjecucion
 from apps.nlp import analizador, defectos, proveedores
-from apps.requisitos import normalizacion
+from apps.requisitos import historial, normalizacion
 from apps.requisitos.models import Defecto, FragmentoOrigen, Requisito, RequisitoFragmento, TipoRequisito
 
 from .models import Actor, EjecucionFase, EjecucionPipeline
@@ -163,6 +163,9 @@ def _ejecutar(proyecto, usuario, fuentes, modelo_lenguaje, fases, opciones):
     inicio = time.perf_counter()
     registros[4].iniciado_en = timezone.now()
     normalizacion.generar_sugerencias([r for r, _ in requisitos], modelo_lenguaje)
+    for requisito, _ in requisitos:  # primera versión del historial: tal como salió del texto
+        historial.capturar(requisito, usuario, 'extraer_requisito',
+                           f'Extraído del texto por el pipeline ({modelo_lenguaje})')
     registros[4].estado = EstadoEjecucion.EN_CURSO
     registros[4].duracion_ms = round((time.perf_counter() - inicio) * 1000)
     registros[4].resumen_resultado = f'0 de {len(requisitos)} validados por el analista'

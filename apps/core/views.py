@@ -14,7 +14,7 @@ from apps.proyectos.servicios import con_resumen
 from apps.requisitos.models import Requisito
 
 from . import auditoria as bitacora
-from . import avisos, metricas, mi_trabajo
+from . import avisos, indicadores, metricas, mi_trabajo
 from .busqueda import buscar_en, patron
 from .models import RegistroActividad
 
@@ -38,6 +38,45 @@ def dashboard(request):
         'historial': RegistroActividad.objects.filter(proyecto__in=visibles)
                                               .select_related('usuario', 'proyecto')[:8],
     })
+
+
+def _proyectos_indicadores(request):
+    """Proyectos visibles, o solo el elegido en ?proyecto= (si es visible)."""
+    visibles = proyectos_visibles(request.user)
+    elegido = request.GET.get('proyecto', '')
+    if elegido.isdigit():
+        return visibles, visibles.filter(pk=elegido), elegido
+    return visibles, visibles, ''
+
+
+@acceso('dashboard')
+def indicadores_proceso(request):
+    """Indicadores de eficiencia del proceso (tiempos, rondas, defectos, IA) para evaluar el sistema."""
+    visibles, proyectos, elegido = _proyectos_indicadores(request)
+    datos = indicadores.calcular(proyectos)
+    return render(request, 'core/indicadores.html', {
+        'datos': datos,
+        'graficos': {'rondas': datos['rondas']['reparto'], 'categorias': datos['observaciones']['categorias'],
+                     'defectos': {'labels': [t['nombre'] for t in datos['defectos']['tipos']],
+                                  'detectados': [t['detectados'] for t in datos['defectos']['tipos']],
+                                  'resueltos': [t['resueltos'] for t in datos['defectos']['tipos']]}},
+        'proyectos': visibles.order_by('codigo'),
+        'elegido': elegido,
+    })
+
+
+@acceso('dashboard')
+def indicadores_csv(request):
+    """Datos de proceso por requisito en CSV (separador ';', abre directo en Excel en español)."""
+    _, proyectos, elegido = _proyectos_indicadores(request)
+    nombre = f'indicadores_{proyectos.first().codigo if elegido and proyectos.exists() else "proyectos"}'
+    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
+    respuesta['Content-Disposition'] = f'attachment; filename="{nombre}_{timezone.localdate():%Y%m%d}.csv"'
+    respuesta.write('﻿')  # BOM: Excel reconoce las tildes
+    escritor = csv.writer(respuesta, delimiter=';')
+    escritor.writerow(indicadores.COLUMNAS_CSV)
+    escritor.writerows(indicadores.filas_por_requisito(proyectos))
+    return respuesta
 
 
 @acceso('ayuda')

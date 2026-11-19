@@ -287,9 +287,13 @@
       </div>
     </div>
     <div class="card mb-3">
-      <div class="card-header">Historial</div>
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-clock-history me-1"></i> Historial de cambios</span>
+        {% if total_versiones %}<span class="badge badge-soft-primary" title="Versión actual">v{{ versiones.0.numero }}</span>{% endif %}
+      </div>
       <div class="card-body">
-        {% if historial %}<ul class="timeline">{% for h in historial %}<li>{{ h.descripcion }}<div class="text-muted small">{{ h.usuario|nombre_usuario }} · {{ h.creado_en|date:"d/m/Y H:i" }}</div></li>{% endfor %}</ul>
+        {% if versiones %}<ul class="timeline">{% for v in versiones %}<li><span class="badge badge-soft-secondary me-1">v{{ v.numero }}</span>{{ v.motivo }}<div class="text-muted small">{% if v.autor %}{{ v.autor|nombre_usuario }}{% else %}Sistema{% endif %} · {{ v.creado_en|date:"d/m/Y H:i" }}{% if v.ronda_revision %} · ronda {{ v.ronda_revision }}{% endif %}</div></li>{% endfor %}</ul>
+        <a href="{% url 'requisitos:historial' proyecto.pk requisito.codigo %}" class="btn btn-sm btn-light border w-100"><i class="bi bi-arrow-left-right me-1"></i> Ver qué cambió en cada versión ({{ total_versiones }})</a>
         {% else %}<span class="small text-muted">Sin cambios registrados.</span>{% endif %}
       </div>
     </div>

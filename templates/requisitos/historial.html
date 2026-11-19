@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Historial de {{ requisito.codigo }}{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% url 'requisitos:lista' proyecto.pk as url_requisitos %}{% url 'requisitos:detalle' proyecto.pk requisito.codigo as url_requisito %}
+    {% with seccion='Historial de cambios' intermedio='Requisitos' intermedio_url=url_requisitos %}{% include 'proyectos/_cabecera.html' %}{% endwith %}
+    <h1>Historial de cambios de <a href="{{ url_requisito }}" class="req-id fs-4">{{ requisito.codigo }}</a></h1>
+    <p>Cada versión guarda cómo quedó el requisito después de un cambio: enunciado, atributos, criterios y estado (control de cambios, ISO/IEC/IEEE 29148).</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_requisito }}" class="btn btn-light border"><i class="bi bi-arrow-left me-1"></i> Volver al requisito</a>
+  </div>
+</div>
+
+{% if versiones|length > 1 %}
+<form method="get" class="card card-body mb-3" aria-label="Comparar dos versiones">
+  <div class="row g-2 align-items-end">
+    <div class="col-sm-4 col-lg-3">
+      <label class="form-label small mb-1" for="desde">Comparar la versión</label>
+      <select id="desde" name="desde" class="form-select form-select-sm">
+        {% for v in versiones %}<option value="{{ v.numero }}" {% if comparacion and comparacion.desde.numero == v.numero or not comparacion and forloop.last %}selected{% endif %}>v{{ v.numero }} · {{ v.creado_en|date:"d/m/Y H:i" }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-sm-4 col-lg-3">
+      <label class="form-label small mb-1" for="hasta">con la versión</label>
+      <select id="hasta" name="hasta" class="form-select form-select-sm">
+        {% for v in versiones %}<option value="{{ v.numero }}" {% if comparacion and comparacion.hasta.numero == v.numero or not comparacion and forloop.first %}selected{% endif %}>v{{ v.numero }} · {{ v.creado_en|date:"d/m/Y H:i" }}{% if forloop.first %} (actual){% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-sm-4 col-lg-3 d-flex gap-2">
+      <button class="btn btn-sm btn-primary"><i class="bi bi-arrow-left-right me-1"></i> Comparar</button>
+      {% if comparacion %}<a href="?" class="btn btn-sm btn-light border">Quitar</a>{% endif %}
+    </div>
+  </div>
+</form>
+{% endif %}
+
+{% if comparacion %}
+<div class="card mb-3 border-primary">
+  <div class="card-header">Diferencias entre <strong>v{{ comparacion.desde.numero }}</strong> y <strong>v{{ comparacion.hasta.numero }}</strong></div>
+  <div class="card-body">
+    {% include 'requisitos/_cambios.html' with cambios=comparacion.cambios vacio='Las dos versiones son iguales.' %}
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Versiones <span class="badge badge-soft-primary">{{ versiones|length }}</span></div>
+      <div class="list-group list-group-flush">
+        {% for v in versiones %}
+        <div class="list-group-item p-3" id="v{{ v.numero }}">
+          <div class="d-flex gap-2 align-items-start mb-2">
+            {% if v.autor %}{% avatar v.autor 'sm' %}{% else %}<span class="avatar avatar-sm" title="Sistema"><i class="bi bi-gear"></i></span>{% endif %}
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap justify-content-between gap-1">
+                <strong><span class="badge badge-soft-{% if forloop.first %}primary{% else %}secondary{% endif %} me-1">v{{ v.numero }}{% if forloop.first %} · actual{% endif %}</span>{{ v.motivo }}</strong>
+                <span class="small text-muted text-nowrap" title="{{ v.creado_en|date:'j M Y, H:i:s' }}">{{ v.creado_en|date:"d/m/Y H:i" }}</span>
+              </div>
+              <div class="small text-muted">{% if v.autor %}{{ v.autor|nombre_usuario }}{% else %}Sistema{% endif %}
+                · <span class="badge badge-soft-{{ v.datos.estado_valor|color_estado }}">{{ v.datos.estado }}</span>
+                {% if v.ronda_revision %} · ronda de revisión {{ v.ronda_revision }}{% endif %}</div>
+            </div>
+          </div>
+          {% if v.es_primera %}
+          <div class="small">
+            <div class="text-muted mb-1">Primera versión registrada:</div>
+            <div class="mb-1">{{ v.datos.enunciado|default:"(sin enunciado validado todavía)" }}</div>
+            {% for c in v.datos.criterios %}<div class="gwt"><b>Dado</b> {{ c.dado }} · <b>Cuando</b> {{ c.cuando }} · <b>Entonces</b> {{ c.entonces }}</div>{% endfor %}
+          </div>
+          {% else %}
+          {% include 'requisitos/_cambios.html' with cambios=v.cambios vacio='Sin cambios visibles.' %}
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="list-group-item text-center text-muted small py-5"><i class="bi bi-clock-history fs-2 d-block mb-2"></i>Este requisito todavía no tiene cambios registrados.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Toda la actividad</div>
+      <div class="card-body">
+        <p class="small text-muted">Incluye acciones que no cambian el requisito, como aprobaciones parciales o resolver observaciones.</p>
+        <ul class="timeline">
+          {% for h in actividad %}<li>{{ h.descripcion }}<div class="text-muted small">{{ h.usuario|nombre_usuario }} · {{ h.creado_en|date:"d/m/Y H:i" }}</div></li>
+          {% empty %}<li class="text-muted">Sin actividad todavía.</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

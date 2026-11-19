@@ -358,3 +358,9 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .error-404-icono { background: var(--primary-soft); color: var(--primary-ink); }
 .tarjeta-trabajo { transition: box-shadow .15s, transform .15s; }
 .tarjeta-trabajo:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, .08); transform: translateY(-1px); }
+/* Historial de cambios del requisito */
+.cambios dt { font-weight: 600; color: var(--bs-secondary-color, #6b7584); margin-top: .5rem; }
+.cambios dt:first-child { margin-top: 0; }
+.cambios dd { margin-bottom: 0; }
+.cambios ins, .cambio-texto ins { background: #d9f5ea; color: #0b6b4f; text-decoration: none; border-radius: 3px; padding: 0 2px; }
+.cambios del, .cambio-texto del { background: #fde2e6; color: #a3283c; border-radius: 3px; padding: 0 2px; }

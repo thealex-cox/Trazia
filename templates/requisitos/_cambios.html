@@ -1,0 +1,25 @@
+{# Diferencias entre dos versiones de un requisito (historial.comparar). Uso: {% include 'requisitos/_cambios.html' with cambios=... vacio='...' %} #}
+{% if cambios %}
+<dl class="cambios small mb-0">
+  {% for c in cambios %}
+  <dt>{{ c.etiqueta }}</dt>
+  <dd>
+    {% if c.campo == 'criterios' %}
+      {% for d in c.criterios %}
+      <div class="mb-1">
+        {% if d.tipo == 'agregado' %}<span class="badge badge-soft-success me-1">Agregado</span><ins>{{ d.despues }}</ins>
+        {% elif d.tipo == 'quitado' %}<span class="badge badge-soft-danger me-1">Quitado</span><del>{{ d.antes }}</del>
+        {% else %}<span class="badge badge-soft-info me-1">Modificado</span>{{ d.resaltado }}{% endif %}
+      </div>
+      {% endfor %}
+    {% elif c.resaltado %}
+      <div class="cambio-texto">{{ c.resaltado }}</div>
+    {% else %}
+      <span class="text-muted"><del>{{ c.antes|default:"(vacío)" }}</del></span> <i class="bi bi-arrow-right mx-1 text-muted"></i> <ins>{{ c.despues|default:"(vacío)" }}</ins>
+    {% endif %}
+  </dd>
+  {% endfor %}
+</dl>
+{% else %}
+<div class="small text-muted">{{ vacio }}</div>
+{% endif %}

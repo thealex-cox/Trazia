@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block titulo %}Indicadores del proceso{% endblock %}
+{% block contenido %}
+<div class="page-header">
+  <div>
+    {% include 'partials/migas.html' with actual='Indicadores del proceso' %}
+    <h1>Indicadores del proceso</h1>
+    <p>Eficiencia y calidad de la ingeniería de requisitos con Trazia: tiempos, rondas de revisión, defectos corregidos y aporte de la IA.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <form method="get" class="d-flex gap-2" aria-label="Elegir proyecto">
+      <select name="proyecto" class="form-select" onchange="this.form.submit()" aria-label="Proyecto">
+        <option value="">Todos mis proyectos</option>
+        {% for p in proyectos %}<option value="{{ p.pk }}" {% if elegido == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.codigo }} · {{ p.nombre }}</option>{% endfor %}
+      </select>
+    </form>
+    <a href="{% url 'core:indicadores_csv' %}{% if elegido %}?proyecto={{ elegido }}{% endif %}" class="btn btn-light border text-nowrap"><i class="bi bi-filetype-csv me-1"></i> Datos por requisito</a>
+  </div>
+</div>
+
+{% with d=datos %}
+{% if not d.total_requisitos %}
+<div class="card card-body text-center text-muted py-5"><i class="bi bi-graph-up-arrow fs-1 mb-2"></i>Los indicadores aparecerán cuando {% if elegido %}este proyecto tenga{% else %}tus proyectos tengan{% endif %} requisitos.</div>
+{% else %}
+
+<h2 class="h6 text-uppercase text-muted fw-bold mb-3"><i class="bi bi-stopwatch me-1"></i> Eficiencia</h2>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-primary"><i class="bi bi-hourglass-bottom"></i></div>
+    <div><div class="stat-value">{{ d.ciclo.mediana_texto }}</div><div class="stat-label">Desde la extracción hasta la aprobación</div>
+      <div class="small text-muted mt-1">Mediana de {{ d.ciclo.n }} aprobado{{ d.ciclo.n|pluralize }} · promedio {{ d.ciclo.promedio_texto }}</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-info"><i class="bi bi-clipboard-check"></i></div>
+    <div><div class="stat-value">{{ d.en_revision.mediana_texto }}</div><div class="stat-label">En revisión hasta aprobarse</div>
+      <div class="small text-muted mt-1">Mediana desde el primer envío · promedio {{ d.en_revision.promedio_texto }}</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-success"><i class="bi bi-1-circle"></i></div>
+    <div><div class="stat-value">{% if d.rondas.primera_ronda is not None %}{{ d.rondas.primera_ronda }}%{% else %}—{% endif %}</div><div class="stat-label">Aprobados en la primera ronda</div>
+      <div class="small text-muted mt-1">{% if d.rondas.promedio %}{{ d.rondas.promedio }} rondas en promedio{% else %}Sin requisitos revisados todavía{% endif %}</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-warning"><i class="bi bi-chat-left-text"></i></div>
+    <div><div class="stat-value">{{ d.observaciones.resolucion.mediana_texto }}</div><div class="stat-label">Para resolver una observación</div>
+      <div class="small text-muted mt-1">{{ d.observaciones.total }} observacion{{ d.observaciones.total|pluralize:"es" }}{% if d.observaciones.por_requisito_revisado is not None %} · {{ d.observaciones.por_requisito_revisado }} por requisito revisado{% endif %}</div></div>
+  </div></div>
+</div>
+
+<h2 class="h6 text-uppercase text-muted fw-bold mb-3"><i class="bi bi-patch-check me-1"></i> Calidad</h2>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-danger"><i class="bi bi-bug"></i></div>
+    <div><div class="stat-value">{% if d.defectos.correccion is not None %}{{ d.defectos.correccion }}%{% else %}—{% endif %}</div><div class="stat-label">Defectos corregidos</div>
+      <div class="small text-muted mt-1">{{ d.defectos.resueltos }} de {{ d.defectos.detectados }} · {{ d.defectos.por_requisito|default:0 }} por requisito</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-success"><i class="bi bi-person-check"></i></div>
+    <div><div class="stat-value">{{ d.completitud.validados|default:0 }}%</div><div class="stat-label">Con enunciado EARS validado</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-primary"><i class="bi bi-ui-checks"></i></div>
+    <div><div class="stat-value">{{ d.completitud.con_criterios|default:0 }}%</div><div class="stat-label">Con criterios de aceptación</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card card-body stat h-100">
+    <div class="stat-icon badge-soft-info"><i class="bi bi-diagram-2"></i></div>
+    <div><div class="stat-value">{{ d.completitud.trazados|default:0 }}%</div><div class="stat-label">Trazados a su texto de origen</div></div>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Aporte de la IA: decisiones del analista sobre las sugerencias EARS</div>
+      {% if d.modelos %}
+      <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+        <thead><tr><th>Modelo</th><th class="text-end">Decididas</th><th class="text-end">Aceptadas sin cambios</th><th class="text-end">Editadas</th><th class="text-end">Rechazadas</th></tr></thead>
+        <tbody>{% for m in d.modelos %}<tr><td>{{ m.nombre }}</td><td class="text-end">{{ m.decididas }}</td>
+          <td class="text-end"><strong class="text-success">{{ m.aceptadas }}%</strong></td><td class="text-end">{{ m.editadas }}%</td><td class="text-end">{{ m.rechazadas }}%</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="card-footer bg-white small text-muted">Una sugerencia aceptada sin cambios es una redacción que el analista no tuvo que escribir.</div>
+      {% else %}<div class="card-body small text-muted">El analista todavía no decidió ninguna sugerencia.</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Tiempo de dictamen por función de revisión</div>
+      {% if d.funciones %}
+      <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+        <thead><tr><th>Función</th><th class="text-end">Dictámenes</th><th class="text-end">Mediana</th><th class="text-end">Promedio</th><th class="text-end">Aprueba</th></tr></thead>
+        <tbody>{% for f in d.funciones %}<tr><td>{{ f.nombre }}</td><td class="text-end">{{ f.dictamenes }}</td><td class="text-end">{{ f.mediana_texto }}</td><td class="text-end">{{ f.promedio_texto }}</td><td class="text-end">{% if f.aprobacion is not None %}{{ f.aprobacion }}%{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="card-footer bg-white small text-muted">Desde que empieza la ronda (envío del analista) hasta la decisión de esa función.</div>
+      {% else %}<div class="card-body small text-muted">Todavía no hay dictámenes.</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Rondas hasta la aprobación</div>
+      <div class="card-body">{% if d.rondas.reparto.datos %}<canvas id="chartRondas" height="200" aria-label="Requisitos aprobados según las rondas de revisión que necesitaron" role="img"></canvas>{% else %}<span class="small text-muted">Sin requisitos aprobados tras revisión.</span>{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Defectos detectados y corregidos</div>
+      <div class="card-body">{% if d.defectos.tipos %}<canvas id="chartDefectos" height="200" aria-label="Defectos detectados y corregidos por tipo" role="img"></canvas>{% else %}<span class="small text-muted">No se detectaron defectos.</span>{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Qué observan los revisores</div>
+      <div class="card-body">{% if d.observaciones.categorias.datos %}<canvas id="chartCategorias" height="200" aria-label="Observaciones por categoría" role="img"></canvas>{% else %}<span class="small text-muted">Sin observaciones.</span>{% endif %}</div>
+    </div>
+  </div>
+</div>
+
+{% if d.pipeline %}
+<div class="card mb-4">
+  <div class="card-header">Rendimiento del pipeline automático</div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Fase</th><th class="text-end">Ejecuciones</th><th class="text-end">Duración promedio</th></tr></thead>
+    <tbody>{% for f in d.pipeline %}<tr><td>{{ f.numero }}. {{ f.nombre }}</td><td class="text-end">{{ f.ejecuciones }}</td><td class="text-end">{% if f.promedio_ms < 1000 %}{{ f.promedio_ms }} ms{% else %}{% widthratio f.promedio_ms 1000 1 %} s{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<p class="small text-muted"><i class="bi bi-info-circle me-1"></i>Se usa la mediana porque unos pocos requisitos que esperan mucho distorsionan el promedio. Con «Datos por requisito» descargas una fila por requisito (tiempos, rondas, defectos, decisión sobre la IA) para analizarla en Excel o SPSS.</p>
+{% endif %}
+{% endwith %}
+{{ graficos|json_script:"graficos" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const g = JSON.parse(document.getElementById('graficos').textContent);
+  Chart.defaults.font.family = 'Plus Jakarta Sans';
+  Chart.defaults.color = '#6b7584';
+  document.fonts.ready.then(function () {
+    const ejes = { y: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, x: { grid: { display: false } } };
+    if (document.getElementById('chartRondas')) {
+      new Chart(document.getElementById('chartRondas'), {
+        type: 'bar',
+        data: { labels: g.rondas.labels, datasets: [{ label: 'Requisitos', data: g.rondas.datos, backgroundColor: '#7a6fcf', borderRadius: 8 }] },
+        options: { plugins: { legend: { display: false } }, scales: ejes }
+      });
+    }
+    if (document.getElementById('chartDefectos')) {
+      new Chart(document.getElementById('chartDefectos'), {
+        type: 'bar',
+        data: { labels: g.defectos.labels, datasets: [
+          { label: 'Detectados', data: g.defectos.detectados, backgroundColor: '#9aa6c4', borderRadius: 4 },
+          { label: 'Corregidos', data: g.defectos.resueltos, backgroundColor: '#13a87f', borderRadius: 4 }] },
+        options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } }, scales: ejes }
+      });
+    }
+    if (document.getElementById('chartCategorias')) {
+      new Chart(document.getElementById('chartCategorias'), {
+        type: 'bar',
+        data: { labels: g.categorias.labels, datasets: [{ label: 'Observaciones', data: g.categorias.datos, backgroundColor: '#e0952f', borderRadius: 8 }] },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#eef1f5' }, ticks: { precision: 0 } }, y: { grid: { display: false } } } }
+      });
+    }
+  });
+</script>
+{% endblock %}

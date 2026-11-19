@@ -185,3 +185,33 @@ class CriterioAceptacion(models.Model):
 
     def __str__(self):
         return f'{self.requisito} · criterio {self.orden}'
+
+
+class VersionRequisito(models.Model):
+    """
+    Historial de cambios (control de cambios, ISO/IEC/IEEE 29148): una foto del requisito
+    cada vez que alguien lo modifica. `datos` guarda los valores tal como se leían en ese
+    momento (con nombres, no ids), así la historia no cambia si después se edita un catálogo.
+    Se crea desde apps/requisitos/historial.py; nadie la edita.
+    """
+    requisito = models.ForeignKey(Requisito, on_delete=models.CASCADE, related_name='versiones')
+    numero = models.PositiveIntegerField()
+    ronda_revision = models.PositiveSmallIntegerField(default=0)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='versiones_requisito')
+    accion = models.CharField(max_length=60)
+    motivo = models.CharField(max_length=255)
+    datos = models.JSONField()
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'requisitos_version'
+        verbose_name = 'versión de requisito'
+        verbose_name_plural = 'versiones de requisito'
+        ordering = ['requisito', '-numero']
+        constraints = [
+            models.UniqueConstraint(fields=['requisito', 'numero'], name='requisitos_version_uk'),
+        ]
+
+    def __str__(self):
+        return f'{self.requisito} v{self.numero}'

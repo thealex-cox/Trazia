@@ -12,6 +12,7 @@
   <nav class="sidebar-nav">
     <span class="nav-section">General</span>
     <a href="{% url 'core:dashboard' %}" class="{% if vista == 'dashboard' %}active{% endif %}"><i class="bi bi-speedometer2"></i> Panel de métricas</a>
+    <a href="{% url 'core:indicadores' %}" class="{% if vista == 'indicadores' %}active{% endif %}"><i class="bi bi-graph-up-arrow"></i> Indicadores del proceso</a>
     <a href="{% url 'proyectos:lista' %}" class="{% if ruta == 'proyectos' and vista == 'lista' or vista == 'detalle' and ruta == 'proyectos' %}active{% endif %}"><i class="bi bi-folder2-open"></i> Proyectos</a>
     <a href="{% url 'core:ayuda' %}" class="{% if vista == 'ayuda' %}active{% endif %}"><i class="bi bi-question-circle"></i> Ayuda: roles</a>
 

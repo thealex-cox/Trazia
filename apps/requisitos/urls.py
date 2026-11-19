@@ -9,6 +9,7 @@ urlpatterns = [
     path('proyecto/<int:pk>/trazabilidad/', views.trazabilidad, name='trazabilidad'),
     path('proyecto/<int:pk>/trazabilidad.csv', views.trazabilidad_csv, name='trazabilidad_csv'),
     path('proyecto/<int:pk>/<str:codigo>/', views.detalle, name='detalle'),
+    path('proyecto/<int:pk>/<str:codigo>/historial/', views.historial_cambios, name='historial'),
     path('proyecto/<int:pk>/<str:codigo>/ears/', views.decision_ears, name='decision_ears'),
     path('proyecto/<int:pk>/<str:codigo>/atributos/', views.atributos, name='atributos'),
     path('proyecto/<int:pk>/<str:codigo>/organizacion/sugerir/', views.sugerir_organizacion,

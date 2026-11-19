@@ -40,9 +40,15 @@ def registrar(usuario, proyecto, accion, descripcion, requisito=None):
     `proyecto` puede ser None para acciones de la plataforma (sesiones, cuentas, catálogos).
     `accion` es una etiqueta corta para filtrar (p. ej. 'crear_proyecto');
     `descripcion` es la frase que se muestra en pantalla.
+    Si hay `requisito`, además se guarda su versión en el historial de cambios.
     """
-    return RegistroActividad.objects.create(
+    entrada = RegistroActividad.objects.create(
         usuario=usuario if usuario and usuario.is_authenticated else None,
         proyecto=proyecto, proyecto_codigo=proyecto.codigo if proyecto else '',
         requisito=requisito, accion=accion, descripcion=descripcion[:255], ip=_ip_actual.get(),
     )
+    if requisito is not None:
+        # Toda acción sobre un requisito deja su versión en el historial (si cambió algo)
+        from apps.requisitos import historial  # import local: evita ciclo al cargar apps
+        historial.capturar(requisito, usuario, accion, descripcion)
+    return entrada
