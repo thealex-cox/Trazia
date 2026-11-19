@@ -12,7 +12,7 @@
   <link href="{% static 'css/app.css' %}" rel="stylesheet">
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body{% if user.is_authenticated %} data-sesion-estado="{% url 'cuentas:sesion_estado' %}" data-sesion-renovar="{% url 'cuentas:sesion_renovar' %}" data-sesion-login="{% url 'cuentas:login' %}" data-sesion-logout="{% url 'cuentas:logout' %}" data-sesion-restante="{{ sesion_restante }}"{% endif %}>
 {% block cuerpo %}
 <div class="app">
   {% include 'partials/sidebar.html' %}

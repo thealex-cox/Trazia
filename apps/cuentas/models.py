@@ -108,3 +108,23 @@ def foto_url_de(usuario):
         return usuario.perfil.foto_url
     except (Perfil.DoesNotExist, AttributeError):
         return ''
+
+
+class IntentoIngreso(models.Model):
+    """
+    Intento fallido de inicio de sesión, para bloquear temporalmente los ataques de fuerza bruta
+    (apps/cuentas/bloqueo.py). `cuenta` identifica la cuenta atacada: 'u:<id>' si existe
+    (así cuentan juntos los intentos por usuario y por correo) o el texto escrito si no.
+    Se borran solos al entrar bien y los de más de un día.
+    """
+    cuenta = models.CharField(max_length=160, db_index=True)
+    ip = models.GenericIPAddressField(null=True, blank=True, db_index=True)
+    creado_en = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'cuentas_intento_ingreso'
+        verbose_name = 'intento de ingreso fallido'
+        verbose_name_plural = 'intentos de ingreso fallidos'
+
+    def __str__(self):
+        return f'{self.cuenta} desde {self.ip} · {self.creado_en:%d/%m %H:%M}'

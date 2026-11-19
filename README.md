@@ -222,3 +222,16 @@ El chat de la esquina (`apps/asistente/`) responde con Claude y puede **leer** l
 - **Configuración** (`.env`, ver `.env.example`): `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
   `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` y `SITIO_URL` (dirección para los enlaces). **Sin
   `EMAIL_HOST` los correos se escriben en la consola del servidor**, útil para desarrollar y para la demo.
+
+## Seguridad del inicio de sesión
+
+- **Bloqueo por intentos fallidos** (`apps/cuentas/bloqueo.py`): 5 fallos sobre una cuenta (sumando los intentos
+  por usuario y por correo) o 20 desde una misma IP, en 15 minutos, bloquean el ingreso hasta que pase la ventana.
+  Durante el bloqueo no se comprueba la contraseña, ni siquiera la correcta. Desde el 3.º fallo se avisa cuántos
+  intentos quedan. Al bloquearse, el dueño recibe un correo y queda en la auditoría. El administrador ve la marca
+  «Bloqueada» en **Usuarios y roles** y puede desbloquear antes.
+- **Cierre por inactividad** (`apps/cuentas/sesion.py`): 30 minutos sin actividad, u 8 horas si se marcó «Mantener
+  sesión iniciada». Dos minutos antes aparece «¿Sigues ahí?» con **Seguir conectado**; si otra pestaña tuvo
+  actividad, el aviso no aparece. Al volver a entrar se regresa a la página donde se estaba.
+- Los límites se cambian en el `.env`: `BLOQUEO_INTENTOS_CUENTA`, `BLOQUEO_INTENTOS_IP`, `BLOQUEO_VENTANA_MIN`,
+  `SESION_INACTIVIDAD_MIN`, `SESION_INACTIVIDAD_RECORDAR_HORAS`.

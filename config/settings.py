@@ -43,6 +43,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    'apps.cuentas.sesion.MiddlewareInactividad',
     'apps.core.actividad.MiddlewareAuditoria',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -115,6 +116,15 @@ LOGIN_URL = 'cuentas:login'
 LOGIN_REDIRECT_URL = 'core:dashboard'
 LOGOUT_REDIRECT_URL = 'core:dashboard'  # sin sesión, la raíz muestra la página de inicio pública
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # el enlace para restablecer la contraseña vale 24 horas
+
+# Seguridad del inicio de sesión (apps/cuentas/bloqueo.py y apps/cuentas/sesion.py)
+BLOQUEO_INTENTOS_CUENTA = int(os.getenv('BLOQUEO_INTENTOS_CUENTA', '5'))   # fallos seguidos sobre una cuenta
+BLOQUEO_INTENTOS_IP = int(os.getenv('BLOQUEO_INTENTOS_IP', '20'))          # fallos desde una misma IP
+BLOQUEO_VENTANA_MIN = int(os.getenv('BLOQUEO_VENTANA_MIN', '15'))          # ventana y duración del bloqueo
+SESION_INACTIVIDAD_MIN = int(os.getenv('SESION_INACTIVIDAD_MIN', '30'))    # sin «Mantener sesión iniciada»
+SESION_INACTIVIDAD_RECORDAR_HORAS = int(os.getenv('SESION_INACTIVIDAD_RECORDAR_HORAS', '8'))
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # tope absoluto de una sesión recordada: 2 semanas
+SESSION_COOKIE_HTTPONLY = True
 
 
 # Correo: recuperar la contraseña y avisos del flujo (apps/core/correo.py).

@@ -229,3 +229,87 @@ document.addEventListener('click', function (e) {
     listo();
   }
 });
+
+// Aviso de cierre de sesión por inactividad (apps/cuentas/sesion.py).
+// Consulta cuánto le queda a la sesión sin renovarla; 2 minutos antes del cierre ofrece «Seguir conectado».
+// Si otra pestaña tuvo actividad, la consulta lo nota y vuelve a esperar.
+(function () {
+  var cuerpo = document.body;
+  if (!cuerpo.dataset.sesionEstado) return;
+  var AVISO = 120, temporizador = null, cuenta = null, modal = null, elemento = null;
+  var token = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+
+  function irAlLogin() {
+    location.href = cuerpo.dataset.sesionLogin + '?inactividad=1&next=' + encodeURIComponent(location.pathname + location.search);
+  }
+
+  function programar(restante) {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(consultar, Math.max(restante - AVISO, 5) * 1000);
+  }
+
+  function consultar() {
+    fetch(cuerpo.dataset.sesionEstado, {headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.activa || d.restante <= 0) return irAlLogin();
+        if (d.restante > AVISO + 5) { ocultar(); return programar(d.restante); }
+        mostrar(d.restante);
+      })
+      .catch(function () { programar(AVISO + 60); });  // sin red: se vuelve a intentar
+  }
+
+  function crear() {
+    elemento = document.createElement('div');
+    elemento.className = 'modal fade';
+    elemento.tabIndex = -1;
+    elemento.setAttribute('aria-labelledby', 'sesionTitulo');
+    elemento.innerHTML =
+      '<div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow">' +
+      '<div class="modal-body text-center p-4">' +
+      '<div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center bg-warning-subtle text-warning" style="width:64px;height:64px">' +
+      '<i class="bi bi-hourglass-split fs-2"></i></div>' +
+      '<h5 class="mb-2" id="sesionTitulo">¿Sigues ahí?</h5>' +
+      '<p class="text-muted mb-0" role="timer" aria-live="polite">Por seguridad, tu sesión se cerrará en <strong class="sesion-segundos"></strong> por inactividad.</p></div>' +
+      '<div class="modal-footer border-0 justify-content-center pt-0 pb-4">' +
+      '<a href="' + cuerpo.dataset.sesionLogout + '" class="btn btn-light border px-4 sesion-salir">Cerrar sesión</a>' +
+      '<button type="button" class="btn btn-primary px-4 sesion-seguir">Seguir conectado</button></div></div></div>';
+    document.body.appendChild(elemento);
+    modal = bootstrap.Modal.getOrCreateInstance(elemento, {backdrop: 'static', keyboard: false});
+    elemento.querySelector('.sesion-seguir').addEventListener('click', renovar);
+    elemento.querySelector('.sesion-salir').addEventListener('click', function (e) {
+      // Cerrar sesión de Django es un POST
+      e.preventDefault();
+      var f = document.createElement('form');
+      f.method = 'post'; f.action = this.href;
+      f.innerHTML = '<input type="hidden" name="csrfmiddlewaretoken" value="' + token + '">';
+      document.body.appendChild(f); f.submit();
+    });
+  }
+
+  function mostrar(restante) {
+    if (!elemento) crear();
+    var fin = Date.now() + restante * 1000, texto = elemento.querySelector('.sesion-segundos');
+    clearInterval(cuenta);
+    function pintar() {
+      var s = Math.max(0, Math.round((fin - Date.now()) / 1000));
+      texto.textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
+      if (s <= 0) { clearInterval(cuenta); consultar(); }
+    }
+    pintar();
+    cuenta = setInterval(pintar, 1000);
+    modal.show();
+  }
+
+  function ocultar() { clearInterval(cuenta); if (modal) modal.hide(); }
+
+  function renovar() {
+    fetch(cuerpo.dataset.sesionRenovar, {method: 'POST', credentials: 'same-origin',
+                                         headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d.activa) return irAlLogin(); ocultar(); programar(d.restante); })
+      .catch(irAlLogin);
+  }
+
+  programar(parseInt(cuerpo.dataset.sesionRestante, 10) || AVISO + 60);
+})();

@@ -19,9 +19,11 @@ from .models import RegistroActividad
 
 # categoría: (nombre visible, color, acciones)
 CATEGORIAS = {
-    'sesion': ('Sesiones', 'secondary', ['iniciar_sesion', 'cerrar_sesion', 'ingreso_fallido']),
+    'sesion': ('Sesiones', 'secondary', ['iniciar_sesion', 'cerrar_sesion', 'ingreso_fallido', 'bloqueo_ingreso']),
     'cuentas': ('Cuentas y roles', 'danger', ['aprobar_cuenta', 'rechazar_cuenta', 'crear_usuario',
-                                              'editar_usuario', 'cambiar_clave']),
+                                              'editar_usuario', 'cambiar_clave', 'pedir_clave',
+                                              'restablecer_clave', 'desbloquear_cuenta', 'editar_perfil',
+                                              'cambiar_foto', 'quitar_foto']),
     'catalogos': ('Catálogos', 'warning', ['crear_catalogo', 'editar_catalogo', 'eliminar_catalogo',
                                            'activar_catalogo', 'desactivar_catalogo']),
     'proyectos': ('Proyectos y equipo', 'primary', ['crear_proyecto', 'editar_proyecto', 'eliminar_proyecto',
@@ -104,7 +106,10 @@ def _al_entrar(sender, request, user, **kwargs):
 @receiver(user_logged_out)
 def _al_salir(sender, request, user, **kwargs):
     if user is not None:
-        registrar(user, None, 'cerrar_sesion', 'Cerró sesión')
+        if getattr(request, 'cierre_por_inactividad', False):
+            registrar(user, None, 'cerrar_sesion', 'Su sesión se cerró por inactividad')
+        else:
+            registrar(user, None, 'cerrar_sesion', 'Cerró sesión')
 
 
 @receiver(user_login_failed)

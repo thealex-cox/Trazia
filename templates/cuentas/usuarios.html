@@ -72,8 +72,10 @@
         <td><span class="badge {% if u.rol == 'Administrador' %}badge-soft-danger{% elif u.rol == 'Revisor / Interesado' %}badge-soft-info{% else %}badge-soft-primary{% endif %}">{{ u.rol }}</span></td>
         <td class="small">{% if u.rol == 'Administrador' %}<span class="text-muted">Todos</span>{% else %}{{ u.proyectos }}{% endif %}</td>
         <td class="small text-muted">{{ u.ultimo_acceso|date:"d/m/Y H:i"|default:"Nunca" }}</td>
-        <td>{% if u.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}</td>
+        <td>{% if u.activo %}<span class="badge badge-soft-success">Activo</span>{% else %}<span class="badge badge-soft-secondary">Inactivo</span>{% endif %}
+          {% if u.bloqueada %}<span class="badge badge-soft-danger" title="Ingreso bloqueado temporalmente por intentos fallidos"><i class="bi bi-lock-fill"></i> Bloqueada</span>{% endif %}</td>
         <td class="text-end text-nowrap">
+          {% if u.bloqueada %}<form method="post" action="{% url 'cuentas:desbloquear' u.pk %}" class="d-inline m-0">{% csrf_token %}<button class="btn btn-sm btn-light border" title="Desbloquear el ingreso" aria-label="Desbloquear el ingreso de {{ u.nombre }}"><i class="bi bi-unlock"></i></button></form>{% endif %}
           <a href="{% url 'cuentas:editar_usuario' u.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Editar"><i class="bi bi-pencil"></i></a>
           {% if u.rol != 'Administrador' and u.rol != 'Sin rol' %}<a href="{% url 'cuentas:asignar_proyectos' u.pk %}" data-modal-remoto class="btn btn-sm btn-light border" title="Asignar proyectos"><i class="bi bi-folder-plus"></i></a>{% endif %}
         </td>

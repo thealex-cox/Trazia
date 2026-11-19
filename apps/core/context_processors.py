@@ -19,6 +19,8 @@ def plataforma(request):
             'correo': user.email,
             'rol': rol or 'Sin rol asignado',
         }
+        from apps.cuentas.sesion import restante_segundos
+        contexto['sesion_restante'] = restante_segundos(request)
         contexto['puede'] = {modulo: rol in roles for modulo, (_, roles) in ACCESOS.items()}
         contexto['proyecto_actual'] = _proyecto_actual(request)
         contexto['avisos'], contexto['avisos_nuevos'] = avisos_de(user)

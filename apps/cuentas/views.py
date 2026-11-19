@@ -1,10 +1,12 @@
+import time
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
@@ -14,7 +16,7 @@ from apps.core.actividad import registrar
 from apps.core.busqueda import buscar_en
 from apps.core.modal import es_modal, guardado
 
-from . import solicitudes
+from . import bloqueo, sesion, solicitudes
 from .forms import AsignarProyectosForm, FotoPerfilForm, LoginForm, PerfilForm, RegistroForm, UsuarioForm
 from .models import EstadoSolicitud, Perfil, RolSolicitado, SolicitudCuenta, foto_url_de, perfil_de
 from .roles import ACCESOS, ADMINISTRADOR, ANALISTA, REVISOR, ROLES, acceso, rol_de
@@ -34,9 +36,19 @@ class LoginView(auth_views.LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
-        if not form.cleaned_data.get('recordar'):
+        recordar = bool(form.cleaned_data.get('recordar'))
+        respuesta = super().form_valid(form)
+        if not recordar:
             self.request.session.set_expiry(0)  # expira al cerrar el navegador
-        return super().form_valid(form)
+        self.request.session[sesion.RECORDAR] = recordar
+        self.request.session[sesion.ULTIMA] = time.time()
+        return respuesta
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto['cuentas_demo'] = CUENTAS_DEMO if settings.DEBUG else []
+        contexto['por_inactividad'] = self.request.GET.get('inactividad') == '1'
+        return contexto
 
     def form_invalid(self, form):
         # Cuenta que espera aprobación (o fue rechazada): se muestra su estado, no un error genérico
@@ -45,13 +57,26 @@ class LoginView(auth_views.LoginView):
             return redirect('cuentas:solicitud_estado')
         return super().form_invalid(form)
 
-    def get_context_data(self, **kwargs):
-        contexto = super().get_context_data(**kwargs)
-        contexto['cuentas_demo'] = CUENTAS_DEMO if settings.DEBUG else []
-        return contexto
 
 
 SESION_SOLICITUD = 'solicitud_cuenta'
+
+
+# --- Sesión: aviso de inactividad (static/js/app.js) ---
+
+@login_not_required
+def sesion_estado(request):
+    """Cuántos segundos le quedan a la sesión. No cuenta como actividad (ver sesion.MiddlewareInactividad)."""
+    if not request.user.is_authenticated:
+        return JsonResponse({'activa': False, 'restante': 0})
+    return JsonResponse({'activa': True, 'restante': sesion.restante_segundos(request)})
+
+
+@require_POST
+def sesion_renovar(request):
+    """«Seguir conectado»: la petición misma ya renovó la actividad."""
+    request.session[sesion.ULTIMA] = time.time()
+    return JsonResponse({'activa': True, 'restante': sesion.restante_segundos(request)})
 
 
 # --- Recuperar la contraseña por correo (vistas de Django con el diseño de Trazia) ---
@@ -173,6 +198,7 @@ def _contexto_usuarios(request, form):
             'ultimo_acceso': u.last_login,
             'proyectos': u.proyectos.count(),
             'es_yo': u.pk == request.user.pk,
+            'bloqueada': bloqueo.esta_bloqueado(u),
         })
     todos = get_user_model().objects.prefetch_related('groups')
     matriz = [
@@ -189,6 +215,18 @@ def _contexto_usuarios(request, form):
         'solicitudes': solicitudes.pendientes(),
         'roles_solicitables': RolSolicitado.values,
     }
+
+
+@acceso('usuarios')
+@require_POST
+def desbloquear(request, pk):
+    """El administrador levanta el bloqueo por intentos fallidos antes de que venza."""
+    usuario = get_object_or_404(get_user_model(), pk=pk)
+    bloqueo.limpiar(usuario)
+    nombre = usuario.get_full_name() or usuario.username
+    registrar(request.user, None, 'desbloquear_cuenta', f'Desbloqueó el ingreso de {nombre}')
+    messages.success(request, f'{nombre} ya puede volver a iniciar sesión.')
+    return redirect('cuentas:usuarios')
 
 
 @acceso('usuarios')

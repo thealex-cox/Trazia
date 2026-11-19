@@ -36,13 +36,35 @@ class LoginForm(AuthenticationForm):
     solicitud = None  # si la cuenta espera aprobación, la vista muestra su estado en vez del error
 
     def clean(self):
+        from apps.core.actividad import ip_de
+
+        from . import bloqueo
+        texto = (self.cleaned_data.get('username') or '').strip()
+        ip = ip_de(self.request) if self.request else None
+        minutos = bloqueo.minutos_bloqueado(texto, ip)
+        if minutos:  # no se comprueba la contraseña mientras dure el bloqueo
+            raise forms.ValidationError(
+                f'Demasiados intentos fallidos. Por seguridad, espera {minutos} minuto{"s" if minutos > 1 else ""} '
+                'antes de volver a intentarlo, o restablece tu contraseña.', code='bloqueado')
         try:
-            return super().clean()
+            datos = super().clean()
         except forms.ValidationError:
             self.solicitud = self._solicitud_en_espera()
             if self.solicitud:
                 raise forms.ValidationError('Tu cuenta todavía no está activa.', code='solicitud')
+            if bloqueo.registrar_fallo(texto, ip):
+                raise forms.ValidationError(
+                    'Demasiados intentos fallidos. Bloqueamos el ingreso a esta cuenta durante unos minutos '
+                    'y avisamos a su dueño por correo.', code='bloqueado')
+            restantes = bloqueo.intentos_restantes(texto)
+            if restantes <= 2:
+                raise forms.ValidationError(
+                    f'{self.error_messages["invalid_login"]} Te queda{"n" if restantes > 1 else ""} {restantes} '
+                    f'intento{"s" if restantes > 1 else ""} antes de que el ingreso se bloquee unos minutos.',
+                    code='invalid_login')
             raise
+        bloqueo.limpiar(self.get_user())
+        return datos
 
     def _solicitud_en_espera(self):
         """
