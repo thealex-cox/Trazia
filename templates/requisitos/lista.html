@@ -8,7 +8,9 @@
     <h1>Requisitos</h1>
     <p>Especificación normalizada en EARS, priorizada con MoSCoW y agrupada por módulos.</p>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'requisitos:lista_xlsx' proyecto.pk %}{% if consulta %}?{{ consulta }}{% endif %}" class="btn btn-light border"
+       title="Descarga en Excel los requisitos que ves, con los filtros aplicados, y sus criterios de aceptación"><i class="bi bi-file-earmark-spreadsheet me-1 text-success"></i> Exportar a Excel</a>
     {% if puede.pipeline %}
     <a href="{% url 'proyectos:pipeline' proyecto.pk %}" class="btn btn-light border"><i class="bi bi-cpu me-1"></i> Procesamiento</a>
     {% if listos_para_enviar and puede.editar_requisitos %}

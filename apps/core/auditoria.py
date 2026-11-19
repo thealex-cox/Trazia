@@ -32,7 +32,7 @@ CATEGORIAS = {
                                                   'reprocesar_pipeline', 'organizar_requisitos']),
     'requisitos': ('Requisitos', 'primary', ['aceptar_ears', 'editar_ears', 'rechazar_ears', 'regenerar_ears',
                                              'completar_marcadores', 'editar_atributos', 'criterio',
-                                             'descartar_requisito']),
+                                             'descartar_requisito', 'exportar_requisitos']),
     'revision': ('Revisión', 'success', ['enviar_revision', 'aprobar_requisito', 'observar_requisito',
                                          'resolver_observacion']),
     'srs': ('Documento SRS', 'success', ['generar_srs', 'aprobar_srs', 'glosario']),

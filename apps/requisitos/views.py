@@ -6,6 +6,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.catalogos.models import ModeloLenguaje, PatronEars
@@ -26,14 +27,12 @@ from .forms import AtributosForm, CriterioForm, DecisionEarsForm
 from .models import Prioridad, TipoRequisito
 
 
-@acceso('requisitos')
-def lista(request, pk):
-    proyecto = obtener_proyecto(request, pk)
-    requisitos = proyecto.requisitos.select_related(
-        'modulo', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad'
-    ).prefetch_related('defectos__tipo_defecto')
+FILTROS_LISTA = ('q', 'tipo', 'modulo', 'prioridad', 'estado', 'mios')
 
-    filtros = {k: request.GET.get(k, '').strip() for k in ('q', 'tipo', 'modulo', 'prioridad', 'estado', 'mios')}
+
+def _filtrar(request, proyecto, requisitos):
+    """Aplica los filtros de la lista (?q=&tipo=&modulo=&prioridad=&estado=&mios=). La usan la lista y el Excel."""
+    filtros = {k: request.GET.get(k, '').strip() for k in FILTROS_LISTA}
     # Analista con módulos asignados: puede ver solo los suyos (y los que aún no tienen módulo)
     mis_modulos = modulos_a_cargo(request.user, proyecto) if miembro_analista(request.user, proyecto) else None
     if filtros['mios'] and mis_modulos:
@@ -47,6 +46,15 @@ def lista(request, pk):
             requisitos = requisitos.filter(**{campo: filtros[campo]})
     if filtros['modulo'].isdigit():
         requisitos = requisitos.filter(modulo_id=filtros['modulo'])
+    return requisitos, filtros, mis_modulos
+
+
+@acceso('requisitos')
+def lista(request, pk):
+    proyecto = obtener_proyecto(request, pk)
+    requisitos, filtros, mis_modulos = _filtrar(request, proyecto, proyecto.requisitos.select_related(
+        'modulo', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad'
+    ).prefetch_related('defectos__tipo_defecto'))
 
     sin_validar = proyecto.requisitos.filter(enunciado_final='', estado__in=ESTADOS_EDITABLES)
     conteo = dict(proyecto.requisitos.order_by().values_list('estado').annotate(n=Count('pk')))
@@ -65,7 +73,76 @@ def lista(request, pk):
                                   .select_related('proyecto', 'modulo').prefetch_related('criterios')
                                   if not flujo.problemas_para_enviar(r) and puede_editar_requisito(request.user, r)),
         'mis_modulos': mis_modulos,
+        'consulta': request.GET.urlencode(),  # el Excel exporta lo mismo que se ve
     })
+
+
+@acceso('requisitos')
+def lista_xlsx(request, pk):
+    """
+    Requisitos del proyecto en Excel, con los mismos filtros que la lista. Tres hojas: Requisitos
+    (una fila por requisito), Criterios de aceptación (una fila por criterio) e Información (proyecto,
+    filtros aplicados, quién y cuándo exportó).
+    """
+    from django.db.models import Max
+
+    from apps.core.xlsx import TIPO_XLSX, Libro
+    from apps.revision.models import EstadoObservacion
+
+    proyecto = obtener_proyecto(request, pk)
+    requisitos, filtros, _ = _filtrar(request, proyecto, proyecto.requisitos.select_related(
+        'modulo', 'patron_ears', 'actor', 'subcaracteristica_calidad__caracteristica_calidad'))
+    requisitos = list(requisitos.annotate(
+        defectos_abiertos=Count('defectos', filter=Q(defectos__resuelto=False), distinct=True),
+        observaciones_abiertas=Count('observaciones', filter=Q(observaciones__estado=EstadoObservacion.ABIERTA),
+                                     distinct=True),
+        version=Max('versiones__numero'),
+    ).prefetch_related('criterios', 'fragmentos').order_by('codigo'))
+
+    quien = request.user.get_full_name() or request.user.username
+    libro = Libro(titulo=f'Requisitos de {proyecto.codigo} · {proyecto.nombre}', autor=quien)
+    hoja = libro.hoja('Requisitos', [
+        ('ID', 10), ('Tipo', 13), ('Característica ISO/IEC 25010', 26, 'ajustar'), ('Patrón EARS', 16),
+        ('Enunciado', 70, 'ajustar'), ('Texto de origen', 50, 'ajustar'), ('Módulo', 20, 'ajustar'),
+        ('Prioridad', 10), ('Estado', 13), ('Actor', 16), ('Criterios', 10), ('Defectos sin resolver', 12),
+        ('Observaciones abiertas', 14), ('Ronda de revisión', 11), ('Versión', 9), ('Creado', 17),
+        ('Última modificación', 17)])
+    for r in requisitos:
+        sub = r.subcaracteristica_calidad
+        hoja.fila([
+            r.codigo, r.get_tipo_display(), f'{sub.caracteristica_calidad.nombre} / {sub.nombre}' if sub else '',
+            r.patron_ears.nombre if r.patron_ears else '', r.enunciado_final or '(sin validar)',
+            ' | '.join(f.texto for f in r.fragmentos.all()), r.modulo.nombre if r.modulo else '',
+            r.get_prioridad_display() if r.prioridad else '', r.get_estado_display(),
+            r.actor.nombre if r.actor else '', len(r.criterios.all()), r.defectos_abiertos,
+            r.observaciones_abiertas, r.ronda_revision, r.version, r.creado_en, r.actualizado_en])
+
+    criterios = libro.hoja('Criterios de aceptación', [
+        ('ID', 10), ('N.º', 6), ('Dado', 45, 'ajustar'), ('Cuando', 45, 'ajustar'), ('Entonces', 50, 'ajustar')])
+    for r in requisitos:
+        for n, c in enumerate(r.criterios.all(), start=1):
+            criterios.fila([r.codigo, n, c.dado, c.cuando, c.entonces])
+
+    etiquetas = {'q': 'Búsqueda', 'tipo': 'Tipo', 'modulo': 'Módulo', 'prioridad': 'Prioridad', 'estado': 'Estado',
+                 'mios': 'Solo mis módulos'}
+    legibles = {'tipo': dict(TipoRequisito.choices), 'prioridad': dict(Prioridad.choices),
+                'estado': dict(EstadoFlujo.choices),
+                'modulo': {str(m.pk): m.nombre for m in proyecto.modulos.all()}, 'mios': {'1': 'Sí'}}
+    aplicados = [f'{etiquetas[k]}: {legibles.get(k, {}).get(v, v)}' for k, v in filtros.items() if v]
+    info = libro.hoja('Información', [('Dato', 24), ('Valor', 70, 'ajustar')])
+    for fila in (('Proyecto', f'{proyecto.codigo} · {proyecto.nombre}'), ('Cliente', str(proyecto.cliente)),
+                 ('Requisitos exportados', len(requisitos)),
+                 ('Filtros aplicados', '; '.join(aplicados) or 'Ninguno: todos los requisitos'),
+                 ('Exportado por', quien), ('Fecha de exportación', timezone.now()),
+                 ('Normas', 'ISO/IEC/IEEE 29148:2018 · redacción EARS · calidad ISO/IEC 25010')):
+        info.fila(fila)
+
+    n = len(requisitos)
+    registrar(request.user, proyecto, 'exportar_requisitos', f'Exportó {n} requisito{"s" if n != 1 else ""} a Excel')
+    respuesta = HttpResponse(libro.guardar(), content_type=TIPO_XLSX)
+    respuesta['Content-Disposition'] = (f'attachment; filename="{proyecto.codigo}_requisitos_'
+                                        f'{timezone.localdate():%Y%m%d}.xlsx"')
+    return respuesta
 
 
 # --- Detalle y validación del analista (Parte 5) ---

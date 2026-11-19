@@ -278,3 +278,11 @@ gunicorn -c gunicorn.conf.py config.wsgi
 - [ ] Correo configurado (`EMAIL_HOST`...) y `SITIO_URL` con el dominio real, para los enlaces de los avisos
 - [ ] Claves de Claude en Catálogos o `ANTHROPIC_API_KEY`
 - [ ] Cambiar las contraseñas de las cuentas de demostración, o no crearlas (los botones de demo solo salen con `DEBUG=True`)
+
+## Exportar requisitos a Excel
+
+En **Requisitos**, «Exportar a Excel» descarga un `.xlsx` con lo mismo que se ve en la lista (búsqueda, tipo,
+módulo, prioridad, estado y «Solo mis módulos»). Trae tres hojas: **Requisitos** (atributos, enunciado, texto de
+origen, defectos y observaciones abiertas, ronda y versión), **Criterios de aceptación** (Dado · Cuando · Entonces)
+e **Información** (proyecto, filtros aplicados, quién y cuándo exportó). El archivo lo genera `apps/core/xlsx.py`
+sin librerías externas; la exportación queda en la auditoría.

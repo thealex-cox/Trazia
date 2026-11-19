@@ -6,6 +6,7 @@ app_name = 'requisitos'
 
 urlpatterns = [
     path('proyecto/<int:pk>/', views.lista, name='lista'),
+    path('proyecto/<int:pk>/requisitos.xlsx', views.lista_xlsx, name='lista_xlsx'),
     path('proyecto/<int:pk>/trazabilidad/', views.trazabilidad, name='trazabilidad'),
     path('proyecto/<int:pk>/trazabilidad.csv', views.trazabilidad_csv, name='trazabilidad_csv'),
     path('proyecto/<int:pk>/<str:codigo>/', views.detalle, name='detalle'),
