@@ -74,7 +74,7 @@
     <div class="card h-100">
       <div class="card-header">Aporte de la IA: decisiones del analista sobre las sugerencias EARS</div>
       {% if d.modelos %}
-      <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+      <div class="table-responsive"><table class="table table-sm mb-0 align-middle tabla-compacta">
         <thead><tr><th>Modelo</th><th class="text-end">Decididas</th><th class="text-end">Aceptadas sin cambios</th><th class="text-end">Editadas</th><th class="text-end">Rechazadas</th></tr></thead>
         <tbody>{% for m in d.modelos %}<tr><td>{{ m.nombre }}</td><td class="text-end">{{ m.decididas }}</td>
           <td class="text-end"><strong class="text-success">{{ m.aceptadas }}%</strong></td><td class="text-end">{{ m.editadas }}%</td><td class="text-end">{{ m.rechazadas }}%</td></tr>{% endfor %}</tbody>
@@ -87,7 +87,7 @@
     <div class="card h-100">
       <div class="card-header">Tiempo de dictamen por función de revisión</div>
       {% if d.funciones %}
-      <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+      <div class="table-responsive"><table class="table table-sm mb-0 align-middle tabla-compacta">
         <thead><tr><th>Función</th><th class="text-end">Dictámenes</th><th class="text-end">Mediana</th><th class="text-end">Promedio</th><th class="text-end">Aprueba</th></tr></thead>
         <tbody>{% for f in d.funciones %}<tr><td>{{ f.nombre }}</td><td class="text-end">{{ f.dictamenes }}</td><td class="text-end">{{ f.mediana_texto }}</td><td class="text-end">{{ f.promedio_texto }}</td><td class="text-end">{% if f.aprobacion is not None %}{{ f.aprobacion }}%{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
       </table></div>

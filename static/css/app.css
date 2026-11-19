@@ -209,7 +209,8 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .timeline li:not(:last-child)::after { content: ''; position: absolute; left: 4px; top: 17px; bottom: 0; width: 1px; background: var(--border); }
 
 .gwt { font-size: .85rem; }
-.gwt b { display: inline-block; min-width: 72px; color: var(--primary-ink); }
+.gwt b { color: var(--primary-ink); }
+.gwt .flex-grow-1 > div > b { display: inline-block; min-width: 72px; }  /* detalle: una cláusula por fila, alineadas */
 /* Campos Dado · Cuando · Entonces: uno por fila, a todo el ancho; crecen con el texto */
 .campos-criterio label { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .4rem; font-size: .85rem; }
 .campos-criterio b { flex: 0 0 72px; padding-top: .3rem; color: var(--primary-ink); }
@@ -365,3 +366,7 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .cambios dd { margin-bottom: 0; }
 .cambios ins, .cambio-texto ins { background: #d9f5ea; color: #0b6b4f; text-decoration: none; border-radius: 3px; padding: 0 2px; }
 .cambios del, .cambio-texto del { background: #fde2e6; color: #a3283c; border-radius: 3px; padding: 0 2px; }
+
+/* Tablas de indicadores en tarjetas de media columna: los encabezados largos pasan a dos líneas */
+.table.tabla-compacta thead th { white-space: normal; vertical-align: bottom; line-height: 1.2; letter-spacing: .02em; }
+.table.tabla-compacta > :not(caption) > * > * { padding-inline: .45rem; }
