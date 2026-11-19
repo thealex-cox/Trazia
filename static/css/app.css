@@ -3,7 +3,8 @@
    Un color principal (menta vivo), un acento cálido (coral) y tonos suaves para
    los estados. Todos los colores se definen aquí.
    ========================================================================== */
-:root {
+:root,
+[data-bs-theme="light"] {   /* también en zonas claras dentro del modo oscuro (vista previa del SRS) */
   --sidebar-w: 260px;
 
   /* Marca */
@@ -221,7 +222,7 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .matrix th.rot { writing-mode: vertical-rl; transform: rotate(180deg); text-transform: none; letter-spacing: 0; font-family: 'JetBrains Mono', monospace; }
 
 /* Vista previa del SRS */
-.doc-preview { background: #fff; max-width: 860px; margin: 0 auto; padding: 3rem 3.5rem; box-shadow: 0 10px 30px rgba(45,42,64,.06); border-radius: 6px; font-family: 'Georgia', serif; font-size: .95rem; }
+.doc-preview { background: #fff; color: var(--text); max-width: 860px; margin: 0 auto; padding: 3rem 3.5rem; box-shadow: 0 10px 30px rgba(45,42,64,.06); border-radius: 6px; font-family: 'Georgia', serif; font-size: .95rem; }
 .doc-preview h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.15rem; font-weight: 700; margin-top: 2rem; padding-bottom: .4rem; border-bottom: 2px solid var(--primary-100); }
 .doc-preview h3 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1rem; font-weight: 600; margin-top: 1.25rem; }
 .doc-preview table { font-family: 'Plus Jakarta Sans', sans-serif; font-size: .82rem; }

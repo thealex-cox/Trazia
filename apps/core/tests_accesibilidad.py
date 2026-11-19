@@ -70,3 +70,17 @@ class TemaYNavegacionTests(TestCase):
             self.assertContains(pagina, f'data-tema="{tema}"')
         self.assertContains(pagina, 'aria-label="Menú principal"')
         self.assertContains(pagina, 'aria-label="Menú de tu cuenta: Daniela"')
+
+
+class ZonasClarasTests(SimpleTestCase):
+    """La vista previa del SRS es una hoja impresa: en modo oscuro debe seguir clara y legible."""
+
+    def test_la_vista_previa_del_srs_es_una_zona_clara(self):
+        srs = (Path(settings.BASE_DIR) / 'templates/documentos/srs.html').read_text(encoding='utf-8')
+        self.assertIn('class="doc-preview mb-3" data-bs-theme="light"', srs)
+
+    def test_los_tokens_claros_se_restablecen_en_las_zonas_claras(self):
+        css = (Path(settings.BASE_DIR) / 'static/css/app.css').read_text(encoding='utf-8')
+        bloque = css[:css.index('{', css.index(':root'))]
+        self.assertIn('[data-bs-theme="light"]', bloque)  # los tokens de Trazia, no solo los de Bootstrap
+        self.assertIn('.doc-preview { background: #fff; color: var(--text);', css)

@@ -95,8 +95,12 @@
 [data-bs-theme="dark"] .landing-antes p { color: #c3cbd6; }
 [data-bs-theme="dark"] .cambios ins, [data-bs-theme="dark"] .cambio-texto ins { background: rgba(44, 207, 165, .2); color: #8ff0d2; }
 [data-bs-theme="dark"] .cambios del, [data-bs-theme="dark"] .cambio-texto del { background: rgba(212, 112, 127, .22); color: #f8b9c3; }
-/* La vista previa del SRS imita una hoja impresa: se queda clara, con su propio texto oscuro */
-[data-bs-theme="dark"] .doc-preview { color: #1f2937; --bs-body-color: #1f2937; --muted: #5b6574; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+/* La vista previa del SRS imita una hoja impresa: es una zona clara (data-bs-theme="light" en srs.html), así que
+   dentro de ella todos los tokens, de Bootstrap y de Trazia, vuelven a sus valores claros. Solo cambia la sombra. */
+[data-bs-theme="dark"] .doc-preview { box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+/* Reglas del modo oscuro con colores fijos que no deben entrar en una zona clara */
+[data-bs-theme="dark"] [data-bs-theme="light"] mark { background: #fff1b8; color: inherit; }
+[data-bs-theme="dark"] [data-bs-theme="light"] mark.defecto { background: var(--danger-bg); color: var(--danger-fg); border-bottom-color: #e7a3ae; }
 
 /* Página de inicio pública (portada.css) */
 [data-bs-theme="dark"] .landing-nav.con-fondo { background: rgba(21, 28, 35, .9); }
