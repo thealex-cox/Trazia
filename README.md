@@ -205,3 +205,20 @@ El chat de la esquina (`apps/asistente/`) responde con Claude y puede **leer** l
   campanita. Mientras tanto la persona ve el estado de su solicitud, también si intenta iniciar sesión (solo con la
   contraseña correcta, para no revelar qué correos están registrados).
 
+
+## Correo: recuperar la contraseña y avisos
+
+- **Recuperar la contraseña:** «¿Olvidaste tu contraseña?» en el inicio de sesión (`/cuentas/clave/olvide/`). Llega un
+  enlace que vale 24 horas y sirve una sola vez. Siempre se muestra el mismo mensaje, exista o no la cuenta, y las
+  cuentas que esperan aprobación no reciben enlace. El pedido y el cambio quedan en la auditoría.
+- **Avisos del flujo** (`apps/revision/notificaciones.py`):
+  - al enviar a revisión: un correo por revisor con los requisitos que esperan el dictamen de su función;
+  - al observar o aprobar: a los analistas responsables (los del módulo, si no el líder, si no todos).
+- **Avisos de cuenta** (`apps/cuentas/solicitudes.py`): a los administradores cuando alguien se registra, y a la
+  persona cuando su solicitud se aprueba o se rechaza.
+- Cada usuario puede apagar los avisos del flujo en **Mi perfil**; los correos de su cuenta llegan siempre.
+- Los correos salen al confirmarse la acción y, si el servidor de correo falla, la acción igual se guarda (el error
+  queda en el log).
+- **Configuración** (`.env`, ver `.env.example`): `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+  `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` y `SITIO_URL` (dirección para los enlaces). **Sin
+  `EMAIL_HOST` los correos se escriben en la consola del servidor**, útil para desarrollar y para la demo.

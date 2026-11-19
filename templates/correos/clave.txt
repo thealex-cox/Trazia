@@ -1,0 +1,14 @@
+{% autoescape off %}{% url 'cuentas:clave_nueva' uidb64=uid token=token as ruta %}Hola, {{ user.first_name|default:user.get_username }}:
+
+Recibimos un pedido para cambiar la contraseña de tu cuenta en {{ plataforma }}.
+Si fuiste tú, abre este enlace para elegir una nueva (vale {{ horas }} horas y sirve una sola vez):
+
+{{ protocol }}://{{ domain }}{{ ruta }}
+
+Tu usuario es: {{ user.get_username }}
+
+Si no lo pediste, ignora este correo: tu contraseña no cambia.
+
+--
+{{ plataforma }} · Cada requisito, con su origen
+{% endautoescape %}

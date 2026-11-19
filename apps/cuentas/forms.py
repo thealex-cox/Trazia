@@ -291,6 +291,10 @@ class PerfilForm(forms.ModelForm):
                             help_text='Opcional. Se muestra junto a tu nombre, p. ej. "Analista funcional".')
     telefono = forms.CharField(label='Teléfono', max_length=20, required=False,
                                widget=forms.TextInput(attrs={'inputmode': 'tel', 'autocomplete': 'tel'}))
+    recibir_avisos = forms.BooleanField(
+        label='Recibir avisos por correo', required=False,
+        help_text='Requisitos que esperan tu revisión, observaciones y aprobaciones. '
+                  'Los correos de tu cuenta (contraseña, solicitud) llegan siempre.')
 
     class Meta:
         model = Usuario
@@ -302,6 +306,7 @@ class PerfilForm(forms.ModelForm):
         self.perfil = perfil_de(self.instance)
         self.fields['cargo'].initial = self.perfil.cargo
         self.fields['telefono'].initial = self.perfil.telefono
+        self.fields['recibir_avisos'].initial = self.perfil.recibir_avisos
         self.fields['first_name'].required = self.fields['email'].required = True
         _clases(self)
 
@@ -315,6 +320,7 @@ class PerfilForm(forms.ModelForm):
         usuario = super().save(commit)
         self.perfil.cargo = self.cleaned_data['cargo'].strip()
         self.perfil.telefono = self.cleaned_data['telefono']
+        self.perfil.recibir_avisos = self.cleaned_data['recibir_avisos']
         if commit:
             self.perfil.save()
         return usuario

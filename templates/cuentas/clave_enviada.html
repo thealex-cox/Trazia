@@ -1,0 +1,10 @@
+{% extends 'cuentas/_auth_base.html' %}
+{% block titulo %}Revisa tu correo{% endblock %}
+{% block auth_contenido %}
+<div class="text-center">
+  <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center bg-success-subtle text-success" style="width:64px;height:64px"><i class="bi bi-envelope-check fs-2"></i></div>
+  <h2 class="fw-bold mb-2">Revisa tu correo</h2>
+  <p class="text-muted">Si hay una cuenta activa con ese correo, en unos minutos te llegará un enlace para elegir una contraseña nueva. Vale 24 horas y sirve una sola vez.</p>
+  <p class="small text-muted mb-0">¿No llega? Revisa la carpeta de spam o <a href="{% url 'cuentas:clave_olvide' %}">vuelve a pedirlo</a>. Si tu cuenta aún espera aprobación, el administrador debe activarla primero.</p>
+</div>
+{% endblock %}

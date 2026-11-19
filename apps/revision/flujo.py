@@ -104,6 +104,9 @@ def enviar(requisitos, usuario):
         proyectos.add(requisito.proyecto)
     for proyecto in proyectos:
         actualizar_estado_proyecto(proyecto)
+    if enviados:
+        from . import notificaciones
+        notificaciones.enviados_a_revision(enviados, usuario)
     return enviados, omitidos
 
 
@@ -249,6 +252,8 @@ def completar_si_aprobado(requisito, usuario):
         from apps.requisitos import historial
         historial.capturar(requisito, usuario, 'aprobar_requisito', f'{requisito.codigo} quedó aprobado')
     actualizar_estado_proyecto(requisito.proyecto)
+    from . import notificaciones
+    notificaciones.aprobado(requisito, usuario)
     return True
 
 
@@ -300,6 +305,8 @@ def observar(requisito, revisor, categoria, texto, solicitar_cambio=False, incum
     registrar(revisor, requisito.proyecto, 'observar_requisito',
               f'{accion} {requisito.codigo} ({miembro.nombre_funcion})', requisito)
     actualizar_estado_proyecto(requisito.proyecto)
+    from . import notificaciones
+    notificaciones.observado(requisito, revisor, observacion)
     return observacion
 
 

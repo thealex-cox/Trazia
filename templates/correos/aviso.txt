@@ -1,0 +1,14 @@
+{% autoescape off %}Hola, {{ nombre }}:
+
+{{ titulo }}
+
+{{ mensaje }}
+{% if items %}
+{% for item in items %}  - {{ item }}
+{% endfor %}{% endif %}{% if boton_url %}
+{{ boton_texto }}: {{ boton_url }}
+{% endif %}
+--
+{{ plataforma }} · Cada requisito, con su origen
+{% if de_cuenta %}Recibes este correo porque es sobre tu cuenta en {{ plataforma }}.{% else %}Puedes desactivar los avisos por correo en Mi perfil: {{ url_perfil }}{% endif %}
+{% endautoescape %}

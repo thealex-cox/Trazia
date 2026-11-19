@@ -1,0 +1,4 @@
+{# Correo para restablecer la contraseña (PasswordResetView). Usa el mismo diseño que los avisos. #}
+{% url 'cuentas:clave_nueva' uidb64=uid token=token as ruta %}{% with url=protocol|add:"://"|add:domain|add:ruta %}
+{% include 'correos/aviso.html' with nombre=user.first_name|default:user.get_username titulo="Restablece tu contraseña" mensaje="Recibimos un pedido para cambiar la contraseña de tu cuenta. Si fuiste tú, usa el botón para elegir una nueva. El enlace vale 24 horas y sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña no cambia." boton_texto="Elegir una contraseña nueva" boton_url=url de_cuenta=True items=None %}
+{% endwith %}

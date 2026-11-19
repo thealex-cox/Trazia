@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST
 
@@ -54,6 +54,58 @@ class LoginView(auth_views.LoginView):
 SESION_SOLICITUD = 'solicitud_cuenta'
 
 
+# --- Recuperar la contraseña por correo (vistas de Django con el diseño de Trazia) ---
+
+class _ClaseFormulario:
+    """Agrega la clase de Bootstrap a los campos del formulario."""
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        for campo in form.fields.values():
+            campo.widget.attrs.setdefault('class', 'form-control form-control-lg')
+        return form
+
+
+@method_decorator(login_not_required, name='dispatch')
+class OlvideClaveView(_ClaseFormulario, auth_views.PasswordResetView):
+    """
+    Pide el correo y envía el enlace para elegir una contraseña nueva. Por seguridad siempre
+    muestra el mismo mensaje, exista o no una cuenta con ese correo.
+    """
+    template_name = 'cuentas/clave_olvide.html'
+    email_template_name = 'correos/clave.txt'
+    html_email_template_name = 'correos/clave.html'
+    subject_template_name = 'correos/clave_asunto.txt'
+    success_url = reverse_lazy('cuentas:clave_enviada')
+    extra_email_context = {'plataforma': 'Trazia', 'horas': settings.PASSWORD_RESET_TIMEOUT // 3600}
+
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        registrar(None, None, 'pedir_clave', f'Se pidió restablecer la contraseña de «{form.cleaned_data["email"]}»')
+        return respuesta
+
+
+@method_decorator(login_not_required, name='dispatch')
+class ClaveEnviadaView(auth_views.PasswordResetDoneView):
+    template_name = 'cuentas/clave_enviada.html'
+
+
+@method_decorator(login_not_required, name='dispatch')
+class ClaveNuevaView(_ClaseFormulario, auth_views.PasswordResetConfirmView):
+    template_name = 'cuentas/clave_nueva.html'
+    success_url = reverse_lazy('cuentas:clave_lista')
+
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        registrar(form.user, None, 'restablecer_clave', 'Restableció su contraseña con el enlace enviado al correo')
+        return respuesta
+
+
+@method_decorator(login_not_required, name='dispatch')
+class ClaveListaView(auth_views.PasswordResetCompleteView):
+    template_name = 'cuentas/clave_lista.html'
+
+
 @login_not_required
 def registro(request):
     if request.user.is_authenticated:
@@ -61,6 +113,7 @@ def registro(request):
     form = RegistroForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         solicitud = form.save()
+        solicitudes.avisar_nueva(solicitud)
         request.session[SESION_SOLICITUD] = solicitud.pk
         return redirect('cuentas:solicitud_estado')
     return render(request, 'cuentas/registro.html', {'form': form})

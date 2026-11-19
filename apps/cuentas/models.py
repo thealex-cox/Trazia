@@ -65,6 +65,10 @@ class Perfil(models.Model):
     cargo = models.CharField('Cargo', max_length=80, blank=True,
                              help_text='Opcional. Se muestra junto a tu nombre, p. ej. "Analista funcional".')
     telefono = models.CharField('Teléfono', max_length=20, blank=True)
+    recibir_avisos = models.BooleanField(
+        'Recibir avisos por correo', default=True,
+        help_text='Requisitos que esperan tu revisión, observaciones y aprobaciones. '
+                  'Los correos de tu cuenta (contraseña, solicitud) llegan siempre.')
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:

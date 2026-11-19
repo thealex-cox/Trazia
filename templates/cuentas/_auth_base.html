@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% load static %}
+{# Pantallas sin sesión con el diseño del inicio de sesión (recuperar contraseña). Bloques: auth_titulo, auth_contenido #}
+{% block cuerpo %}
+<div class="auth">
+  {% include 'cuentas/_auth_hero.html' %}
+  <section class="auth-form">
+    <div class="auth-box">
+      <div class="d-lg-none d-flex align-items-center gap-2 mb-4">
+        <img src="{% static 'img/logo.svg' %}" class="brand-logo" alt="Logo de Trazia"><strong class="fs-5">{{ NOMBRE_PLATAFORMA }}</strong>
+      </div>
+      {% block auth_contenido %}{% endblock %}
+      <p class="text-center small mt-4 mb-0"><a href="{% url 'cuentas:login' %}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Volver a iniciar sesión</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}

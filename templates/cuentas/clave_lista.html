@@ -1,0 +1,10 @@
+{% extends 'cuentas/_auth_base.html' %}
+{% block titulo %}Contraseña actualizada{% endblock %}
+{% block auth_contenido %}
+<div class="text-center">
+  <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center bg-success-subtle text-success" style="width:64px;height:64px"><i class="bi bi-check2-circle fs-2"></i></div>
+  <h2 class="fw-bold mb-2">Contraseña actualizada</h2>
+  <p class="text-muted">Ya puedes iniciar sesión con tu contraseña nueva.</p>
+  <a href="{% url 'cuentas:login' %}" class="btn btn-primary btn-lg w-100">Iniciar sesión</a>
+</div>
+{% endblock %}
