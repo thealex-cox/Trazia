@@ -370,3 +370,18 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 /* Tablas de indicadores en tarjetas de media columna: los encabezados largos pasan a dos líneas */
 .table.tabla-compacta thead th { white-space: normal; vertical-align: bottom; line-height: 1.2; letter-spacing: .02em; }
 .table.tabla-compacta > :not(caption) > * > * { padding-inline: .45rem; }
+
+/* Textos pendientes de procesar (pipeline): cada texto es una fila seleccionable */
+.fuentes-pendientes { display: flex; flex-direction: column; gap: .4rem; }
+.fuente-opcion {
+  display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; margin: 0; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); transition: border-color .15s, background .15s;
+}
+.fuente-opcion:hover { border-color: var(--primary-200); }
+.fuente-opcion:has(:checked) { border-color: var(--primary-200); background: var(--primary-soft); }
+.fuente-opcion .form-check-input { flex: 0 0 auto; margin: 0; }
+.fuente-opcion-icono { flex: 0 0 auto; font-size: 1.1rem; color: var(--muted); }
+.fuente-opcion:has(:checked) .fuente-opcion-icono { color: var(--primary-ink); }
+.fuente-opcion-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.fuente-opcion-nombre { font-size: .85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fuente-opcion-meta { font-size: .75rem; color: var(--muted); }
