@@ -393,3 +393,9 @@ mark.defecto { background: var(--danger-bg); color: var(--danger-fg); padding: 0
 .lista-equipo-fila:last-child { border-bottom: 0; }
 .lista-equipo-fila:hover { background: var(--bs-tertiary-bg); }
 .lista-equipo-fila[hidden] { display: none; }
+
+/* Vista previa del SRS: ficha de cada requisito (ISO/IEC/IEEE 29148, 5.2.8), sin color, igual que en el DOCX y el PDF */
+.ficha-requisito { margin-bottom: 1rem; }
+.ficha-requisito thead th { background: #fff; color: var(--text); font-weight: 700; font-size: .85rem; text-transform: none; letter-spacing: 0; }
+.ficha-requisito tbody th { width: 25%; font-weight: 600; }
+.ficha-requisito th, .ficha-requisito td { padding: .4rem .65rem; vertical-align: top; }

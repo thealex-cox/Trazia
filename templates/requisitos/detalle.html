@@ -234,7 +234,7 @@
         {% if form_atributos %}
         <div class="text-end">
           <form method="post" action="{% url 'requisitos:sugerir_organizacion' proyecto.pk requisito.codigo %}" class="m-0" data-espera>{% csrf_token %}
-            <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% else %}title="Proponer módulo y prioridad MoSCoW"{% endif %}><i class="bi bi-stars"></i> Sugerir con IA</button>
+            <button class="btn btn-sm btn-outline-primary" {% if not requisito.enunciado_final %}disabled title="Primero valida el enunciado EARS"{% else %}title="Proponer módulo, prioridad MoSCoW y atributos ISO 29148"{% endif %}><i class="bi bi-stars"></i> Sugerir con IA</button>
           </form>
           {% if not requisito.enunciado_final %}<div class="small fw-normal text-muted mt-1"><i class="bi bi-lock me-1"></i>Primero valida el enunciado EARS</div>{% endif %}
         </div>
@@ -248,6 +248,15 @@
           <div class="mt-1">Módulo: <strong>{{ organizacion_sugerida.modulo }}</strong>{% if organizacion_sugerida.modulo_nuevo %} <span class="badge badge-soft-info">nuevo</span>{% endif %}
             · Prioridad: <strong>{{ organizacion_sugerida.prioridad|capfirst }}</strong></div>
           <div class="text-muted mt-1">{{ organizacion_sugerida.justificacion }}</div>
+          {% if organizacion_sugerida.con_atributos_iso %}
+          <div class="mt-2 pt-2 border-top border-primary-subtle">
+            <div>Riesgo: <strong>{{ organizacion_sugerida.riesgo|capfirst }}</strong> <span class="text-muted">· {{ organizacion_sugerida.motivo_riesgo }}</span></div>
+            <div class="mt-1">Dificultad: <strong>{{ organizacion_sugerida.dificultad|capfirst }}</strong> <span class="text-muted">· {{ organizacion_sugerida.motivo_dificultad }}</span></div>
+            <div class="mt-1">Depende de: <strong>{{ organizacion_sugerida.dependencias|join:", "|default:"ninguno" }}</strong> <span class="text-muted">· {{ organizacion_sugerida.motivo_dependencias }}</span></div>
+          </div>
+          {% else %}
+          <div class="text-muted mt-1"><i class="bi bi-info-circle me-1"></i>El modelo simulado no propone justificación, riesgo, dificultad ni dependencias: complétalos tú.</div>
+          {% endif %}
           <div class="mt-1">Ya está en el formulario: revisa y pulsa <strong>Guardar atributos</strong>.</div>
         </div>
         {% endif %}
@@ -260,6 +269,30 @@
         <div class="mb-2"><label class="form-label small">{{ f.accion.label }}</label>{{ f.accion }}</div>
         <div class="mb-2"><label class="form-label small">{{ f.objeto.label }}</label>{{ f.objeto }}</div>
         <div class="mb-3"><label class="form-label small">{{ f.condicion.label }}</label>{{ f.condicion }}</div>
+        <div class="small fw-semibold text-muted text-uppercase mb-2 pt-2 border-top" style="letter-spacing:.04em">Atributos ISO/IEC/IEEE 29148</div>
+        <div class="mb-2"><label class="form-label small" for="{{ f.justificacion.id_for_label }}">{{ f.justificacion.label }}</label>{{ f.justificacion }}
+          <div class="form-text mt-0">Por qué existe el requisito: qué necesidad o problema resuelve.</div></div>
+        <div class="row g-2 mb-2">
+          <div class="col"><label class="form-label small" for="{{ f.riesgo.id_for_label }}">Riesgo</label>{{ f.riesgo }}</div>
+          <div class="col"><label class="form-label small" for="{{ f.dificultad.id_for_label }}">Dificultad</label>{{ f.dificultad }}</div>
+        </div>
+        <div class="mb-3">
+          <span class="form-label small d-block">{{ f.dependencias.label }}</span>
+          {% with filas=f.filas_dependencias %}
+          {% if filas %}
+          <div class="lista-equipo border rounded">
+            {% for fila in filas %}
+            <label class="lista-equipo-fila small" title="{{ fila.requisito.enunciado_final|default:'(sin enunciado validado)' }}">
+              <input type="checkbox" class="form-check-input mt-0" name="dependencias" value="{{ fila.requisito.pk }}" aria-label="Depende de {{ fila.requisito.codigo }}"{% if fila.marcado %} checked{% endif %}>
+              <span class="req-id">{{ fila.requisito.codigo }}</span>
+              <span class="text-truncate text-muted min-w-0">{{ fila.requisito.enunciado_final|default:"(sin enunciado validado)" }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <div class="form-text mt-0">Requisitos que deben existir antes que este.</div>
+          {% else %}<div class="small text-muted">El proyecto no tiene otros requisitos.</div>{% endif %}
+          {% endwith %}
+        </div>
         {% endwith %}
         <button class="btn btn-sm btn-primary w-100"><i class="bi bi-save me-1"></i> Guardar atributos</button>
         <div class="form-text">Si cambias actor, acción u objeto, pulsa <strong>Regenerar</strong> para obtener una nueva sugerencia.</div>
@@ -274,6 +307,11 @@
         <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Acción</span><strong>{{ requisito.accion|default:"—" }}</strong></li>
         <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Objeto</span><strong>{{ requisito.objeto|default:"—" }}</strong></li>
         <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Condición</span><strong>{{ requisito.condicion|default:"—" }}</strong></li>
+        <li class="list-group-item"><span class="text-muted d-block">Justificación</span>{{ requisito.justificacion|default:"—" }}</li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Riesgo</span><strong>{{ requisito.get_riesgo_display|default:"—" }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Dificultad</span><strong>{{ requisito.get_dificultad_display|default:"—" }}</strong></li>
+        <li class="list-group-item d-flex justify-content-between gap-2"><span class="text-muted">Depende de</span>
+          <strong class="text-end">{% for d in requisito.dependencias.all %}<a href="{% url 'requisitos:detalle' proyecto.pk d.codigo %}" class="req-id">{{ d.codigo }}</a>{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</strong></li>
       </ul>
       {% endif %}
     </div>

@@ -41,11 +41,27 @@ class Prioridad(models.TextChoices):
     WONT = 'wont', "Won't"
 
 
+class Riesgo(models.TextChoices):
+    ALTO = 'alto', 'Alto'
+    MEDIO = 'medio', 'Medio'
+    BAJO = 'bajo', 'Bajo'
+
+
+class Dificultad(models.TextChoices):
+    ALTA = 'alta', 'Alta'
+    MEDIA = 'media', 'Media'
+    BAJA = 'baja', 'Baja'
+
+
 class Requisito(models.Model):
     """
     Requisito del proyecto. La clasificación, el patrón EARS, el módulo y la
     prioridad se completan a medida que avanzan las fases del pipeline, por eso
     admiten valor vacío.
+
+    Justificación, riesgo, dificultad y dependencias son atributos de ISO/IEC/IEEE
+    29148 (5.2.8): los completa el analista (o «Sugerir con IA») y salen en la
+    ficha del requisito en el SRS.
     """
 
     proyecto = models.ForeignKey('proyectos.Proyecto', on_delete=models.CASCADE, related_name='requisitos')
@@ -65,6 +81,13 @@ class Requisito(models.Model):
     condicion = models.CharField(max_length=200, blank=True)
     enunciado_final = models.TextField(blank=True)
     prioridad = models.CharField(max_length=6, choices=Prioridad.choices, blank=True)
+    # Atributos de ISO/IEC/IEEE 29148 (5.2.8)
+    justificacion = models.TextField('Justificación', blank=True)  # por qué existe el requisito
+    riesgo = models.CharField(max_length=5, choices=Riesgo.choices, blank=True)
+    dificultad = models.CharField(max_length=5, choices=Dificultad.choices, blank=True)
+    dependencias = models.ManyToManyField(  # requisitos del mismo proyecto que deben existir antes que este
+        'self', symmetrical=False, blank=True, related_name='dependientes',
+        db_table='requisitos_requisito_dependencia')
     estado = models.CharField(max_length=12, choices=EstadoFlujo.choices, default=EstadoFlujo.BORRADOR)
     # Sube cada vez que se envía a revisión: solo cuentan los dictámenes de la ronda actual
     ronda_revision = models.PositiveSmallIntegerField(default=0)
@@ -80,6 +103,8 @@ class Requisito(models.Model):
             models.UniqueConstraint(fields=['proyecto', 'codigo'], name='requisitos_requisito_uk'),
             restriccion_opciones('requisitos_requisito', 'tipo', TipoRequisito),
             restriccion_opciones('requisitos_requisito', 'prioridad', Prioridad, opcional=True),
+            restriccion_opciones('requisitos_requisito', 'riesgo', Riesgo, opcional=True),
+            restriccion_opciones('requisitos_requisito', 'dificultad', Dificultad, opcional=True),
             restriccion_opciones('requisitos_requisito', 'estado', EstadoFlujo),
         ]
 

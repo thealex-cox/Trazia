@@ -142,6 +142,14 @@
         {% if b.tipo == 'subtitulo' %}{% if b.nivel == 3 %}<h4 class="h6 fw-semibold mt-3">{{ b.texto }}</h4>{% else %}<h3>{{ b.texto }}</h3>{% endif %}
         {% elif b.tipo == 'parrafo' %}<p>{{ b.texto }}</p>
         {% elif b.tipo == 'lista' %}<ul>{% for x in b.elementos %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% elif b.tipo == 'requisito' and b.atributos %}
+          <table class="table table-sm table-bordered small ficha-requisito">
+            <thead><tr><th colspan="2">{{ b.codigo }}</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Enunciado</th><td>{{ b.enunciado|resaltar_marcadores }}</td></tr>
+              {% for atributo, valor in b.atributos %}<tr><th scope="row">{{ atributo }}</th><td>{{ valor }}</td></tr>{% endfor %}
+            </tbody>
+          </table>
         {% elif b.tipo == 'requisito' %}
           <p class="mb-1"><strong>{{ b.codigo }}</strong> {{ b.enunciado|resaltar_marcadores }}</p>
           <p class="small text-muted mb-3">{{ b.detalles }}</p>

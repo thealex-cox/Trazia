@@ -298,6 +298,97 @@ class OrganizacionSugeridaTests(BaseRequisitos):
         self.client.post(self.url('RF-002', 'sugerir_organizacion'))
         self.assertIsNone(self.client.get(self.url('RF-002', 'detalle')).context['organizacion_sugerida'])
 
+    def test_con_reglas_no_propone_atributos_iso(self, _):
+        self.client.post(self.url('RF-002'), {'accion': 'aceptar'})
+        self.client.post(self.url('RF-002', 'sugerir_organizacion'))
+        respuesta = self.client.get(self.url('RF-002', 'detalle'))
+        self.assertFalse(respuesta.context['organizacion_sugerida']['con_atributos_iso'])
+        self.assertContains(respuesta, 'El modelo simulado no propone justificación')
+        self.assertIsNone(respuesta.context['form_atributos']['riesgo'].value() or None)
+
+
+class AtributosIsoTests(BaseRequisitos):
+    """Justificación, riesgo, dificultad y dependencias (ISO/IEC/IEEE 29148, 5.2.8)."""
+
+    def guardar(self, codigo, **datos):
+        r = Requisito.objects.get(codigo=codigo)
+        base = {'tipo': r.tipo, 'subcaracteristica_calidad': r.subcaracteristica_calidad_id or '',
+                'accion': r.accion, 'objeto': r.objeto, 'condicion': r.condicion, 'prioridad': r.prioridad,
+                'actor_nombre': r.actor.nombre if r.actor else '', 'modulo_nombre': ''}
+        return self.client.post(self.url(codigo, 'atributos'), {**base, **datos})
+
+    def test_el_analista_guarda_los_atributos_y_quedan_en_el_historial(self):
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.guardar('RF-002', justificacion='El paciente necesita constancia de la cita.', riesgo='medio',
+                     dificultad='baja', dependencias=[rf1.pk])
+        rf2 = Requisito.objects.get(codigo='RF-002')
+        self.assertEqual((rf2.justificacion, rf2.riesgo, rf2.dificultad),
+                         ('El paciente necesita constancia de la cita.', 'medio', 'baja'))
+        self.assertEqual(list(rf2.dependencias.all()), [rf1])
+        self.assertEqual(list(rf1.dependientes.all()), [rf2])
+        ultima = rf2.versiones.order_by('-numero').first().datos
+        self.assertEqual((ultima['riesgo'], ultima['dificultad'], ultima['dependencias']), ('Medio', 'Baja', 'RF-001'))
+        # Quien solo consulta los ve en solo lectura
+        self.client.force_login(self.revisor)
+        detalle = self.client.get(self.url('RF-002', 'detalle'))
+        self.assertContains(detalle, 'El paciente necesita constancia de la cita.')
+        self.assertContains(detalle, reverse('requisitos:detalle', args=[self.proyecto.pk, 'RF-001']))
+
+    def test_no_depende_de_si_mismo_ni_de_otro_proyecto(self):
+        from apps.proyectos.models import Cliente, Proyecto
+        otro = Proyecto.objects.create(codigo='PRY-002', nombre='Otro', cliente=Cliente.objects.create(nombre='X'),
+                                       creado_por=self.analista)
+        ajeno = Requisito.objects.create(proyecto=otro, codigo='RF-001', tipo='funcional')
+        rf2 = Requisito.objects.get(codigo='RF-002', proyecto=self.proyecto)
+        for invalido in (rf2.pk, ajeno.pk):
+            self.guardar('RF-002', dependencias=[invalido])
+            self.assertFalse(rf2.dependencias.exists())
+
+    def test_sin_completar_no_se_crean_versiones_vacias(self):
+        from . import historial
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        historial.capturar(rf1, self.analista, 'prueba', 'primera foto')
+        antes = rf1.versiones.count()
+        self.assertIsNone(historial.capturar(rf1, self.analista, 'prueba', 'sin cambios'))
+        self.assertEqual(rf1.versiones.count(), antes)
+        self.assertNotIn('riesgo', historial.foto(rf1))  # vacíos: no entran en la foto
+
+    def test_salen_en_la_ficha_del_srs_solo_si_estan_completos(self):
+        from apps.catalogos.models import SeccionSrs
+        from apps.documentos import srs
+        rf1 = Requisito.objects.get(codigo='RF-001')
+        self.guardar('RF-002', justificacion='Constancia para el paciente.', riesgo='alto', dependencias=[rf1.pk])
+        doc = srs.armar(self.proyecto, list(SeccionSrs.objects.filter(numero=3)))
+        fichas = {b.codigo: dict(b.atributos) for s in doc.secciones for b in s.bloques if b.tipo == 'requisito'}
+        self.assertEqual(fichas['RF-002']['Justificación'], 'Constancia para el paciente.')
+        self.assertEqual((fichas['RF-002']['Riesgo'], fichas['RF-002']['Depende de']), ('Alto', 'RF-001'))
+        self.assertNotIn('Dificultad', fichas['RF-002'])
+        self.assertNotIn('Justificación', fichas['RF-001'])
+
+    @mock.patch('apps.nlp.proveedores.sugerir_organizacion')
+    def test_sugerir_con_claude_rellena_los_atributos_iso(self, sugerir):
+        sugerir.return_value = {
+            'modulo': 'Notificaciones', 'prioridad': 'should', 'justificacion': 'Dijo «debería».',
+            'razon': 'El paciente necesita constancia de su cita.', 'riesgo': 'medio',
+            'motivo_riesgo': 'Afecta la asistencia.', 'dificultad': 'baja', 'motivo_dificultad': 'Correo simple.',
+            'dependencias': ['RF-001', 'RF-999'], 'motivo_dependencias': 'Primero hay que agendar.'}
+        for codigo in ('RF-001', 'RF-002'):
+            self.client.post(self.url(codigo), {'accion': 'aceptar'})
+        self.client.post(self.url('RF-002', 'sugerir_organizacion'))
+        _, kwargs = sugerir.call_args
+        candidatos = [c for c, _ in kwargs['otros_requisitos']]
+        self.assertIn('RF-001', candidatos)        # los demás requisitos validados del proyecto
+        self.assertNotIn('RF-002', candidatos)     # nunca él mismo
+        self.assertNotIn('RNF-001', candidatos)    # sin enunciado validado todavía
+        respuesta = self.client.get(self.url('RF-002', 'detalle'))
+        form = respuesta.context['form_atributos']
+        self.assertEqual(form['justificacion'].value(), 'El paciente necesita constancia de su cita.')
+        self.assertEqual((form['riesgo'].value(), form['dificultad'].value()), ('medio', 'baja'))
+        marcadas = [f['requisito'].codigo for f in form.filas_dependencias if f['marcado']]
+        self.assertEqual(marcadas, ['RF-001'])  # RF-999 no existe: se descarta
+        self.assertContains(respuesta, 'Primero hay que agendar.')
+        self.assertFalse(Requisito.objects.get(codigo='RF-002').dependencias.exists())  # aún no se guarda
+
 
 class ProponerValoresTests(BaseRequisitos):
     """«Proponer valores»: la IA sugiere, el analista confirma o cambia cada valor."""

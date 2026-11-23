@@ -151,14 +151,24 @@ class ClaudeTests(SimpleTestCase):
         self.assertIn('Dado a, cuando b, entonces c', contenido)  # se le pasan los que ya existen
 
     def test_propone_modulo_y_reutiliza_el_existente(self):
-        cliente = self.usar(respuesta({'modulo': 'gestión de citas', 'prioridad': 'must',
-                                       'justificacion': 'El interesado dijo «tiene que».'}))
+        cliente = self.usar(respuesta({
+            'modulo': 'gestión de citas', 'prioridad': 'must', 'justificacion': 'El interesado dijo «tiene que».',
+            'razon': 'El paciente  necesita agendar sin llamar.',
+            'riesgo': {'valor': 'alto', 'motivo': 'Sin reservas no hay atención.'},
+            'dificultad': {'valor': 'media', 'motivo': 'Requiere agenda en línea.'},
+            'dependencias': {'valor': ['rf-001', 'RF-777', 'RF-001'], 'motivo': 'Necesita el registro.'}}))
         datos = DatosRequisito('funcional', 'Completitud funcional', 'Paciente', 'reservar', 'cita', '',
                                texto_origen='El paciente tiene que poder sacar la cita.')
-        resultado = claude.proponer_organizacion('El sistema deberá permitir al paciente reservar la cita.', datos,
-                                                 ['Gestión de citas', 'Pagos'], 'claude-opus-5-5')
-        self.assertEqual(resultado[:2], ('Gestión de citas', 'must'))   # mismo nombre que el existente
-        self.assertIn('Gestión de citas, Pagos', cliente.peticiones[0]['messages'][0]['content'])
+        resultado = claude.proponer_organizacion(
+            'El sistema deberá permitir al paciente reservar la cita.', datos, ['Gestión de citas', 'Pagos'],
+            'claude-opus-5-5', otros_requisitos=[('RF-001', 'El sistema deberá registrar al paciente.')])
+        self.assertEqual((resultado['modulo'], resultado['prioridad']), ('Gestión de citas', 'must'))  # el existente
+        self.assertEqual(resultado['razon'], 'El paciente necesita agendar sin llamar.')
+        self.assertEqual((resultado['riesgo'], resultado['dificultad']), ('alto', 'media'))
+        self.assertEqual(resultado['dependencias'], ['RF-001'])  # sin el inventado ni repetidos
+        contenido = cliente.peticiones[0]['messages'][0]['content']
+        self.assertIn('Gestión de citas, Pagos', contenido)
+        self.assertIn('- RF-001: El sistema deberá registrar al paciente.', contenido)
 
     def test_propone_valores_para_los_marcadores(self):
         cliente = self.usar(respuesta({'valores': [

@@ -215,6 +215,12 @@ def ver_requisito(usuario, proyecto, codigo):
         'actor': r.actor.nombre if r.actor else None, 'accion': r.accion, 'objeto': r.objeto,
         'condicion': r.condicion, 'patron_ears': r.patron_ears.nombre if r.patron_ears else None,
         'calidad_iso25010': f'{sub.caracteristica_calidad.nombre} / {sub.nombre}' if sub else None,
+        # Atributos de ISO/IEC/IEEE 29148
+        'justificacion': r.justificacion or None,
+        'riesgo': r.get_riesgo_display() or None,
+        'dificultad': r.get_dificultad_display() or None,
+        'depende_de': [d.codigo for d in r.dependencias.order_by('codigo')],
+        'requeridos_por': [d.codigo for d in r.dependientes.order_by('codigo')],
         'defectos': [{'tipo': d.tipo_defecto.nombre, 'termino': d.termino, 'detalle': d.detalle,
                       'severidad': d.get_severidad_display(), 'resuelto': d.resuelto}
                      for d in r.defectos.select_related('tipo_defecto')],

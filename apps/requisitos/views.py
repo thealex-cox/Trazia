@@ -173,6 +173,14 @@ def detalle(request, pk, codigo):
     if organizacion_sugerida:
         form_atributos.initial.update(modulo_nombre=organizacion_sugerida['modulo'],
                                       prioridad=organizacion_sugerida['prioridad'])
+        if organizacion_sugerida.get('con_atributos_iso'):  # solo Claude propone los atributos de ISO 29148
+            codigos = organizacion_sugerida.get('dependencias') or []
+            dependencias = list(proyecto.requisitos.filter(codigo__in=codigos).exclude(pk=requisito.pk))
+            organizacion_sugerida['dependencias'] = [d.codigo for d in dependencias]  # para el recuadro
+            form_atributos.initial.update(justificacion=organizacion_sugerida.get('razon', ''),
+                                          riesgo=organizacion_sugerida.get('riesgo', ''),
+                                          dificultad=organizacion_sugerida.get('dificultad', ''),
+                                          dependencias=dependencias)
     codigos = list(proyecto.requisitos.values_list('codigo', flat=True))
     i = codigos.index(requisito.codigo)
     return render(request, 'requisitos/detalle.html', {

@@ -296,31 +296,73 @@ SISTEMA_ORGANIZACION = """Eres un analista de requisitos de software. Para un re
 - prioridad MoSCoW: "must" (imprescindible para que el sistema cumpla su objetivo), "should" (importante pero
   no bloqueante), "could" (deseable) o "wont" (fuera de esta versión). Básate en cómo lo expresó el interesado
   ("tiene que", "debería", "sería bueno", "más adelante") y en su peso para el negocio.
-- justificacion: una frase breve en español que cite la expresión o la razón que motivó la prioridad."""
+- justificacion: una frase breve en español que cite la expresión o la razón que motivó la prioridad.
+
+Además propones los atributos de ISO/IEC/IEEE 29148 (5.2.8), cada uno con un motivo de una frase en español:
+- razon: por qué existe el requisito, qué necesidad del interesado o problema resuelve (1 o 2 frases, sin repetir
+  el enunciado). Es la justificación del requisito, distinta de la de su prioridad.
+- riesgo: "alto", "medio" o "bajo": qué tan grave sería que el requisito falle o no se cumpla (datos personales
+  o de salud, dinero, seguridad o disponibilidad del servicio pesan más que reportes o comodidades).
+- dificultad: "alta", "media" o "baja": esfuerzo técnico de construirlo (integraciones con otros sistemas,
+  tiempo real, video o cálculos complejos son más difíciles que un formulario o una consulta).
+- dependencias: códigos de los OTROS requisitos del proyecto que deben existir antes para que este funcione
+  (p. ej. pagar una cita depende de poder reservarla). Elige solo de la lista que se te da, y solo si la
+  dependencia es clara; si no hay ninguna, devuelve una lista vacía."""
+
+# Cuántos requisitos del proyecto se le pasan como candidatos a dependencia (y cuánto de cada enunciado)
+MAX_CANDIDATOS_DEPENDENCIA = 80
+LARGO_CANDIDATO = 180
 
 
-def proponer_organizacion(enunciado, datos, modulos_existentes=(), modelo=MODELO_POR_DEFECTO, clave=''):
-    """Módulo y prioridad MoSCoW para un requisito. Devuelve (modulo, prioridad, justificacion)."""
+def proponer_organizacion(enunciado, datos, modulos_existentes=(), modelo=MODELO_POR_DEFECTO, clave='',
+                          otros_requisitos=()):
+    """
+    Módulo, prioridad MoSCoW y atributos de ISO 29148 para un requisito. `otros_requisitos` son
+    [(codigo, enunciado)] del proyecto, candidatos a dependencia. Devuelve un dict con modulo, prioridad,
+    justificacion (de la prioridad), razon, riesgo, dificultad y dependencias (códigos), cada atributo
+    con su motivo.
+    """
+    con_motivo = lambda valor: {  # noqa: E731
+        'type': 'object', 'properties': {'valor': valor, 'motivo': {'type': 'string'}},
+        'required': ['valor', 'motivo'], 'additionalProperties': False}
     esquema = {
         'type': 'object',
         'properties': {
             'modulo': {'type': 'string'},
             'prioridad': {'type': 'string', 'enum': ['must', 'should', 'could', 'wont']},
             'justificacion': {'type': 'string'},
+            'razon': {'type': 'string'},
+            'riesgo': con_motivo({'type': 'string', 'enum': ['alto', 'medio', 'bajo']}),
+            'dificultad': con_motivo({'type': 'string', 'enum': ['alta', 'media', 'baja']}),
+            'dependencias': con_motivo({'type': 'array', 'items': {'type': 'string'}}),
         },
-        'required': ['modulo', 'prioridad', 'justificacion'],
+        'required': ['modulo', 'prioridad', 'justificacion', 'razon', 'riesgo', 'dificultad', 'dependencias'],
         'additionalProperties': False,
     }
+    candidatos = list(otros_requisitos)[:MAX_CANDIDATOS_DEPENDENCIA]
+    lista = '\n'.join(f'- {codigo}: {" ".join(texto.split())[:LARGO_CANDIDATO]}' for codigo, texto in candidatos)
     contenido = (
         f'Requisito: {enunciado}\n'
         f'Texto original del interesado: «{datos.texto_origen or "(no disponible)"}»\n'
         f'Tipo: {datos.tipo} · ISO 25010: {datos.subcaracteristica or "—"} · Actor: {datos.actor or "—"}\n'
-        f'Módulos existentes del proyecto: {", ".join(modulos_existentes) or "(ninguno todavía)"}')
-    r = _pedir_json(modelo, SISTEMA_ORGANIZACION, contenido, esquema, esfuerzo='low', max_tokens=2000, clave=clave)
-    modulo = ' '.join(r['modulo'].split()).rstrip('.')[:80]
+        f'Módulos existentes del proyecto: {", ".join(modulos_existentes) or "(ninguno todavía)"}\n\n'
+        f'Otros requisitos del proyecto (candidatos a dependencia):\n{lista or "(no hay otros requisitos)"}')
+    r = _pedir_json(modelo, SISTEMA_ORGANIZACION, contenido, esquema, esfuerzo='low', max_tokens=3000, clave=clave)
+    limpio = lambda t: ' '.join((t or '').split())  # noqa: E731
+    modulo = limpio(r['modulo']).rstrip('.')[:80]
     # Si coincide con uno existente salvo mayúsculas, se usa el existente (no se duplica el módulo)
     modulo = next((m for m in modulos_existentes if m.lower() == modulo.lower()), modulo)
-    return modulo, r['prioridad'], ' '.join(r['justificacion'].split())
+    # Solo códigos que existen en la lista (la IA podría inventar uno), sin repetir
+    validos = {codigo.upper(): codigo for codigo, _ in candidatos}
+    dependencias = list(dict.fromkeys(validos[c.strip().upper()] for c in r['dependencias']['valor']
+                                      if c.strip().upper() in validos))
+    return {
+        'modulo': modulo, 'prioridad': r['prioridad'], 'justificacion': limpio(r['justificacion']),
+        'razon': limpio(r['razon']),
+        'riesgo': r['riesgo']['valor'], 'motivo_riesgo': limpio(r['riesgo']['motivo']),
+        'dificultad': r['dificultad']['valor'], 'motivo_dificultad': limpio(r['dificultad']['motivo']),
+        'dependencias': dependencias, 'motivo_dependencias': limpio(r['dependencias']['motivo']),
+    }
 
 
 # --------------------------------------------------------------- Valores para [marcadores]

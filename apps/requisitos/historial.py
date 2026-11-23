@@ -26,6 +26,10 @@ CAMPOS = [
     ('modulo', 'Módulo'),
     ('prioridad', 'Prioridad'),
     ('actor', 'Actor'),
+    ('justificacion', 'Justificación'),
+    ('riesgo', 'Riesgo'),
+    ('dificultad', 'Dificultad'),
+    ('dependencias', 'Depende de'),
 ]
 
 
@@ -36,7 +40,16 @@ def foto(requisito):
                                           'subcaracteristica_calidad__caracteristica_calidad')
          .get(pk=requisito.pk))
     sub = r.subcaracteristica_calidad
+    # Atributos de ISO 29148 agregados después: solo entran en la foto si tienen valor, así las fotos
+    # anteriores siguen siendo iguales a las nuevas mientras nadie los complete (no se crean versiones vacías)
+    opcionales = {
+        'justificacion': r.justificacion,
+        'riesgo': r.get_riesgo_display() if r.riesgo else '',
+        'dificultad': r.get_dificultad_display() if r.dificultad else '',
+        'dependencias': ', '.join(r.dependencias.order_by('codigo').values_list('codigo', flat=True)),
+    }
     return {
+        **{campo: valor for campo, valor in opcionales.items() if valor},
         'enunciado': r.enunciado_final,
         'estado': r.get_estado_display(),
         'estado_valor': r.estado,

@@ -19,7 +19,7 @@ from apps.proyectos.models import SituacionProyecto
 from apps.requisitos.models import Requisito
 from apps.requisitos.tests import BaseRequisitos
 
-from . import firmas, srs, versiones
+from . import exportar, firmas, srs, versiones
 from .models import VersionSrs
 
 MEDIA_TEMPORAL = tempfile.mkdtemp()
@@ -73,6 +73,33 @@ class SrsTests(BaseRequisitos):
         self.assertEqual(trazabilidad[0][0], 'RF-001')
         self.assertIn('pacientes puedan sacar su cita', trazabilidad[0][2])
 
+    def test_cada_requisito_tiene_su_ficha_de_atributos_iso_29148(self):
+        self.preparar()
+        doc = srs.armar(self.proyecto, list(SeccionSrs.objects.all()))
+        fichas = {b.codigo: dict(b.atributos) for s in doc.secciones for b in s.bloques if b.tipo == 'requisito'}
+        self.assertEqual(set(fichas), {'RF-001', 'RF-002', 'RNF-001'})
+        rf = fichas['RF-001']
+        self.assertEqual(rf['Tipo'], 'Funcional')
+        self.assertTrue(rf['Prioridad (MoSCoW)'].startswith(('Must', 'Should', 'Could', 'Won\'t', 'Sin asignar')))
+        self.assertIn('Texto directo #1', rf['Fuente'])
+        self.assertTrue(rf['Método de verificación'].startswith('Prueba'))
+        self.assertIn('Estado', rf)
+        self.assertTrue(fichas['RNF-001']['Tipo'].startswith('No funcional · ISO/IEC 25010:'))
+
+    def test_versiones_anteriores_sin_ficha_se_siguen_dibujando(self):
+        self.preparar()
+        datos = srs.a_dict(srs.armar(self.proyecto, list(SeccionSrs.objects.all()), version='1.0'))
+        for seccion in datos['secciones']:  # así guardaban los requisitos las versiones anteriores a la ficha
+            for bloque in seccion['bloques']:
+                if bloque['tipo'] == 'requisito':
+                    del bloque['atributos']
+                    bloque['detalles'] = 'Prioridad: Must · Estado: Borrador'
+        antiguo = srs.desde_dict(datos)
+        self.assertIsNone(next(b for s in antiguo.secciones for b in s.bloques if b.tipo == 'requisito').atributos)
+        textos = '\n'.join(p.text for p in DocumentoWord(io.BytesIO(exportar.exportar_docx(antiguo))).paragraphs)
+        self.assertIn('Prioridad: Must · Estado: Borrador', textos)
+        self.assertTrue(exportar.exportar_pdf(antiguo).startswith(b'%PDF'))
+
     def test_secciones_elegidas_se_numeran_de_nuevo(self):
         doc = srs.armar(self.proyecto, list(SeccionSrs.objects.filter(numero__in=[3, 5])))
         self.assertEqual([(s.numero, s.titulo) for s in doc.secciones],
@@ -94,9 +121,14 @@ class SrsTests(BaseRequisitos):
         self.assertTrue(version.es_borrador)
         self.assertEqual(version.requisitos.count(), 3)
         docx = version.exportaciones.get(formato='docx').archivo.read()
-        textos = '\n'.join(p.text for p in DocumentoWord(io.BytesIO(docx)).paragraphs)
+        word = DocumentoWord(io.BytesIO(docx))
+        textos = '\n'.join(p.text for p in word.paragraphs)
+        celdas = '\n'.join(c.text for t in word.tables for fila in t.rows for c in fila.cells)
         self.assertIn('BORRADOR', textos)
-        self.assertIn('Cuando el paciente agende, el sistema deberá enviar el correo.', textos)
+        # Cada requisito va en su ficha de atributos (tabla): el enunciado y sus atributos ISO 29148
+        self.assertIn('Cuando el paciente agende, el sistema deberá enviar el correo.', celdas)
+        for atributo in ('Enunciado', 'Prioridad (MoSCoW)', 'Fuente', 'Método de verificación'):
+            self.assertIn(atributo, celdas)
         for titulo in ('Control de versiones', 'Firmas', 'Índice', '1. Introducción', '3.2 Funciones',
                        '4. Verificación', '5.3 Matriz de trazabilidad'):
             self.assertIn(titulo, textos)

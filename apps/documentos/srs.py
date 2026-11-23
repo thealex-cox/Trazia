@@ -25,13 +25,15 @@ Tipos de bloque:
     Subtitulo(texto, nivel)      nivel 2 = 3.1, nivel 3 = 3.2.1
     Parrafo(texto)
     Lista(elementos)
-    RequisitoBloque(codigo, enunciado, detalles, criterios)
+    RequisitoBloque(codigo, enunciado, detalles, criterios, atributos)
+                                 se dibuja como ficha de atributos (ISO/IEC/IEEE 29148, 5.2.8)
     Tabla(encabezados, filas, anchos)
 """
 
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.core.opciones import EstadoFlujo
@@ -93,9 +95,11 @@ class Lista:
 class RequisitoBloque:
     codigo: str
     enunciado: str
-    detalles: str
+    detalles: str             # línea de detalles del formato anterior (versiones generadas antes de la ficha)
     criterios: list           # [(dado, cuando, entonces)]
     tipo: str = 'requisito'
+    # Ficha de atributos de ISO/IEC/IEEE 29148 (5.2.8): [[atributo, valor], ...]. None = formato anterior
+    atributos: list = None
 
 
 @dataclass
@@ -166,7 +170,7 @@ def desde_dict(datos):
         Seccion(s['numero'], s['titulo'], [_BLOQUES[b['tipo']](**b) for b in s['bloques']])
         for s in datos['secciones']]
     for bloque in (b for s in datos['secciones'] for b in s.bloques if b.tipo == 'requisito'):
-        bloque.criterios = [tuple(c) for c in bloque.criterios]
+        bloque.criterios = [tuple(c) for c in bloque.criterios]  # las versiones antiguas no traen `atributos`
     return Documento(**datos)
 
 
@@ -175,27 +179,80 @@ def desde_dict(datos):
 def _requisitos(proyecto):
     return list(proyecto.requisitos.select_related(
         'modulo', 'actor', 'patron_ears', 'subcaracteristica_calidad__caracteristica_calidad',
-    ).prefetch_related('criterios', 'fragmentos__fuente_texto').order_by('codigo'))
+    ).prefetch_related('criterios', 'fragmentos__fuente_texto__tipo_fuente', 'dependencias')
+        .annotate(ultima_version=Max('versiones__numero')).order_by('codigo'))
 
 
 def _caracteristica(r):
     return r.subcaracteristica_calidad.caracteristica_calidad.nombre if r.subcaracteristica_calidad else ''
 
 
-def _bloque_requisito(r):
-    detalles = [f'Prioridad: {r.get_prioridad_display() or "—"}']
+# Prioridad del interesado (ISO/IEC/IEEE 29148, 5.2.8) expresada con MoSCoW
+PRIORIDAD_DESCRITA = {
+    Prioridad.MUST: 'Must · imprescindible para esta versión',
+    Prioridad.SHOULD: 'Should · importante, pero no imprescindible',
+    Prioridad.COULD: 'Could · deseable si hay tiempo y recursos',
+    Prioridad.WONT: 'Won\'t · fuera del alcance de esta versión',
+}
+
+
+def _fuentes_de(r):
+    """Textos de origen del requisito: «Texto directo #1 (Minuta de reunión, 28/09/2026)»."""
+    fuentes = {}
+    for fragmento in r.fragmentos.all():
+        f = fragmento.fuente_texto
+        fecha = f', {f.fecha_fuente:%d/%m/%Y}' if f.fecha_fuente else ''
+        fuentes[f.pk] = f'{f} ({f.tipo_fuente}{fecha})'
+    return '; '.join(fuentes.values()) or '—'
+
+
+def atributos_iso(r):
+    """
+    Ficha del requisito con los atributos de ISO/IEC/IEEE 29148 (5.2.8) que registra Trazia:
+    identificación, tipo, prioridad, justificación, riesgo, dificultad, dependencias, fuente,
+    verificación y estado (con la versión del control de cambios). Los atributos que el analista
+    no completó no se muestran.
+    """
+    if r.tipo == TipoRequisito.NO_FUNCIONAL:
+        sub = r.subcaracteristica_calidad
+        tipo = (f'No funcional · ISO/IEC 25010: {sub.caracteristica_calidad.nombre} › {sub.nombre}' if sub
+                else 'No funcional')
+    else:
+        tipo = 'Funcional'
+    criterios = len(r.criterios.all())
+    verificacion = metodo_verificacion(r) + (
+        f' · {criterios} criterio{"s" if criterios != 1 else ""} de aceptación' if criterios
+        else ' · sin criterios de aceptación')
+    estado = r.get_estado_display() + (f' · versión {r.ultima_version}' if getattr(r, 'ultima_version', None)
+                                       else '')
+    filas = [['Tipo', tipo]]
     if r.patron_ears:
-        detalles.append(f'Patrón EARS: {r.patron_ears}')
-    if r.tipo == TipoRequisito.NO_FUNCIONAL and r.subcaracteristica_calidad:
-        detalles.append(f'ISO/IEC 25010: {r.subcaracteristica_calidad.nombre}')
+        filas.append(['Patrón EARS', str(r.patron_ears)])
+    filas.append(['Prioridad (MoSCoW)', PRIORIDAD_DESCRITA.get(r.prioridad, 'Sin asignar')])
+    if r.justificacion:
+        filas.append(['Justificación', r.justificacion])
+    if r.riesgo:
+        filas.append(['Riesgo', r.get_riesgo_display()])
+    if r.dificultad:
+        filas.append(['Dificultad', r.get_dificultad_display()])
+    dependencias = sorted(d.codigo for d in r.dependencias.all())
+    if dependencias:
+        filas.append(['Depende de', ', '.join(dependencias)])
     if r.actor:
-        detalles.append(f'Actor: {r.actor}')
-    detalles.append(f'Estado: {r.get_estado_display()}')
+        filas.append(['Actor', str(r.actor)])
+    if r.modulo:
+        filas.append(['Módulo', r.modulo.nombre])
+    filas += [['Fuente', _fuentes_de(r)], ['Método de verificación', verificacion], ['Estado', estado]]
+    return filas
+
+
+def _bloque_requisito(r):
     return RequisitoBloque(
         codigo=r.codigo,
         enunciado=r.enunciado_final or '(Pendiente de normalizar en EARS.)',
-        detalles=' · '.join(detalles),
-        criterios=[(c.dado, c.cuando, c.entonces) for c in r.criterios.all()])
+        detalles='',
+        criterios=[(c.dado, c.cuando, c.entonces) for c in r.criterios.all()],
+        atributos=atributos_iso(r))
 
 
 def _agrupar(requisitos, clave):

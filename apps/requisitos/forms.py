@@ -35,6 +35,8 @@ class AtributosForm(forms.ModelForm):
     """
     Corrección manual de lo que extrajo y clasificó el pipeline. El actor y el
     módulo se escriben como texto: si no existen en el proyecto, se crean.
+    Incluye los atributos de ISO/IEC/IEEE 29148 (justificación, riesgo,
+    dificultad y dependencias con otros requisitos del mismo proyecto).
     """
     subcaracteristica_calidad = SubcaracteristicaField(
         label='Característica ISO/IEC 25010', required=False,
@@ -44,8 +46,12 @@ class AtributosForm(forms.ModelForm):
 
     class Meta:
         model = Requisito
-        fields = ['tipo', 'subcaracteristica_calidad', 'accion', 'objeto', 'condicion', 'prioridad']
-        labels = {'accion': 'Acción', 'objeto': 'Objeto', 'condicion': 'Condición', 'prioridad': 'Prioridad MoSCoW'}
+        fields = ['tipo', 'subcaracteristica_calidad', 'accion', 'objeto', 'condicion', 'prioridad',
+                  'justificacion', 'riesgo', 'dificultad', 'dependencias']
+        labels = {'accion': 'Acción', 'objeto': 'Objeto', 'condicion': 'Condición', 'prioridad': 'Prioridad MoSCoW',
+                  'justificacion': 'Justificación', 'dependencias': 'Depende de'}
+        widgets = {'justificacion': forms.Textarea(attrs={'rows': 3}),
+                   'dependencias': forms.CheckboxSelectMultiple}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -57,10 +63,28 @@ class AtributosForm(forms.ModelForm):
         for sub in self.fields['subcaracteristica_calidad'].queryset:
             grupos.setdefault(sub.caracteristica_calidad.nombre, []).append((sub.pk, sub.nombre))
         self.fields['subcaracteristica_calidad'].choices = [('', '—')] + list(grupos.items())
-        self.fields['prioridad'].choices = [('', 'Sin asignar')] + list(self.fields['prioridad'].choices)[1:]
+        for campo in ('prioridad', 'riesgo', 'dificultad'):
+            self.fields[campo].choices = [('', 'Sin asignar')] + list(self.fields[campo].choices)[1:]
+        # Solo otros requisitos del mismo proyecto (nunca él mismo)
+        self.fields['dependencias'].queryset = (Requisito.objects.filter(proyecto_id=r.proyecto_id)
+                                                .exclude(pk=r.pk).order_by('codigo'))
         for nombre, campo in self.fields.items():
+            if isinstance(campo.widget, forms.CheckboxSelectMultiple):
+                continue  # la lista de dependencias se dibuja a mano en la plantilla
             es_select = isinstance(campo.widget, forms.Select)
             campo.widget.attrs['class'] = 'form-select form-select-sm' if es_select else 'form-control form-control-sm'
+
+    @property
+    def filas_dependencias(self):
+        """Para la plantilla: cada requisito candidato con su casilla marcada o no."""
+        if self.is_bound:
+            marcados = {str(v) for v in self.data.getlist('dependencias')}
+        else:
+            inicial = self.initial.get('dependencias')
+            if inicial is None:
+                inicial = self.instance.dependencias.all() if self.instance.pk else []
+            marcados = {str(getattr(v, 'pk', v)) for v in inicial}
+        return [{'requisito': d, 'marcado': str(d.pk) in marcados} for d in self.fields['dependencias'].queryset]
 
     def save(self, commit=True):
         requisito = super().save(commit=False)
@@ -71,6 +95,7 @@ class AtributosForm(forms.ModelForm):
         requisito.modulo = Modulo.objects.get_or_create(proyecto=proyecto, nombre=modulo)[0] if modulo else None
         if commit:
             requisito.save()
+            self.save_m2m()  # dependencias
         return requisito
 
 

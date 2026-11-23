@@ -134,13 +134,19 @@ def sugerir_criterios(requisito, modelo_lenguaje):
 
 
 def sugerir_organizacion(requisito, modelo_lenguaje):
-    """Módulo y prioridad propuestos para UN requisito (no se guardan: rellenan el formulario)."""
+    """
+    Módulo, prioridad y atributos de ISO 29148 (razón, riesgo, dificultad, dependencias) propuestos
+    para UN requisito. No se guardan: rellenan el formulario y el analista decide con «Guardar atributos».
+    """
     from apps.nlp import proveedores
     from .normalizacion import _datos
     sub = requisito.subcaracteristica_calidad
     modulos = list(requisito.proyecto.modulos.values_list('nombre', flat=True))
-    modulo, prioridad, justificacion = proveedores.sugerir_organizacion(
+    otros = [(codigo, enunciado) for codigo, enunciado in
+             requisito.proyecto.requisitos.exclude(pk=requisito.pk).exclude(enunciado_final='')
+             .order_by('codigo').values_list('codigo', 'enunciado_final')]
+    sugerencia = proveedores.sugerir_organizacion(
         requisito.enunciado_final, _datos(requisito), sub.caracteristica_calidad.nombre if sub else '',
-        modulos, modelo_lenguaje)
-    return {'modulo': modulo, 'prioridad': prioridad, 'justificacion': justificacion,
-            'modulo_nuevo': modulo not in modulos, 'modelo': str(modelo_lenguaje)}
+        modulos, modelo_lenguaje, otros_requisitos=otros)
+    return {**sugerencia, 'modulo_nuevo': sugerencia['modulo'] not in modulos, 'modelo': str(modelo_lenguaje),
+            'con_atributos_iso': 'riesgo' in sugerencia}

@@ -76,6 +76,25 @@ def _tabla_docx(word, encabezados, filas, anchos=None):
     word.add_paragraph()
 
 
+def _ficha_docx(word, bloque):
+    """Ficha del requisito (ISO/IEC/IEEE 29148, 5.2.8): código y enunciado arriba, atributos debajo."""
+    tabla = word.add_table(rows=2 + len(bloque.atributos), cols=2)
+    tabla.style = 'Table Grid'
+    cabecera = tabla.rows[0].cells[0].merge(tabla.rows[0].cells[1])
+    cabecera.text = ''
+    cabecera.paragraphs[0].add_run(bloque.codigo).bold = True
+    for fila, (atributo, valor) in zip(tabla.rows[1:], [['Enunciado', bloque.enunciado], *bloque.atributos]):
+        etiqueta, contenido = fila.cells
+        etiqueta.text, contenido.text = '', str(valor)
+        etiqueta.paragraphs[0].add_run(atributo).bold = True
+        for celda in fila.cells:
+            for parrafo in celda.paragraphs:
+                for r in parrafo.runs:
+                    r.font.size = Pt(9.5)
+        etiqueta.width, contenido.width = Cm(4.2), Cm(12.8)
+    word.add_paragraph()
+
+
 def exportar_docx(documento):
     word = DocumentoWord()
     estilo = word.styles['Normal']
@@ -132,7 +151,9 @@ def exportar_docx(documento):
         elif bloque.tipo == 'lista':
             for elemento in bloque.elementos:
                 word.add_paragraph(elemento, style='List Bullet')
-        elif bloque.tipo == 'requisito':
+        elif bloque.tipo == 'requisito' and bloque.atributos:
+            _ficha_docx(word, bloque)
+        elif bloque.tipo == 'requisito':  # versiones generadas antes de la ficha
             p = word.add_paragraph()
             p.add_run(f'{bloque.codigo}  ').bold = True
             p.add_run(bloque.enunciado)
@@ -218,6 +239,21 @@ def exportar_pdf(documento):
         ]))
         return [t, Spacer(1, 8)]
 
+    def ficha(bloque):
+        """Ficha del requisito (ISO/IEC/IEEE 29148, 5.2.8): código y enunciado arriba, atributos debajo."""
+        codigo = ParagraphStyle('ficha_codigo', parent=estilos['celda'], fontName=negrita, fontSize=10)
+        datos = [[Paragraph(e(bloque.codigo), codigo), '']]
+        datos += [[Paragraph(f'<b>{e(atributo)}</b>', estilos['celda']), Paragraph(e(valor), estilos['celda'])]
+                  for atributo, valor in [['Enunciado', bloque.enunciado], *bloque.atributos]]
+        ancho_util = A4[0] - 4 * cm
+        t = Table(datos, colWidths=[ancho_util * 0.25, ancho_util * 0.75], hAlign='LEFT')
+        t.setStyle(TableStyle([
+            ('SPAN', (0, 0), (1, 0)),
+            ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#BBBBBB')),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ]))
+        return [KeepTogether([t]), Spacer(1, 8)]
+
     # Portada
     historia = [Spacer(1, 5 * cm),
                 Paragraph('ESPECIFICACIÓN DE REQUISITOS DE SOFTWARE', estilos['portada']), Spacer(1, 0.4 * cm),
@@ -263,7 +299,9 @@ def exportar_pdf(documento):
         elif bloque.tipo == 'lista':
             historia.append(ListFlowable([ListItem(Paragraph(e(x), estilos['cuerpo'])) for x in bloque.elementos],
                                          bulletType='bullet', leftIndent=14))
-        elif bloque.tipo == 'requisito':
+        elif bloque.tipo == 'requisito' and bloque.atributos:
+            historia += ficha(bloque)
+        elif bloque.tipo == 'requisito':  # versiones generadas antes de la ficha
             historia.append(KeepTogether([
                 Paragraph(f'<b>{e(bloque.codigo)}</b>  {e(bloque.enunciado)}', estilos['cuerpo']),
                 Paragraph(e(bloque.detalles), estilos['detalle']), Spacer(1, 6)]))

@@ -58,17 +58,22 @@ def sugerir_criterios(enunciado, datos, existentes, modelo_lenguaje):
                                        datos.objeto, datos.condicion, enunciado)]
 
 
-def sugerir_organizacion(enunciado, datos, caracteristica, modulos_existentes, modelo_lenguaje):
-    """Módulo y prioridad MoSCoW de un requisito: (modulo, prioridad, justificacion)."""
+def sugerir_organizacion(enunciado, datos, caracteristica, modulos_existentes, modelo_lenguaje,
+                         otros_requisitos=()):
+    """
+    Módulo y prioridad MoSCoW de un requisito y, con Claude, también sus atributos de ISO 29148
+    (razón, riesgo, dificultad y dependencias). Devuelve un dict; el modelo simulado (reglas) solo
+    propone módulo y prioridad: los demás atributos los completa el analista.
+    """
     validar(modelo_lenguaje)
     if es_claude(modelo_lenguaje):
         return claude.proponer_organizacion(enunciado, datos, modulos_existentes, modelo_lenguaje.identificador_api,
-                                            clave=modelo_lenguaje.clave())
+                                            clave=modelo_lenguaje.clave(), otros_requisitos=otros_requisitos)
     modulo = organizacion.modulo_para(datos.tipo, caracteristica, datos.accion, datos.objeto, enunciado)
     prioridad = organizacion.prioridad_para(datos.texto_origen, datos.tipo)
     motivo = (f'El interesado dijo «{prioridad.evidencia}».' if prioridad.evidencia
               else 'Sin expresiones de prioridad en el texto: valor por defecto según el tipo de requisito.')
-    return modulo, prioridad.valor, motivo
+    return {'modulo': modulo, 'prioridad': prioridad.valor, 'justificacion': motivo}
 
 
 def proponer_valores(enunciado, datos, items, modelo_lenguaje, sistema=''):
