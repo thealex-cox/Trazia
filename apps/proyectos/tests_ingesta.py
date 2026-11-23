@@ -81,6 +81,22 @@ class IngestaTests(TestCase):
         self.assertEqual(fuente.cargado_por, self.analista)
         self.assertTrue(RegistroActividad.objects.filter(accion='cargar_fuente').exists())
 
+    def test_textos_se_numeran_por_proyecto_sin_reutilizar_numeros(self):
+        otro = Proyecto.objects.create(codigo='PRY-002', nombre='Otro', cliente=self.proyecto.cliente,
+                                       creado_por=self.analista)
+        crear = lambda proyecto: FuenteTexto.objects.create(  # noqa: E731
+            proyecto=proyecto, tipo_fuente=self.minuta, medio_carga='texto', contenido=TEXTO_ES,
+            cargado_por=self.analista)
+        primero, segundo = crear(self.proyecto), crear(self.proyecto)
+        del_otro = crear(otro)  # el id global ya va en 3, pero en su proyecto es el primero
+        self.assertEqual((primero.numero, segundo.numero, del_otro.numero), (1, 2, 1))
+        self.assertEqual(str(del_otro), 'Texto directo #1')
+        segundo.delete()
+        self.assertEqual(crear(self.proyecto).numero, 3)  # el #2 borrado no se reutiliza
+        primero.save()  # volver a guardar no cambia el número
+        primero.refresh_from_db()
+        self.assertEqual(primero.numero, 1)
+
     def test_rechaza_texto_corto_o_en_ingles(self):
         for contenido in ('Muy corto', TEXTO_EN):
             respuesta = self.enviar(medio_carga='texto', contenido=contenido)

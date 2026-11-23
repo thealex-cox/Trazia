@@ -4,7 +4,7 @@ glosario) y las transacciones de ingesta de texto y ejecución del pipeline.
 """
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -62,6 +62,8 @@ class Proyecto(models.Model):
     fecha_fin_estimada = models.DateField(null=True, blank=True)
     # La pone el sistema al aprobarse el SRS definitivo; se borra si se genera otra versión
     fecha_cierre = models.DateField(null=True, blank=True)
+    # Último número entregado a un texto del proyecto (FuenteTexto.numero); nunca baja, ni al borrar textos
+    ultimo_numero_fuente = models.PositiveIntegerField(default=0, editable=False)
     miembros = models.ManyToManyField(
         settings.AUTH_USER_MODEL, through='ProyectoMiembro', related_name='proyectos')
     creado_por = models.ForeignKey(
@@ -225,6 +227,9 @@ class FuenteTexto(models.Model):
     """Texto no estructurado cargado al proyecto (pegado o como archivo plano)."""
 
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='fuentes')
+    # Número del texto dentro de su proyecto (1, 2, 3...). No se reutiliza aunque se borre un texto,
+    # para que las referencias de la trazabilidad y del SRS no cambien.
+    numero = models.PositiveIntegerField(default=0, editable=False)
     tipo_fuente = models.ForeignKey('catalogos.TipoFuente', on_delete=models.PROTECT, related_name='fuentes')
     medio_carga = models.CharField(max_length=10, choices=MedioCarga.choices)
     nombre_archivo = models.CharField(max_length=150, blank=True)
@@ -244,10 +249,20 @@ class FuenteTexto(models.Model):
         ordering = ['-creado_en']
         constraints = [
             restriccion_opciones('proyectos_fuente_texto', 'medio_carga', MedioCarga),
+            models.UniqueConstraint(fields=['proyecto', 'numero'], name='proyectos_fuente_texto_numero_uk'),
         ]
 
     def __str__(self):
-        return self.nombre_archivo or f'Texto directo #{self.pk}'
+        return self.nombre_archivo or f'Texto directo #{self.numero}'
+
+    def save(self, *args, **kwargs):
+        if self.numero:
+            return super().save(*args, **kwargs)
+        with transaction.atomic():
+            # El UPDATE bloquea la fila del proyecto: dos cargas simultáneas no toman el mismo número
+            Proyecto.objects.filter(pk=self.proyecto_id).update(ultimo_numero_fuente=F('ultimo_numero_fuente') + 1)
+            self.numero = Proyecto.objects.values_list('ultimo_numero_fuente', flat=True).get(pk=self.proyecto_id)
+            return super().save(*args, **kwargs)
 
 
 class EjecucionPipeline(models.Model):
