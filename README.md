@@ -35,8 +35,8 @@ python manage.py test apps
 
 | Rol | Usuario | Contraseña | Qué hace |
 |---|---|---|---|
-| Administrador (también `/admin/`) | `admin` | `Admin2026!` | Usuarios, catálogos; ve todos los proyectos |
-| Analista de requisitos | `analista` | `Analista2026!` | Crea proyectos, carga textos, ejecuta el pipeline, valida, genera el SRS |
+| Administrador (también `/admin/`) | `admin` | `Admin2026!` | Usuarios, catálogos; crea los proyectos; ve todos los proyectos |
+| Analista de requisitos | `analista` | `Analista2026!` | Carga textos, ejecuta el pipeline, valida, genera el SRS |
 | Revisor / Interesado | `revisor` | `Revisor2026!` | Aprueba u observa requisitos y aprueba el SRS final |
 | Revisor (función Técnica) | `revisor_tecnico` | `Revisor2026!` | Igual que el revisor, desde la función Técnica |
 | Revisor (función Calidad) | `revisor_qa` | `Revisor2026!` | Igual que el revisor, desde la función Calidad (QA) |
@@ -56,7 +56,7 @@ Un proyecto puede tener varios analistas:
 | Carga textos y ejecuta el pipeline | ✔ | ✔ |
 | Valida, edita y envía requisitos | Todos | Los de sus módulos (y los que aún no tienen módulo) |
 
-- Quien crea el proyecto elige al analista líder. El liderazgo se pasa desde **Equipo → ⋯ → Hacer líder**.
+- Solo el Administrador crea proyectos; al crearlo elige al analista líder. El liderazgo se pasa desde **Equipo → ⋯ → Hacer líder**.
 - Los módulos se asignan en **Equipo → ⋯ → Asignar módulos**. Un analista sin módulos trabaja en todos.
 - Al líder no se le puede quitar del equipo sin pasar antes el liderazgo a otro analista.
 - La lógica está en `apps/proyectos/permisos.py` (`es_lider`, `puede_editar_requisito`).

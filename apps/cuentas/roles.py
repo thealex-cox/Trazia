@@ -25,7 +25,9 @@ TODOS = ROLES
 ACCESOS = {
     'dashboard': ('Panel de métricas', TODOS),
     'proyectos': ('Proyectos', TODOS),
-    'gestion_proyectos': ('Crear proyectos y asignar equipo', [ADMINISTRADOR, ANALISTA]),
+    'crear_proyectos': ('Crear proyectos', [ADMINISTRADOR]),
+    # Al analista solo le sirve si es el líder del proyecto (apps/proyectos/permisos.py: puede_gestionar)
+    'gestion_proyectos': ('Editar proyectos y asignar equipo', [ADMINISTRADOR, ANALISTA]),
     'ayuda': ('Ayuda: roles y flujo', TODOS),
     'ingesta': ('Cargar texto', [ANALISTA]),
     'pipeline': ('Procesamiento', [ANALISTA]),

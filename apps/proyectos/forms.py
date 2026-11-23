@@ -23,19 +23,28 @@ class UsuarioChoiceField(forms.ModelChoiceField):
         return usuario.get_full_name() or usuario.username
 
 
+class UsuariosMultipleChoiceField(forms.ModelMultipleChoiceField):
+    """Varios usuarios, mostrados como 'Nombre Apellido'."""
+    def label_from_instance(self, usuario):
+        return usuario.get_full_name() or usuario.username
+
+
 class ProyectoForm(forms.ModelForm):
     """
     Crear o editar un proyecto. El cliente se escribe como texto: si no existe
-    se crea. Al crear se eligen el analista y el revisor iniciales.
+    se crea. Al crear se elige el equipo inicial: el analista líder, otros
+    analistas y los revisores, cada uno con su función (campo funcion_<id>).
     """
+    PREFIJO_FUNCION = 'funcion_'
+
     cliente_nombre = forms.CharField(label='Cliente / organización', max_length=120)
     analista = UsuarioChoiceField(label='Analista líder', queryset=usuarios_con_rol(ANALISTA))
-    revisor = UsuarioChoiceField(label='Revisor', queryset=usuarios_con_rol(REVISOR), required=False,
-                                 empty_label='Sin asignar')
-    funcion_revisor = forms.ModelChoiceField(
-        label='Función del revisor', queryset=FuncionRevision.objects.none(), required=False,
-        empty_label='General (revisa todo)',
-        help_text='Puedes sumar más revisores con otras funciones desde la tarjeta «Equipo».')
+    analistas = UsuariosMultipleChoiceField(
+        label='Otros analistas', queryset=usuarios_con_rol(ANALISTA), required=False,
+        help_text='Opcional. Los módulos de cada uno se asignan después en la tarjeta «Equipo».')
+    revisores = UsuariosMultipleChoiceField(
+        label='Revisores', queryset=usuarios_con_rol(REVISOR), required=False,
+        help_text='Opcional. Elige la función de cada revisor; «General» revisa todos los requisitos.')
 
     class Meta:
         model = Proyecto
@@ -55,20 +64,55 @@ class ProyectoForm(forms.ModelForm):
         inicio, fin = datos.get('fecha_inicio'), datos.get('fecha_fin_estimada')
         if inicio and fin and fin < inicio:
             self.add_error('fecha_fin_estimada', 'La fecha fin estimada no puede ser anterior a la fecha de inicio.')
+        if 'revisores' in self.fields:
+            self.funciones_revisores = self._funciones_de(datos.get('revisores') or [])
         return datos
+
+    def _funciones_de(self, revisores):
+        """Función elegida para cada revisor marcado ({usuario_id: FuncionRevision o None = general})."""
+        activas = {str(f.pk): f for f in self.funciones}
+        funciones = {}
+        for revisor in revisores:
+            valor = self.data.get(f'{self.PREFIJO_FUNCION}{revisor.pk}', '')
+            if valor and valor not in activas:
+                self.add_error('revisores', f'La función elegida para {revisor.get_full_name() or revisor.username} '
+                                            'no existe o está inactiva.')
+            funciones[revisor.pk] = activas.get(valor)
+        return funciones
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Los querysets se vuelven a evaluar en cada petición (usuarios nuevos aparecen sin reiniciar)
         self.fields['analista'].queryset = usuarios_con_rol(ANALISTA)
-        self.fields['revisor'].queryset = usuarios_con_rol(REVISOR)
-        self.fields['funcion_revisor'].queryset = FuncionRevision.objects.filter(activa=True)
+        self.fields['analistas'].queryset = usuarios_con_rol(ANALISTA)
+        self.fields['revisores'].queryset = usuarios_con_rol(REVISOR)
+        self.funciones = list(FuncionRevision.objects.filter(activa=True))
         if self.instance.pk:
             # Al editar, el equipo se gestiona aparte (tarjeta "Equipo")
-            del self.fields['analista'], self.fields['revisor'], self.fields['funcion_revisor']
+            del self.fields['analista'], self.fields['analistas'], self.fields['revisores']
             self.fields['cliente_nombre'].initial = self.instance.cliente.nombre
         for campo in self.fields.values():
+            if isinstance(campo, forms.ModelMultipleChoiceField):
+                continue  # las listas con casillas se dibujan a mano en la plantilla
             campo.widget.attrs.setdefault('class', 'form-select' if isinstance(campo.widget, forms.Select) else 'form-control')
+
+    def _marcados(self, campo):
+        valores = self.data.getlist(campo) if self.is_bound and hasattr(self.data, 'getlist') else []
+        return {str(v) for v in valores}
+
+    @property
+    def filas_analistas(self):
+        """Para la plantilla: cada analista con su casilla (marcada si se envió con errores)."""
+        marcados = self._marcados('analistas')
+        return [{'usuario': u, 'marcado': str(u.pk) in marcados} for u in self.fields['analistas'].queryset]
+
+    @property
+    def filas_revisores(self):
+        """Para la plantilla: cada revisor con su casilla y la función elegida."""
+        marcados = self._marcados('revisores')
+        return [{'usuario': u, 'marcado': str(u.pk) in marcados,
+                 'funcion': self.data.get(f'{self.PREFIJO_FUNCION}{u.pk}', '') if self.is_bound else ''}
+                for u in self.fields['revisores'].queryset]
 
     @staticmethod
     def siguiente_codigo():
@@ -90,13 +134,17 @@ class ProyectoForm(forms.ModelForm):
             proyecto.creado_por = creado_por
         proyecto.save()
         if es_nuevo:
-            ProyectoMiembro.objects.create(  # el analista inicial es el líder del proyecto
-                proyecto=proyecto, usuario=self.cleaned_data['analista'], rol_en_proyecto=RolMiembro.ANALISTA,
-                es_lider=True)
-            if self.cleaned_data.get('revisor'):
+            lider = self.cleaned_data['analista']
+            ProyectoMiembro.objects.create(  # el analista elegido como líder
+                proyecto=proyecto, usuario=lider, rol_en_proyecto=RolMiembro.ANALISTA, es_lider=True)
+            for analista in self.cleaned_data.get('analistas') or []:
+                if analista.pk != lider.pk:  # si también se marcó al líder en la lista, no se duplica
+                    ProyectoMiembro.objects.create(
+                        proyecto=proyecto, usuario=analista, rol_en_proyecto=RolMiembro.ANALISTA)
+            for revisor in self.cleaned_data.get('revisores') or []:
                 ProyectoMiembro.objects.create(
-                    proyecto=proyecto, usuario=self.cleaned_data['revisor'], rol_en_proyecto=RolMiembro.REVISOR,
-                    funcion_revision=self.cleaned_data.get('funcion_revisor'))
+                    proyecto=proyecto, usuario=revisor, rol_en_proyecto=RolMiembro.REVISOR,
+                    funcion_revision=self.funciones_revisores.get(revisor.pk))
         return proyecto
 
 

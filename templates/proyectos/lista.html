@@ -8,7 +8,7 @@
     <h1>Proyectos</h1>
     <p>Cada proyecto agrupa los textos de origen, sus requisitos y el documento SRS.</p>
   </div>
-  {% if puede.gestion_proyectos %}<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProyecto"><i class="bi bi-plus-lg me-1"></i> Nuevo proyecto</button>{% endif %}
+  {% if puede.crear_proyectos %}<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProyecto"><i class="bi bi-plus-lg me-1"></i> Nuevo proyecto</button>{% endif %}
 </div>
 
 <form method="get" class="card mb-3">
@@ -69,7 +69,7 @@
       <i class="bi bi-folder2-open fs-1 mb-2"></i>
       {% if filtros.q or filtros.estado or filtros.analista or filtros.situacion %}
         Ningún proyecto coincide con los filtros.
-      {% elif puede.gestion_proyectos %}
+      {% elif puede.crear_proyectos %}
         Aún no hay proyectos. Crea el primero con <strong>Nuevo proyecto</strong>.
       {% else %}
         Todavía no te han asignado a ningún proyecto.
@@ -79,9 +79,9 @@
   {% endfor %}
 </div>
 
-{% if puede.gestion_proyectos %}
+{% if puede.crear_proyectos %}
 <div class="modal fade" id="modalProyecto" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <form method="post" action="{% url 'proyectos:crear' %}" class="modal-content">{% csrf_token %}
       <div class="modal-header"><h5 class="modal-title">Nuevo proyecto</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
@@ -98,16 +98,82 @@
           <div class="col">{% include 'partials/campo.html' with campo=form.fecha_inicio %}</div>
           <div class="col">{% include 'partials/campo.html' with campo=form.fecha_fin_estimada %}</div>
         </div>
-        <div class="row g-2">
-          <div class="col">{% include 'partials/campo.html' with campo=form.analista %}</div>
-          <div class="col">{% include 'partials/campo.html' with campo=form.revisor %}</div>
+        <h6 class="fw-semibold mt-2 mb-2">Equipo</h6>
+        {% include 'partials/campo.html' with campo=form.analista %}
+        <div class="row g-3">
+          <div class="col-md-5">
+            <div class="d-flex justify-content-between align-items-end mb-1">
+              <span class="form-label mb-0">{{ form.analistas.label }}</span>
+              <span class="small text-muted" data-contador="analistas">0 marcados</span>
+            </div>
+            <input type="search" class="form-control form-control-sm mb-1" placeholder="Buscar analista…" data-filtro="analistas" aria-label="Buscar analista">
+            <div class="lista-equipo border rounded" data-lista="analistas">
+              {% for fila in form.filas_analistas %}
+              <label class="lista-equipo-fila" data-nombre="{{ fila.usuario.get_full_name|default:fila.usuario.username|lower }}">
+                <input type="checkbox" class="form-check-input mt-0" name="analistas" value="{{ fila.usuario.pk }}" aria-label="{{ fila.usuario.get_full_name|default:fila.usuario.username }}"{% if fila.marcado %} checked{% endif %}>
+                <span>{{ fila.usuario.get_full_name|default:fila.usuario.username }}</span>
+              </label>
+              {% empty %}<div class="small text-muted p-2">No hay analistas activos.</div>{% endfor %}
+            </div>
+            <div class="form-text">{{ form.analistas.help_text }} Si marcas al líder aquí, no se duplica.</div>
+            {% for e in form.analistas.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-7">
+            <div class="d-flex justify-content-between align-items-end mb-1">
+              <span class="form-label mb-0">{{ form.revisores.label }}</span>
+              <span class="small text-muted" data-contador="revisores">0 marcados</span>
+            </div>
+            <input type="search" class="form-control form-control-sm mb-1" placeholder="Buscar revisor…" data-filtro="revisores" aria-label="Buscar revisor">
+            <div class="lista-equipo border rounded" data-lista="revisores">
+              {% for fila in form.filas_revisores %}
+              <div class="lista-equipo-fila" data-nombre="{{ fila.usuario.get_full_name|default:fila.usuario.username|lower }}">
+                <label class="d-flex align-items-center gap-2 flex-grow-1 mb-0">
+                  <input type="checkbox" class="form-check-input mt-0" name="revisores" value="{{ fila.usuario.pk }}" aria-label="{{ fila.usuario.get_full_name|default:fila.usuario.username }}"{% if fila.marcado %} checked{% endif %}>
+                  <span>{{ fila.usuario.get_full_name|default:fila.usuario.username }}</span>
+                </label>
+                <select name="funcion_{{ fila.usuario.pk }}" class="form-select form-select-sm w-auto" aria-label="Función de {{ fila.usuario.get_full_name|default:fila.usuario.username }}"{% if not fila.marcado %} disabled{% endif %}>
+                  <option value="">General</option>
+                  {% for f in form.funciones %}<option value="{{ f.pk }}"{% if fila.funcion == f.pk|stringformat:'s' %} selected{% endif %}>{{ f }}</option>{% endfor %}
+                </select>
+              </div>
+              {% empty %}<div class="small text-muted p-2">No hay revisores activos.</div>{% endfor %}
+            </div>
+            <div class="form-text">{{ form.revisores.help_text }}</div>
+            {% for e in form.revisores.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          </div>
         </div>
-        {% include 'partials/campo.html' with campo=form.funcion_revisor %}
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Crear proyecto</button></div>
     </form>
   </div>
 </div>
+<script>
+  // Equipo del nuevo proyecto: buscar en las listas, contar marcados y activar la función solo del revisor marcado
+  document.addEventListener('DOMContentLoaded', function () {
+    ['analistas', 'revisores'].forEach(function (nombre) {
+      var lista = document.querySelector('[data-lista="' + nombre + '"]');
+      if (!lista) return;
+      var contador = document.querySelector('[data-contador="' + nombre + '"]');
+      var actualizar = function () {
+        var n = lista.querySelectorAll('input[type=checkbox]:checked').length;
+        contador.textContent = n + (n === 1 ? ' marcado' : ' marcados');
+        lista.querySelectorAll('.lista-equipo-fila').forEach(function (fila) {
+          var funcion = fila.querySelector('select');
+          if (funcion) funcion.disabled = !fila.querySelector('input[type=checkbox]').checked;
+        });
+      };
+      lista.addEventListener('change', actualizar);
+      actualizar();
+      document.querySelector('[data-filtro="' + nombre + '"]').addEventListener('input', function () {
+        var texto = this.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        lista.querySelectorAll('.lista-equipo-fila').forEach(function (fila) {
+          var nombreFila = fila.dataset.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '');
+          fila.hidden = texto && nombreFila.indexOf(texto) === -1;
+        });
+      });
+    });
+  });
+</script>
 <datalist id="clientes">{% for p in proyectos %}<option value="{{ p.cliente }}">{% endfor %}</datalist>
 {% if abrir_modal or request.GET.nuevo %}<script>document.addEventListener('DOMContentLoaded', function () { bootstrap.Modal.getOrCreateInstance('#modalProyecto').show(); });</script>{% endif %}
 {% endif %}

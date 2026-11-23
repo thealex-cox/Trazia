@@ -13,6 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.catalogos.models import FuncionRevision
 from apps.core.models import RegistroActividad
 from apps.cuentas.roles import ADMINISTRADOR, ANALISTA, REVISOR
 
@@ -38,24 +39,60 @@ class ProyectosTests(TestCase):
         self.client.defaults['HTTP_HOST'] = 'localhost'
 
     def crear_proyecto(self, usuario=None, **datos):
-        self.client.force_login(usuario or self.analista)
+        """
+        Crea el proyecto como `usuario` (por defecto el Administrador, el único que puede). Si no se indica
+        usuario, después queda conectado el analista líder, que es quien trabaja en el proyecto.
+        """
+        self.client.force_login(usuario or self.admin)
         datos = {'nombre': 'Sistema de citas', 'cliente_nombre': 'Clínica San Rafael',
                  'descripcion': 'Agendamiento', 'analista': self.analista.pk,
-                 'revisor': self.revisor.pk, 'fecha_inicio': timezone.localdate().isoformat(), **datos}
-        return self.client.post(reverse('proyectos:crear'), datos)
+                 'revisores': [self.revisor.pk], 'fecha_inicio': timezone.localdate().isoformat(), **datos}
+        respuesta = self.client.post(reverse('proyectos:crear'), datos)
+        if usuario is None:
+            self.client.force_login(self.analista)
+        return respuesta
 
     # --- Crear ---
 
-    def test_analista_crea_proyecto_con_codigo_equipo_e_historial(self):
+    def test_admin_crea_proyecto_con_codigo_equipo_e_historial(self):
         respuesta = self.crear_proyecto()
         proyecto = Proyecto.objects.get()
-        self.assertRedirects(respuesta, reverse('proyectos:detalle', args=[proyecto.pk]))
+        self.assertRedirects(respuesta, reverse('proyectos:detalle', args=[proyecto.pk]), fetch_redirect_response=False)
         self.assertEqual(proyecto.codigo, 'PRY-001')
-        self.assertEqual(proyecto.creado_por, self.analista)
+        self.assertEqual(proyecto.creado_por, self.admin)
         self.assertEqual(proyecto.cliente.nombre, 'Clínica San Rafael')
         roles = dict(proyecto.proyectomiembro_set.values_list('usuario__username', 'rol_en_proyecto'))
         self.assertEqual(roles, {'analista': RolMiembro.ANALISTA, 'revisor': RolMiembro.REVISOR})
         self.assertTrue(RegistroActividad.objects.filter(proyecto=proyecto, accion='crear_proyecto').exists())
+
+    def test_crear_con_varios_analistas_y_revisores_cada_uno_con_su_funcion(self):
+        tecnica, _ = FuncionRevision.objects.get_or_create(nombre='Técnica (prueba)')
+        revisor2 = crear_usuario('revisor2', REVISOR, 'Jorge')
+        analista3 = crear_usuario('analista3', ANALISTA, 'Lucía')
+        self.crear_proyecto(analistas=[self.analista2.pk, analista3.pk, self.analista.pk],  # el líder también marcado
+                            revisores=[self.revisor.pk, revisor2.pk], **{f'funcion_{revisor2.pk}': tecnica.pk})
+        miembros = {m.usuario.username: m for m in Proyecto.objects.get().proyectomiembro_set.select_related('usuario')}
+        self.assertEqual(set(miembros), {'analista', 'analista2', 'analista3', 'revisor', 'revisor2'})
+        self.assertEqual([u for u, m in miembros.items() if m.es_lider], ['analista'])  # sin duplicar al líder
+        self.assertIsNone(miembros['revisor'].funcion_revision)  # sin función elegida = General
+        self.assertEqual(miembros['revisor2'].funcion_revision, tecnica)
+        self.assertEqual(miembros['analista2'].rol_en_proyecto, RolMiembro.ANALISTA)
+
+    def test_funcion_inexistente_se_rechaza(self):
+        respuesta = self.crear_proyecto(usuario=self.admin, **{f'funcion_{self.revisor.pk}': 99999})
+        self.assertIn('revisores', respuesta.context['form'].errors)
+        self.assertFalse(Proyecto.objects.exists())
+
+    def test_formulario_con_errores_conserva_el_equipo_marcado(self):
+        respuesta = self.crear_proyecto(usuario=self.admin, nombre='', analistas=[self.analista2.pk])
+        filas = {f['usuario'].username: f['marcado'] for f in respuesta.context['form'].filas_analistas}
+        self.assertTrue(filas['analista2'])
+        self.assertFalse(filas['analista'])
+
+    def test_un_revisor_que_no_es_revisor_se_rechaza(self):
+        respuesta = self.crear_proyecto(usuario=self.admin, revisores=[self.analista2.pk])
+        self.assertIn('revisores', respuesta.context['form'].errors)
+        self.assertFalse(Proyecto.objects.exists())
 
     def test_codigos_consecutivos_y_cliente_sin_duplicar(self):
         self.crear_proyecto()
@@ -63,19 +100,27 @@ class ProyectosTests(TestCase):
         self.assertEqual(list(Proyecto.objects.values_list('codigo', flat=True)), ['PRY-001', 'PRY-002'])
         self.assertEqual(Cliente.objects.count(), 1)
 
-    def test_revisor_no_puede_crear(self):
-        respuesta = self.crear_proyecto(usuario=self.revisor)
-        self.assertEqual(respuesta.status_code, 403)
+    def test_analista_y_revisor_no_pueden_crear(self):
+        for usuario in (self.analista, self.revisor):
+            respuesta = self.crear_proyecto(usuario=usuario)
+            self.assertEqual(respuesta.status_code, 403)
         self.assertFalse(Proyecto.objects.exists())
 
+    def test_analista_no_ve_el_boton_nuevo_proyecto(self):
+        self.client.force_login(self.analista)
+        for url in (reverse('core:dashboard'), reverse('proyectos:lista')):
+            pagina = self.client.get(url)
+            self.assertNotContains(pagina, 'Nuevo proyecto')
+            self.assertNotContains(pagina, reverse('proyectos:crear'))
+
     def test_formulario_invalido_reabre_modal(self):
-        respuesta = self.crear_proyecto(nombre='')
+        respuesta = self.crear_proyecto(usuario=self.admin, nombre='')
         self.assertEqual(respuesta.status_code, 200)
         self.assertTrue(respuesta.context['abrir_modal'])
         self.assertFalse(Proyecto.objects.exists())
 
     def test_nuevo_proyecto_desde_el_panel_abre_el_formulario(self):
-        self.client.force_login(self.analista)
+        self.client.force_login(self.admin)
         panel = self.client.get(reverse('core:dashboard')).content.decode()
         self.assertIn(reverse('proyectos:lista') + '?nuevo=1', panel)
         lista = self.client.get(reverse('proyectos:lista') + '?nuevo=1').content.decode()
@@ -88,7 +133,7 @@ class ProyectosTests(TestCase):
 
     def test_cada_usuario_ve_solo_sus_proyectos(self):
         self.crear_proyecto()                                  # analista + revisor
-        self.crear_proyecto(nombre='Farmacia', analista=self.analista2.pk, revisor='')
+        self.crear_proyecto(nombre='Farmacia', analista=self.analista2.pk, revisores=[])
         visibles = {}
         for usuario in (self.admin, self.analista, self.analista2, self.revisor):
             self.client.force_login(usuario)
@@ -99,7 +144,7 @@ class ProyectosTests(TestCase):
         self.assertEqual(visibles['revisor'], {'Sistema de citas'})
 
     def test_detalle_de_proyecto_ajeno_responde_404(self):
-        self.crear_proyecto(analista=self.analista2.pk, revisor='')
+        self.crear_proyecto(analista=self.analista2.pk, revisores=[])
         proyecto = Proyecto.objects.get()
         self.client.force_login(self.revisor)
         self.assertEqual(self.client.get(reverse('proyectos:detalle', args=[proyecto.pk])).status_code, 404)
@@ -135,7 +180,7 @@ class ProyectosTests(TestCase):
         self.assertEqual((proyecto.nombre, proyecto.cliente.nombre), ('Citas v2', 'Nuevo cliente'))
 
     def test_agregar_y_quitar_miembro(self):
-        self.crear_proyecto(revisor='')
+        self.crear_proyecto(revisores=[])
         proyecto = Proyecto.objects.get()
         self.client.post(reverse('proyectos:agregar_miembro', args=[proyecto.pk]), {'usuario': self.revisor.pk})
         miembro = ProyectoMiembro.objects.get(proyecto=proyecto, usuario=self.revisor)
@@ -164,6 +209,7 @@ class FechasProyectoTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        cls.admin = crear_usuario('admin', ADMINISTRADOR, 'Roberto')
         cls.analista = crear_usuario('analista', ANALISTA, 'Daniela')
         cls.revisor = crear_usuario('revisor', REVISOR, 'María')
         cls.cliente = Cliente.objects.create(nombre='Clínica')
@@ -185,7 +231,10 @@ class FechasProyectoTests(TestCase):
     def crear(self, **datos):
         datos = {'nombre': 'Citas', 'cliente_nombre': 'Clínica', 'analista': self.analista.pk,
                  'fecha_inicio': self.hoy.isoformat(), **datos}
-        return self.client.post(reverse('proyectos:crear'), datos)
+        self.client.force_login(self.admin)  # solo el Administrador crea proyectos
+        respuesta = self.client.post(reverse('proyectos:crear'), datos)
+        self.client.force_login(self.analista)
+        return respuesta
 
     def test_crear_con_fechas(self):
         self.crear(fecha_inicio='2026-12-01', fecha_fin_estimada='2027-03-31')

@@ -49,7 +49,7 @@ def lista(request):
     if filtros['situacion'] in SituacionProyecto.values:
         proyectos = proyectos.filter(filtro_situacion(filtros['situacion']))
 
-    form = ProyectoForm(initial={'analista': request.user.pk})
+    form = ProyectoForm()
     return render(request, 'proyectos/lista.html', {
         'proyectos': con_resumen(proyectos),
         'filtros': filtros,
@@ -60,7 +60,7 @@ def lista(request):
     })
 
 
-@acceso('gestion_proyectos')
+@acceso('crear_proyectos')  # solo el Administrador
 @require_POST
 def crear(request):
     form = ProyectoForm(request.POST)

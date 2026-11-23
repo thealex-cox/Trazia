@@ -7,7 +7,7 @@ Ejecutar:  python manage.py test apps.proyectos.tests_equipo
 from django.urls import reverse
 
 from apps.core.opciones import EstadoFlujo
-from apps.cuentas.roles import ANALISTA
+from apps.cuentas.roles import ADMINISTRADOR, ANALISTA
 from apps.requisitos.models import Requisito
 from apps.requisitos.tests import BaseRequisitos
 
@@ -46,6 +46,7 @@ class EquipoAnalistasTests(BaseRequisitos):
     # --- Líder ---
 
     def test_quien_crea_el_proyecto_elige_al_lider(self):
+        self.client.force_login(crear_usuario('roberto', ADMINISTRADOR))  # solo el Administrador crea proyectos
         self.client.post(reverse('proyectos:crear'), {
             'nombre': 'Otro', 'cliente_nombre': 'Clínica', 'analista': self.analista2.pk,
             'fecha_inicio': '2026-11-01'})
